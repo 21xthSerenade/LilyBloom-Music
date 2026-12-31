@@ -63,11 +63,7 @@ object YtMusicRepository {
 
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache.get(positiveVideoKey(videoId))
-    /**
-     * The cached official video, only while the matcher that chose
-     * it is current: a matcher change revalidates instead of
-     * resurrecting a pick made under older rules.
-     */
+    /** The cached official video, only while the matcher that chose it is current. */
     fun cachedVideoVersion(videoId: String): Song? =
         videoVersionCache.get(positiveVideoKey(videoId))
             ?.takeIf {
@@ -105,11 +101,7 @@ object YtMusicRepository {
         audioVersionCache.put(positiveVideoKey(videoId), audio, VERSION_CACHE_TTL_MS)
     }
 
-    /**
-     * Switching [audioId] back to video returns to [video], the row it
-     * was converted from. This is the explicit/original-source path:
-     * the row round-trips even when it is not an official music video.
-     */
+    /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
         if (!video.isVideo || video.videoId == audioId) return
         missingVideoVersions.remove(videoMissKey(audioId))
@@ -118,15 +110,7 @@ object YtMusicRepository {
         rememberPair(video, audioId)
     }
 
-    /**
-     * Records a video counterpart found by automatic resolution.
-     *
-     * An auto-resolved row is never the original row: storing it as
-     * one would let a wrong pick outrank every later search. Only a
-     * verified official music video joins the official replacement
-     * cache; an unverified fallback match is returned to its caller
-     * but cached nowhere, so the next resolve ranks candidates again.
-     */
+    /** Records a video counterpart found by automatic resolution. */
     /** Records an automatic pair without making [original] an original row. */
     fun rememberAutomaticVersionPair(original: Song, counterpartId: String) {
         rememberPair(original, counterpartId, recordOriginalRow = false)

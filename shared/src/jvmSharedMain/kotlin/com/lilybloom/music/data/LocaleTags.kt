@@ -30,13 +30,7 @@ object LocaleTags {
     fun resolveSystemTag(systemTags: List<String>): String =
         systemTags.firstNotNullOfOrNull { supportedAppTag(it) } ?: "en"
 
-    /**
-     * Canonical app-language identity. Unlike [normalizeAppTag], which deliberately
-     * collapses Chinese variants for service requests, this keeps the three Chinese
-     * app locales distinct: Hong Kong (including Macau), Taiwan and mainland China.
-     * Script-only Traditional/Simplified tags resolve to Taiwan/mainland China, and
-     * the legacy Indonesian code `in` resolves to `id`.
-     */
+    /** Canonical app-language identity. */
     fun canonicalAppTag(raw: String?): String {
         val tag = raw?.trim()?.replace('_', '-')?.takeIf { it.isNotBlank() } ?: return "en"
         val subtags = tag.lowercase(Locale.ROOT).split('-').filter { it.isNotBlank() }

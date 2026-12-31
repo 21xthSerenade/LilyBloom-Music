@@ -74,9 +74,8 @@ class OriginalVideoRowCacheTest {
             "search:dominance",
             YtMusicRepository.cachedVideoEvidence(audio.videoId),
         )
-        // Verified OMV joins the official replacement cache and the
-        // pair record, but never the original row that outranks
-        // every later search.
+        // Verified OMV joins the official replacement cache and the pair record, but
+        // never the original row that outranks every later search.
         assertNull(YtMusicRepository.originalVideoRow(audio.videoId))
         assertEquals(official, YtMusicRepository.cachedVideoVersion(audio.videoId))
         assertEquals(

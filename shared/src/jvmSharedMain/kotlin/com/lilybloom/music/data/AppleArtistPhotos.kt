@@ -50,13 +50,7 @@ object AppleArtistPhotos {
     /** Everything known now, misses included, for [seed] next time. */
     fun snapshot(): Map<String, String> = HashMap(known)
 
-    /**
-     * [artistName]'s Apple Music photo, or null when Apple has none that
-     * provably is them. [catalogue] is the YouTube artist's own song and
-     * release titles ([AppleCatalogue.titlesOf]); it is only asked for on a
-     * cache miss, since it may cost a page fetch. With no titles nothing can be
-     * proved, and nothing is asked or remembered. Never throws.
-     */
+    /** [artistName]'s Apple Music photo, or null when Apple has none that provably is them. */
     suspend fun photoFor(artistName: String, catalogue: suspend () -> Collection<String>): String? {
         val name = artistName.matchKey()
         if (name.isEmpty()) return null
@@ -74,19 +68,7 @@ object AppleArtistPhotos {
         return found.ifEmpty { null }
     }
 
-    /**
-     * The same search the artist page's header art makes
-     * (`AppleArtistArtRepository`), so a Top Picks card shows the face that
-     * page does: the US store, names compared on their letters and digits
-     * alone — "Vishal-Shekhar" and "Vishal & Shekhar" are one name — and the
-     * best-known match first.
-     *
-     * Apple can list the same artist twice, and the lesser entry often has no
-     * photo, only one of their record covers. So a match whose page has no
-     * real photo passes the turn to the next one with the same name. Every
-     * candidate must first share a title with [titles]; one that doesn't is
-     * somebody else and is never counted against [MATCHES_TRIED].
-     */
+    /** The same search the artist page's header art makes (`AppleArtistArtRepository`), so a Top Picks card shows the face that page does: the US store. */
     private fun lookup(artistName: String, key: String, titles: Set<String>): String? {
         val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
             "&entity=musicArtist&limit=5"

@@ -7,13 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Named regressions for plain YTM titles: the row that reads exact
- * can be a concert, art or official-source take, OMV type alone
- * does not say which, and duration alone then chooses wrong. View
- * dominance, pair competition and official-source ineligibility
- * are what separate the music video in each fixture.
- */
+/** Named regressions for plain YTM titles: the row that reads exact can be a concert, art or official-source take, OMV type alone does not say which. */
 class VideoMatcherFixturesTest {
 
     private fun audio(id: String, title: String, artist: String, duration: String) = Song(
@@ -80,9 +74,7 @@ class VideoMatcherFixturesTest {
         val target = videoTargetOf(
             audio("audioAfterlife", "Afterlife", "Avenged Sevenfold", "5:53"),
         )
-        // Real rows, fetched 2026-12-28: same title, same channel,
-        // both OMV. The static art row matches the audio runtime;
-        // the MV is 110 seconds shorter and only 2.37x the views.
+        // Real rows, fetched 2026-12-28: same title, same channel, both OMV.
         val channel = "UCJls2FMEbRYxi28jcuKe2vA"
         val staticPair = candidate(
             "vJB8NCxcWe8", "Afterlife", "Avenged Sevenfold", "5:54",
@@ -132,9 +124,8 @@ class VideoMatcherFixturesTest {
     @Test
     fun eillSuffixedMvBeatsExactTitlePianoSession() {
         val target = videoTargetOf(audio("audioEill", "フィナーレ。", "eill", "4:03"))
-        // Real rows, fetched 2026-12-28: the piano session title
-        // matches the audio exactly; the anime MV carries the
-        // romanised suffix. Same channel, both OMV.
+        // Real rows, fetched 2026-12-28: the piano session title matches the audio
+        // exactly; the anime MV carries the romanised suffix.
         val channel = "UC4iNFY-sJX359rLWBIZkUbw"
         val pianoPair = candidate(
             "xBqkJOTz6C0", "フィナーレ。", "eill", "4:45",

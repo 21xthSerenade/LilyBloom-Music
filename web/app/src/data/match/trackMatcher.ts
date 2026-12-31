@@ -118,10 +118,7 @@ export function normalize(text: string): string {
     .replace(CJK_CLOSE, ')');
 }
 
-/**
- * TrackMatcher.foldLatin: Latin letters without their accents, for comparing
- * only ("Şımarık" / "Simarik"). Other scripts keep their combining marks.
- */
+/** TrackMatcher.foldLatin: Latin letters without their accents, for comparing only ("Şımarık" / "Simarik"). */
 export function foldLatin(text: string): string {
   return [...text]
     .map((c) => {
@@ -322,12 +319,7 @@ function containsCJKChar(text: string): boolean {
   return CJK.test(text);
 }
 
-/**
- * Whether a bracketed aside is the same title in another script rather
- * than packaging around it. True when one core is CJK-only, the other is
- * Latin, and the other's aside is that core in full (one word of a longer
- * aside is not enough). Same-script asides never qualify.
- */
+/** Whether a bracketed aside is the same title in another script rather than packaging around it. */
 export function isTranslationMatch(wanted: TitleParts, got: TitleParts): boolean {
   const wantedCJK = containsCJKChar(wanted.core) && !hasFilingLatin(wanted.core);
   const gotCJK = containsCJKChar(got.core) && !hasFilingLatin(got.core);

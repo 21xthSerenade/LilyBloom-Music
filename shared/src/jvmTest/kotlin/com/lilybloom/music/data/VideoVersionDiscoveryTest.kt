@@ -7,12 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/**
- * Characterization of the Glass Stage verdict on TWICE's "What is Love?":
- * the official MV exists, but the plain Videos searches never surface it
- * on the first page, and the official-source rows they do surface are
- * not eligible. Discovery must fall back to a video-intent phrasing.
- */
+/** Characterization of the Glass Stage verdict on TWICE's "What is Love?": the official MV exists. */
 class VideoVersionDiscoveryTest {
 
     private val audio = Song(
@@ -244,9 +239,8 @@ class VideoVersionDiscoveryTest {
         assertEquals("omv2", match?.videoId)
     }
 
-    // YOASOBI pattern: catalogue audio on a Topic or generated label
-    // channel, with declared artwork, while the official MV lives on
-    // the artist or label channel under a quoted Japanese title.
+    // YOASOBI pattern: catalogue audio on a Topic or generated label channel, with
+    // declared artwork.
     private val yoasobiAudio = Song(
         videoId = "yoasobiAudio1",
         title = "アイドル",
@@ -761,9 +755,8 @@ class VideoVersionDiscoveryTest {
     @Test
     fun sameArtistChannelAloneDoesNotProveMusicVideo() {
         val catalogue = audio.copy(artistId = "UCartist")
-        // Same channel, exact title and runtime, but nothing says this
-        // upload is the music video: channel equality alone is not
-        // OMV evidence, however official the channel is.
+        // Same channel, exact title and runtime, but nothing says this upload is the
+        // music video: channel equality alone is not OMV evidence.
         val sameChannelUpload = candidate("upload1", "What is Love?", official = false)
             .copy(artistId = "UCartist")
         val fan = candidate("fan1", "What is Love? Official Music Video", official = false)
@@ -777,9 +770,8 @@ class VideoVersionDiscoveryTest {
     @Test
     fun sameArtistChannelExplicitMusicVideoStandsInBelowVerifiedOmv() {
         val catalogue = audio.copy(artistId = "UCartist")
-        // Same channel and explicitly packaged as the music video,
-        // with a closer runtime than the verified OMV: it may stand
-        // in when nothing verified exists, but never outrank one.
+        // Same channel and explicitly packaged as the music video, with a closer
+        // runtime than the verified OMV: it may stand in when nothing verified exists.
         val fallback = candidate(
             "fallback1", "TWICE 'What is Love?' Official Music Video",
             duration = "3:29", official = false,
@@ -801,9 +793,8 @@ class VideoVersionDiscoveryTest {
         val catalogue = audio.copy(artistId = "UCartist")
         val mv = candidate("omv1", "TWICE 'What is Love?' M/V")
             .copy(artistId = "UCartist")
-        // Every live shape shares the artist channel, carries the OMV
-        // flag, and sits closer to the audio runtime than the studio
-        // MV; none of that may let it win, or stand in alone.
+        // Every live shape shares the artist channel, carries the OMV flag, and sits
+        // closer to the audio runtime than the studio MV.
         val liveTitles = listOf(
             "TWICE - What is Love? (Live)",
             "TWICE 'What is Love?' Live Performance",

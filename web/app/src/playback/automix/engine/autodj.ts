@@ -1,13 +1,5 @@
-// Adapted from AutoMix's src/lib/engine/autodj.ts (https://github.com/heydavidf/automix),
-// Copyright (C) 2026 David Finnegan. AGPL-3.0-only: see ../LICENSE and ../NOTICE.md.
-//
-// LilyBloom Music: AutoMix picks every next track from a local library. Here the
-// queue decides what comes next, as on the phone, and only the playing and
-// the next song are analysed, so AutoMix's selector isn't used. Tracks
-// are analyzed from YouTube on the way (analysis/analyzer.ts); a track whose
-// analysis isn't ready in time mixes through AutoMix's own fallback, a plain
-// 12-second equal-power crossfade. The handoff to the incoming track happens
-// at the blend's midpoint, where the phone's CrossfadeController hands over.
+// Adapted from AutoMix's src/lib/engine/autodj.ts
+// (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
 import type { TrackAnalysis } from '../analysis/types';
 import { collectGarbage } from '@/lib/gc';
 import { analyzer } from '../analysis/analyzer';

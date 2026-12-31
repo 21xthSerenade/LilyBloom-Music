@@ -294,17 +294,7 @@ object LyricsRepository {
         return matches.singleOrNull()
     }
 
-    /**
-     * The winner in completion order, never list order: the first plausible
-     * word-synced result wins outright (any plausible synced result does,
-     * when syllable sync is not prioritized), so a slow source listed first
-     * cannot hold a finished one hostage. Weaker hits are kept as fallbacks
-     * in the established precedence while the rest finish. Genius is plain
-     * text, so it stays lazy: it is grace-started in parallel only while
-     * nothing at all has been found, started at once when it is all that is
-     * left, and never waited on once a fallback is in hand. The caller
-     * cancels every loser, Genius included, when this returns a winner.
-     */
+    /** The winner in completion order, never list order: the first plausible word-synced result wins outright (any plausible synced result does. */
     internal suspend fun pick(
         racing: List<Pair<LyricsSource, Deferred<Result?>>>,
         prioritizeSyllableSync: Boolean,

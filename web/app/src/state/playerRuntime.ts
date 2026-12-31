@@ -8,12 +8,7 @@ export interface Deck {
   gain: number;
 }
 
-/**
- * The player's shared mutable runtime: decks, the automix graph, the running
- * crossfade and the party hooks. The store (player.ts) and its sibling modules
- * (decks, queue, crossfade, version swap, media, restore) all read and write
- * this one object, so no module owns a private copy of playback state.
- */
+/** The player's shared mutable runtime: decks, the automix graph, the running crossfade and the party hooks. */
 export const runtime: {
   decks: Deck[] | null;
   decksPromise: Promise<Deck[]> | null;

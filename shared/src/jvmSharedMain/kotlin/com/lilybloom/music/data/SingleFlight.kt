@@ -8,11 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 
-/**
- * One run per key at a time: concurrent callers share the first run's
- * result instead of repeating its network work. A caller leaving early
- * does not cancel the shared run for the others.
- */
+/** One run per key at a time: concurrent callers share the first run's result instead of repeating its network work. */
 class SingleFlight<K, V> {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

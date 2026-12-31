@@ -84,16 +84,7 @@ private fun String.markerIndex(): Int? =
         .joinToString("")
         .toIntOrNull()
 
-/**
- * Cut a translated body back into one part per slot.
- *
- * The endpoint does not promise to keep the private-use markers: it may
- * strip them and leave the bare number, space the digits out, convert them
- * to fullwidth, drop a marker entirely, or collapse the separators to blank
- * lines. Parts are therefore assembled by marker index, so one lost marker
- * blanks only its own slot instead of failing the whole batch. Null means
- * the body cannot be aligned at all and the caller should split the batch.
- */
+/** Cut a translated body back into one part per slot. */
 internal fun LyricsTranslation.parseMarkedParts(body: String, expected: Int): List<String>? {
     if (expected <= 0) return null
     if (expected == 1) {
@@ -300,13 +291,7 @@ private fun LyricsTranslation.unanswered(batch: LyricsTranslation.Batch) =
         answered = false,
     )
 
-/**
- * One batch, with fallback: a malformed or rejected batch is split in half
- * down to single lines (which carry no marker to lose), a transient failure
- * is retried once at the same size first, and a slot that still fails keeps
- * its original text. The batch as a whole only goes unanswered when every
- * request in it failed.
- */
+/** One batch, with fallback: a malformed or rejected batch is split in half down to single lines (which carry no marker to lose). */
 internal suspend fun LyricsTranslation.requestBatchWithFallback(
     batch: LyricsTranslation.Batch,
     target: String,

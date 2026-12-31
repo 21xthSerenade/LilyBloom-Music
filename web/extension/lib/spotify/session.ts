@@ -155,11 +155,7 @@ export function invalidateTokens() {
   client = null;
 }
 
-/**
- * The web player's bearer for the signed-in user, or a `SpotifyAuthError`.
- * Anonymous tokens are refused: they can't read a library or a canvas.
- * Concurrent callers share one mint.
- */
+/** The web player's bearer for the signed-in user, or a `SpotifyAuthError`. */
 let minting: Promise<AccessToken> | null = null;
 export async function accessToken(): Promise<AccessToken> {
   // Checked on every use rather than left to cookies.onChanged, which didn't
@@ -171,13 +167,7 @@ export async function accessToken(): Promise<AccessToken> {
   return minting;
 }
 
-/**
- * `credentials: 'include'` from the worker did not carry `sp_dc` in testing
- * (Chromium sent the request without it under every SameSite setting), so the
- * cookie goes as an explicit header, as DesktopSpotifyToken sends it: read
- * through the cookies API and set by a session rule that matches only this
- * extension's own token request, for as long as that request takes.
- */
+/** `credentials: 'include'` from the worker did not carry `sp_dc` in testing (Chromium sent the request without it under every SameSite setting). */
 async function withSessionCookie<T>(value: string, run: () => Promise<T>): Promise<T> {
   await browser.declarativeNetRequest.updateSessionRules({
     removeRuleIds: [TOKEN_COOKIE_RULE_ID],

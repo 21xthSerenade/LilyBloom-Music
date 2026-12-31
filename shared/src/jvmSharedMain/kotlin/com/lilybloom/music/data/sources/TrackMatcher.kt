@@ -127,9 +127,8 @@ object TrackMatcher {
         ) ?: return null
         val artist = creditedArtist
             ?: CREDITS_DISAGREE.takeIf {
-                // Runtime may vouch for a disagreeing audio credit, never
-                // for a video candidate: another artist's same-titled MV
-                // at the same runtime is still another recording.
+                // Runtime may vouch for a disagreeing audio credit, never for a video
+                // candidate.
                 !target.isVideo && !candidate.isVideo &&
                     withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC)
             }
@@ -276,9 +275,8 @@ object TrackMatcher {
         val wantedLatin = hasFilingLatin(wanted.core)
         val gotLatin = hasFilingLatin(got.core)
         if ((wantedCJK && gotLatin) || (gotCJK && wantedLatin)) {
-            // Core and context canonicalise CJK differently (core drops the
-            // long-vowel mark but keeps CJK punctuation, context the reverse),
-            // so compare both sides through one transform.
+            // Core and context canonicalise CJK differently (core drops the long-vowel
+            // mark but keeps CJK punctuation, context the reverse).
             fun canon(text: String) =
                 foldLatin(text.replace(Regex("""[^\p{L}\p{N}]|ー"""), ""))
             if (canon(wanted.context.joinToString("")) == canon(got.core)) return true
@@ -301,10 +299,8 @@ object TrackMatcher {
             .map { it.replace(NON_ALNUM, "") }
             .filter { it.isNotEmpty() }
             .toSet()
-        // Bilingual artist prefixes ("米津玄師 Kenshi Yonezu - KICKBACK")
-        // carry the credited Latin name beside its native-script form.
-        // The native form is still the artist, not part of the title;
-        // any other extra word keeps the head from being an artist name.
+        // Bilingual artist prefixes ("米津玄師 Kenshi Yonezu - KICKBACK") carry the
+        // credited Latin name beside its native-script form.
         return words.any { it in credited } &&
             words.all { it in credited || containsCJKChar(it) }
     }

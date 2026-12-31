@@ -3,16 +3,8 @@
 namespace signalsmith { namespace linear {
 
 namespace _impl {
-//	template<>
-//	inline void complexMul<float>(std::complex<float> *a, const std::complex<float> *b, const std::complex<float> *c, size_t size) {
-//		arm_cmplx_mult_cmplx_f32(reinterpret_cast<const float *>(b), reinterpret_cast<const float *>(c), reinterpret_cast<float *>(a), uint32_t(size));
-//	}
-//
-//	// doubles
-//	template<>
-//	inline void complexMul<double>(std::complex<double> *a, const std::complex<double> *b, const std::complex<double> *c, size_t size) {
-//		arm_cmplx_mult_cmplx_f64(reinterpret_cast<const double *>(b), reinterpret_cast<const double *>(c), reinterpret_cast<double *>(a), uint32_t(size));
-//	}
+// template<> inline void complexMul<float>(std::complex<float> *a, const
+// std::complex<float> *b, const std::complex<float> *c.
 }
 
 template<>

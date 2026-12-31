@@ -362,9 +362,8 @@ class ModelsArtworkCoverTest {
         val catalogue = Song("audioId1234", "Song", "Artist - Topic", null)
         val converted = catalogue.withAudioArtworkHierarchy(originalVideo)
             .copy(isVideoOrigin = true)
-        // The original still stays the Audio cover, proven as such,
-        // but the converted row is not the video item itself:
-        // showing it as Video must resolve a real counterpart.
+        // The original still stays the Audio cover, proven as such, but the converted
+        // row is not the video item itself.
         assertEquals(originalStill, converted.thumbnailUrl)
         assertTrue(converted.thumbnailFromOriginalVideo)
         assertEquals("coverId1234", converted.convertedFromVideoId)

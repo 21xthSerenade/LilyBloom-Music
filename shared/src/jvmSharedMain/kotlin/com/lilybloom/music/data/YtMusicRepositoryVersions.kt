@@ -185,16 +185,7 @@ internal data class VideoSelection(
             "candidates=$candidateCount queries=$queryCount cacheable=$cacheable"
 }
 
-/**
- * The video counterpart, with [pairCandidate] holding priority over
- * the [searchCandidates]: YouTube's own pairing is the strongest
- * evidence available, and a search row only replaces it by
- * dominating it on views. A closer runtime never demotes the pair,
- * because a plain-titled concert or art row sits closer to the
- * audio than the music video with its visual intro. When search
- * ranks nothing, the pair stands alone as an uncached fallback if
- * it is not packaged as a live, fan, lyric or official-source row.
- */
+/** The video counterpart, with [pairCandidate] holding priority over the [searchCandidates]: YouTube's own pairing is the strongest evidence available. */
 internal fun selectVideoVersion(
     pairCandidate: Song?,
     searchCandidates: List<Song>,
@@ -257,12 +248,7 @@ internal fun selectVideoVersion(
     )
 }
 
-/**
- * Whether a search [selection] earns the pair's place: dominance
- * evidence with at least twice the pair's known views. Unknown
- * pair views cannot be dominated, and a strict pick chosen on
- * runtime alone never qualifies.
- */
+/** Whether a search [selection] earns the pair's place: dominance evidence with at least twice the pair's known views. */
 private fun dominatesPair(selection: VideoSelection, pair: Song): Boolean {
     // Views evidence, not the stage name: a strict or views winner
     // with twice the pair's known tally earns the pair's place too.
@@ -270,10 +256,8 @@ private fun dominatesPair(selection: VideoSelection, pair: Song): Boolean {
     val views = selection.song.viewCount ?: return false
     val pairViews = pair.viewCount
     if (pairViews != null) return views >= pairViews * 2
-    // Pair tally unknown and the pair absent from search (else the
-    // merge would have filled it): unknown is not unbeatable. The
-    // selection must dominate every known exact rival, or be a
-    // tight-drift strict pick with no known exact rival at all.
+    // Pair tally unknown and the pair absent from search (else the merge would have
+    // filled it): unknown is not unbeatable.
     val competitorMax = selection.competitorMaxViewCount
     return if (competitorMax != null) {
         views >= competitorMax * 2
@@ -289,16 +273,7 @@ private fun driftSecOf(candidate: Song, target: TrackMatcher.Target): Int? {
     return kotlin.math.abs(wantedSec - gotSec)
 }
 
-/**
- * Search phrasings for the video counterpart, video intent first.
- *
- * Plain audio-style queries can bury the official music video under
- * uploads, official-source rows, or a retitled live performance that
- * still passes the matcher. Asking for the official music video first
- * puts the intended row at the top of the first Videos page; plain
- * phrasings remain as fallbacks for catalogues that do not answer the
- * video-intent wording.
- */
+/** Search phrasings for the video counterpart, video intent first. */
 internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     val plain = TrackMatcher.queries(target.copy(artist = videoSearchArtist(target.artist)))
     val official = plain.map { "$it official music video" }
@@ -312,12 +287,7 @@ internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     return (official + byLabel + plain).distinct()
 }
 
-/**
- * The recording to pair, with a credited artist preferred over a
- * generated Topic or label credit on the audio row. A quoted title
- * proper (the Japanese MV convention, YOASOBI「アイドル」) is unwrapped
- * so the title, not its packaging, is what gets searched and matched.
- */
+/** The recording to pair, with a credited artist preferred over a generated Topic or label credit on the audio row. */
 internal fun videoTargetOf(song: Song): TrackMatcher.Target {
     val target = TrackMatcher.targetOf(song)
         .let { it.copy(title = unwrapQuotedTitle(it.title) ?: it.title) }
@@ -344,12 +314,7 @@ private val LABEL_MARKERS_JA = listOf(
     "株式会社", "(株)", "有限会社",
 )
 
-/**
- * Whether [artist] is a YouTube-generated credit: an "Artist - Topic"
- * audio channel, or a label-wording channel. The music video then lives
- * on the official artist or label channel under a different credit, so
- * the credit cannot be searched or matched as the artist.
- */
+/** Whether [artist] is a YouTube-generated credit: an "Artist - Topic" audio channel, or a label-wording channel. */
 internal fun isGeneratedCredit(artist: String): Boolean {
     val normalized = TrackMatcher.normalize(artist)
     if (LABEL_MARKERS_JA.any { it in normalized }) return true
@@ -384,15 +349,7 @@ private val QUOTED_TITLE_PACKAGING = setOf(
     "official", "music", "video", "mv", "m", "v", "full", "hd", "hq", "4k",
 )
 
-/**
- * The title proper inside 「…」/『…』, or null when the title quotes
- * nothing. Japanese MV titles quote the song and hang the artist and
- * "Official Music Video" outside the brackets; read as ordinary
- * brackets, the song itself is discarded as an aside and every MV by
- * the artist collapses to the same packaging. Words outside the quote
- * that are not that packaging (a take marker, the artist on a label
- * channel) are kept as an aside, so versions still tell takes apart.
- */
+/** The title proper inside 「…」/『…』, or null when the title quotes nothing. */
 internal fun unwrapQuotedTitle(title: String): String? {
     val match = QUOTED_TITLE.find(title) ?: return null
     val inner = match.groupValues[1].trim()
@@ -408,25 +365,7 @@ internal fun unwrapQuotedTitle(title: String): String? {
 private fun matchable(candidate: Song): Song =
     unwrapQuotedTitle(candidate.title)?.let { candidate.copy(title = it) } ?: candidate
 
-/**
- * The eligible video counterpart among search [candidates], or null.
- *
- * A verified official music video is the primary evidence. Sharing
- * the audio row's artist channel is not enough on its own: the same
- * channel also uploads live stages, teasers and official-source
- * rows. A non-OMV row only stands in when it is on that same channel
- * AND its title explicitly packages it as the music video, and it
- * still ranks below every verified plain OMV, and an official-source
- * row is ineligible outright. A dominant plain OMV (exact title and
- * artist, twice every known competitor's views) outranks a
- * closer-runtime plain row and may drift up to 180 seconds. Live, concert, tour,
- * festival and stage packaging is rejected outright, however
- * official the row claims to be, unless the audio target itself is
- * that live take. Choreography and similar official uploads rank
- * below the music video itself, and only stand in when no plain
- * music video matches. The row returned is the candidate as listed,
- * artwork and all; unwrapping a quoted title only steers the match.
- */
+/** The eligible video counterpart among search [candidates], or null. */
 internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Target): Song? =
     bestOfficialVideoSelection(candidates, target)?.song
 
@@ -437,9 +376,7 @@ internal fun bestOfficialVideoSelection(
 ): VideoSelection? {
     val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
     val wanted = TrackMatcher.parseTitle(wantedTitle, target.artist)
-    // One upload listed by several queries is one candidate: merge
-    // its rows, and let a live listing taint the id so a duplicate
-    // row that omits the live packaging cannot launder it back in.
+    // One upload listed by several queries is one candidate: merge its rows.
     val merged = mergeVideoCandidates(candidates)
     val liveIds = candidates
         .filter { hasLivePerformancePackaging(it, target) }
@@ -470,18 +407,13 @@ internal fun bestOfficialVideoSelection(
         candidateCount = candidates.size,
         pairCandidateId = null,
     )
-    // Dominance first: a plain verified OMV the whole catalogue
-    // watches, exact in title and artist, is the music video even
-    // when a plain-titled concert or art row sits closer to the
-    // audio runtime, and even when its visual intro drifts far
-    // past the usual window. Duration alone chooses wrong there.
+    // Dominance first: a plain verified OMV the whole catalogue watches, exact in title
+    // and artist.
     dominantOfficialVideo(verifiedPlain, merged, target, wanted)?.let { (song, competitorMax) ->
         return selection(song, "dominance", competitorMax)
     }
-    // Plain OMV rows on one channel with one exact title differ
-    // only in role, and runtime cannot tell the roles apart: the
-    // concert or art row sits closer to the audio. Views decide
-    // between them, never duration.
+    // Plain OMV rows on one channel with one exact title differ only in role, and
+    // runtime cannot tell the roles apart.
     plainSameChannelViewsWinner(verifiedPlain, target, wanted)?.let {
         return selection(it, "views")
     }
@@ -508,14 +440,7 @@ internal fun bestOfficialVideoSelection(
     return null
 }
 
-/**
- * Whether YouTube's paired row actually names this recording. Pair
- * priority is evidence, not a bypass: a cover or guitar showcase
- * paired by mistake must not outrank the official MV, so title
- * identity (spaces and punctuation ignored) and artist agreement
- * are both required. A generated credit or the title naming the
- * artist explains a channel disagreement, as in [officialChannelMatch].
- */
+/** Whether YouTube's paired row actually names this recording. */
 private fun pairMatchesTarget(
     candidate: Song,
     target: TrackMatcher.Target,
@@ -534,11 +459,7 @@ private fun pairMatchesTarget(
     }
 }
 
-/**
- * YouTube's own pair can carry a live-event album aside in its
- * localized title. The pairing itself is the evidence; search rows
- * still need the dominant-views rescue above.
- */
+/** YouTube's own pair can carry a live-event album aside in its localized title. */
 private fun isPairedLiveAsideOmv(
     candidate: Song,
     target: TrackMatcher.Target,
@@ -556,11 +477,7 @@ private fun isPairedLiveAsideOmv(
     }
 }
 
-/**
- * Exact title identity, including a localized long title whose
- * original title was filed as context beside a translated suffix.
- * Context only counts as the whole wanted core, never a substring.
- */
+/** Exact title identity, including a localized long title whose original title was filed as context beside a translated suffix. */
 private fun titleIdentityMatches(
     wanted: TrackMatcher.TitleParts,
     got: TrackMatcher.TitleParts,
@@ -589,19 +506,7 @@ private const val DOMINANT_VIDEO_DRIFT_LIMIT_SEC = 180
 /** Views multiple that makes one exact OMV the catalogue's music video. */
 private const val DOMINANCE_VIEW_MULTIPLE = 2L
 
-/**
- * The dominant plain verified OMV among [verifiedPlain], with the
- * largest known competitor tally it dominates, or null.
- *
- * Exact title core and take markers, a shared artist credit, a
- * known tally at least twice every known competitor's, and a
- * runtime within [DOMINANT_VIDEO_DRIFT_LIMIT_SEC] of the audio.
- * Competitors are every other merged row exact in title and artist
- * with a known tally, eligible or not: a live official-source or
- * concert row is exactly what the tally must beat. No known
- * competitor, no dominance: an unopposed row earns no drift.
- * This widening is video-only; audio matching keeps its limits.
- */
+/** The dominant plain verified OMV among [verifiedPlain], with the largest known competitor tally it dominates, or null. */
 private fun dominantOfficialVideo(
     verifiedPlain: List<Song>,
     merged: List<Song>,
@@ -623,11 +528,7 @@ private fun dominantOfficialVideo(
         .maxByOrNull { it.first.viewCount ?: 0L }
 }
 
-/**
- * The most-watched exact plain OMV when every exact rival sits on
- * the same channel with a known tally, or null when views cannot
- * separate them and runtime ranking may proceed.
- */
+/** The most-watched exact plain OMV when every exact rival sits on the same channel with a known tally. */
 private fun plainSameChannelViewsWinner(
     verifiedPlain: List<Song>,
     target: TrackMatcher.Target,
@@ -648,11 +549,7 @@ private fun plainSameChannelViewsWinner(
     return winner
 }
 
-/**
- * A dominant OMV whose localized title carries a live-event album
- * aside is still the studio MV, not a concert upload. Views and an
- * exact core separate it from a genuine live row.
- */
+/** A dominant OMV whose localized title carries a live-event album aside is still the studio MV, not a concert upload. */
 private fun isDominantLivePackagedOmv(
     candidate: Song,
     merged: List<Song>,
@@ -673,15 +570,7 @@ private fun isDominantLivePackagedOmv(
     return competitorMax == null || views >= competitorMax * DOMINANCE_VIEW_MULTIPLE
 }
 
-/**
- * Exact title core and take markers, and a shared artist credit.
- * A romanised suffix after the title proper ("フィナーレ。 -
- * Finale.") files the candidate under the suffix and keeps the
- * title proper as context; that translation shape is the same
- * title, so the MV stays eligible beside an exact-titled session
- * row. Eligibility is all it earns: live and cover packaging is
- * still rejected, and views still separate plain rivals.
- */
+/** Exact title core and take markers, and a shared artist credit. */
 private fun exactTitleAndArtist(
     candidate: Song,
     target: TrackMatcher.Target,
@@ -711,22 +600,13 @@ internal fun competitorMaxViewCount(
     .mapNotNull { it.viewCount }
     .maxOrNull()
 
-/**
- * The best counterpart across every query's candidates, ranked
- * globally: a weaker eligible row from an early query never beats
- * the studio music video a later query surfaces.
- */
+/** The best counterpart across every query's candidates, ranked globally. */
 internal fun bestOfficialVideoAcrossQueries(
     candidateGroups: List<List<Song>>,
     target: TrackMatcher.Target,
 ): Song? = bestOfficialVideo(candidateGroups.flatten(), target)
 
-/**
- * One row per video id across queries. The same upload can be listed
- * with thinner metadata by one phrasing than another, so the row
- * carrying the strongest evidence wins and missing fields are filled
- * from its duplicates.
- */
+/** One row per video id across queries. */
 internal fun mergeVideoCandidates(candidates: List<Song>): List<Song> {
     val byId = LinkedHashMap<String, Song>()
     for (candidate in candidates) {
@@ -750,9 +630,8 @@ private fun mergeVideoCandidate(first: Song, second: Song): Song {
         thumbnailUrl = preferred.thumbnailUrl ?: other.thumbnailUrl,
         isVideo = first.isVideo || second.isVideo,
         isOfficialMusicVideo = first.isOfficialMusicVideo || second.isOfficialMusicVideo,
-        // Tallies only grow; the largest stated count is the
-        // freshest evidence, and an official-source listing taints
-        // the id like a live listing does.
+        // Tallies only grow; the largest stated count is the freshest evidence, and an
+        // official-source listing taints the id like a live listing does.
         viewCount = listOfNotNull(first.viewCount, second.viewCount).maxOrNull(),
         isOfficialSource = first.isOfficialSource || second.isOfficialSource,
     )
@@ -765,11 +644,7 @@ private fun videoCandidateEvidence(candidate: Song): Int =
         (if (candidate.albumName != null) 1 else 0) +
         (if (candidate.viewCount != null) 1 else 0)
 
-/**
- * The non-OMV fallback: same artist channel as the audio row, plus a
- * title that explicitly calls itself the music video. Channel
- * equality alone never qualifies a row.
- */
+/** The non-OMV fallback: same artist channel as the audio row, plus a title that explicitly calls itself the music video. */
 private fun isSameChannelMusicVideo(
     candidate: Song,
     target: TrackMatcher.Target,
@@ -879,14 +754,7 @@ private fun countSubstringOccurrences(text: String, marker: String): Int {
     }
 }
 
-/**
- * Whether [candidate]'s title packages it as a live performance the
- * audio [target] is not. Markers that are part of the song's own
- * title ("Live Forever") or of the credited artist's name printed in
- * the title are accounted for first; any marker beyond those is
- * packaging. A live audio target therefore still pairs with its live
- * video, while a studio target never pairs with a concert upload.
- */
+/** Whether [candidate]'s title packages it as a live performance the audio [target] is not. */
 internal fun hasLivePerformancePackaging(
     candidate: Song,
     target: TrackMatcher.Target,
@@ -983,24 +851,7 @@ private fun releaseKey(album: String?): String? {
 /** Visual intros/outros can make the MV far longer than its audio master. */
 private const val VIDEO_DRIFT_LIMIT_SEC = 90
 
-/**
- * The official artist/label MV when the two rows share no channel.
- *
- * Catalogue audio is credited to a generated Topic or label channel,
- * while the MV lives on the official artist channel, or the other way
- * round; neither side's credit can be required to name the other.
- * Artist agreement is therefore waived only where a generated credit
- * or the MV title naming the artist explains the disagreement, and
- * only for a candidate already proven an official music video, or a
- * same-channel row explicitly packaged as one, whose title, take
- * markers and runtime line up. A title naming the artist is
- * agreement enough to allow visual-intro drift; without it the
- * runtime must stay tight, so another artist's same-titled MV is
- * not substituted. Fan, lyric
- * and cover packaging stays out however official the row claims to be.
- * Among eligible rows, one naming the artist wins, then an exact
- * title, then a matching release, then the closest runtime.
- */
+/** The official artist/label MV when the two rows share no channel. */
 private fun officialChannelMatch(
     candidates: List<Song>,
     target: TrackMatcher.Target,

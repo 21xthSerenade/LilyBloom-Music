@@ -32,9 +32,8 @@ import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
 
 internal fun Innertube.buildClient(dispatcher: okhttp3.Dispatcher) = HttpClient(OkHttp) {
-    // Same OkHttp transport ExoPlayer streams through — see Http — but
-    // a dispatcher of this client's own, so closing any other Ktor
-    // client in the app cannot shut this one's executor down.
+    // Same OkHttp transport ExoPlayer streams through — see Http — but a dispatcher of
+    // this client's own.
     engine {
         preconfigured = com.lilybloom.music.data.Http.client
         config { dispatcher(dispatcher) }

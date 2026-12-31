@@ -196,20 +196,7 @@ object Innertube {
 
     internal val json = Json { ignoreUnknownKeys = true }
 
-    /**
-     * The Ktor client every Innertube call goes through, rebuilt if its
-     * OkHttp dispatcher executor ever dies.
-     *
-     * Search, Home and playback resolution all ride this one client, and a
-     * shut-down dispatcher executor fails every async call with OkHttp's
-     * raw "executor rejected" for the rest of the process — the app looks
-     * alive, synchronous calls still work, and nothing the user taps plays
-     * or searches. The dispatcher is this client's alone (see
-     * [com.lilybloom.music.data.Http.isolatedDispatcher]) so no other
-     * subsystem's teardown can stop it, and the getter checks it anyway:
-     * a dead executor is replaced, with a fresh client on a fresh
-     * dispatcher, instead of being handed out again.
-     */
+    /** The Ktor client every Innertube call goes through, rebuilt if its OkHttp dispatcher executor ever dies. */
     @Volatile
     private var dispatcher = com.lilybloom.music.data.Http.isolatedDispatcher("innertube")
 

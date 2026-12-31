@@ -136,10 +136,8 @@ private val YT_UPGRADED_RENDITIONS = setOf("sddefault", "hq720", "maxresdefault"
 internal fun upgradeYouTubeThumbnail(url: String, px: Int): String {
     val match = YT_THUMB_NAME_REGEX.find(url) ?: return url
     val current = match.groupValues[1]
-    // A still is drawn cropped, so its height is the sharpness that counts:
-    // hqdefault is 480x360, sddefault 640x480, maxresdefault 1280x720. A row
-    // asking for 320px is sharp at hqdefault; sddefault only doubles the
-    // bytes on a weak signal, and a 480px card needs sddefault, not maxres.
+    // A still is drawn cropped, so its height is the sharpness that counts: hqdefault
+    // is 480x360, sddefault 640x480, maxresdefault 1280x720.
     val target = when {
         px > 480 -> "maxresdefault"
         px > 360 -> "sddefault"
@@ -152,11 +150,7 @@ internal fun upgradeYouTubeThumbnail(url: String, px: Int): String {
 
 private val YT_THUMB_VIDEO_ID = Regex("""/vi(?:_webp)?/([A-Za-z0-9_-]{11})/""")
 
-/**
- * Identity of a proven-missing large rendition. The large renditions of
- * one video exist or miss together, so one 404 settles every rung of
- * that video instead of each surface paying its own.
- */
+/** Identity of a proven-missing large rendition. */
 fun youTubeThumbnailMissingKey(url: String): String =
     youTubeThumbnailVideoId(url) ?: url
 

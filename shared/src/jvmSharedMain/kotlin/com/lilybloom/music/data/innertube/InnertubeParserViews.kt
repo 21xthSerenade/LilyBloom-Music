@@ -3,17 +3,7 @@ package com.lilybloom.music.data.innertube
 import java.util.Locale
 import kotlin.math.roundToLong
 
-/**
- * A view tally as a row states it, in English or Indonesian.
- *
- * English rows read "1.2M views" or "1,234 views"; Indonesian rows
- * read "1,2 jt x ditonton", "345 rb penayangan" or "1,2 M
- * penayangan", where rb is ribu, jt is juta and M is miliar. The
- * suffix word decides the locale, because M alone means million in
- * one and miliar in the other, and the decimal separator swaps with
- * it. Anything that is not a stated tally is null: an unknown count
- * must never read as zero views.
- */
+/** A view tally as a row states it, in English or Indonesian. */
 internal fun parseViewCount(text: String?): Long? {
     if (text.isNullOrBlank()) return null
     val lower = text.lowercase(Locale.ROOT)
@@ -56,13 +46,7 @@ private val VIEW_TALLY = Regex(
         """(?:views?|plays?|ditonton|penayangan|pemutaran)\b""",
 )
 
-/**
- * [number] with its locale's separators: English groups thousands
- * with commas and decimals with a dot, Indonesian the other way.
- * A lone separator followed by exactly three digits groups
- * thousands in either locale ("1.234" and "1,234" both count 1234
- * when no unit scales them); with a unit it is the decimal mark.
- */
+/** [number] with its locale's separators: English groups thousands with commas and decimals with a dot, Indonesian the other way. */
 private fun localizedNumber(number: String, indonesian: Boolean): Double? {
     val decimal = if (indonesian) ',' else '.'
     val grouping = if (indonesian) '.' else ','
@@ -76,11 +60,8 @@ private fun localizedNumber(number: String, indonesian: Boolean): Double? {
             if (tail.length == 3 && number.count { it == decimal } == 1 &&
                 number.substringBefore(decimal).length <= 3
             ) {
-                // Ambiguous alone; the unit check in the caller has
-                // already scaled nothing, so read it as grouping
-                // only when it cannot be a compact decimal. Compact
-                // tallies state at most two decimals, so three
-                // trailing digits group thousands.
+                // Ambiguous alone; the unit check in the caller has already scaled
+                // nothing, so read it as grouping only when it cannot be a compact
                 number.replace(decimal.toString(), "")
             } else {
                 number.replace(decimal, '.')

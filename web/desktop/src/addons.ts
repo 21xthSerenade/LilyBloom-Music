@@ -115,14 +115,7 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
 
 // ---- Addon audio: lilybloom-media:// ---------------------------------------------------
 
-/**
- * `lilybloom-media://host/path?query` is `https://host/path?query`, fetched by
- * the main process and handed to the page with CORS headers. The page asks
- * for addon audio this way (addons/media.ts): media CDNs see no Origin, which
- * Tidal's refuses with a 403, and the answer can be read by Web Audio. The
- * URL keeps the original's shape, so a DASH manifest's relative segment URLs
- * resolve to the same scheme.
- */
+/** `lilybloom-media://host/path?query` is `https://host/path?query`, fetched by the main process and handed to the page with CORS headers. */
 export const MEDIA_SCHEME = 'lilybloom-media';
 
 export const mediaScheme: CustomScheme = {

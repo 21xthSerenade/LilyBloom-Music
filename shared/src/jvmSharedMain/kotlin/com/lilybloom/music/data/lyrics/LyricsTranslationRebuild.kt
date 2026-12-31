@@ -72,11 +72,7 @@ internal fun LyricsTranslation.cacheKey(trackId: String, target: String, slots: 
         .joinToString("") { "%02x".format(it) }
 }
 
-/**
- * An entry that can never produce a usable translation: wrong shape, leaked
- * markers, or the original text handed back as its own translation. Such an
- * entry is evicted and retried, never replayed as unavailable.
- */
+/** An entry that can never produce a usable translation: wrong shape, leaked markers, or the original text handed back as its own translation. */
 internal fun LyricsTranslation.isPoisonedTranslationCache(
     slots: List<LyricsTranslation.TextSlot>,
     cached: LyricsTranslation.CachedTranslation,

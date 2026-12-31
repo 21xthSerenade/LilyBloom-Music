@@ -3,10 +3,7 @@ package com.lilybloom.music.data.innertube.potoken
 /** The page a PoToken browser loads: the BgUtils-style BotGuard client whose. */
 const val PO_TOKEN_HTML = """<!DOCTYPE html>
 <html lang="en"><head><title></title><script>
-    /**
-     * BotGuard client for generating poTokens.
-     * Updated to fix JavaScript 'this' binding issues and match BgUtils v3.2.0 patterns.
-     */
+    /** BotGuard client for generating poTokens. */
 
     // Global state for BotGuard
     var bgVmFunctions = null;
@@ -114,14 +111,7 @@ const val PO_TOKEN_HTML = """<!DOCTYPE html>
       });
     }
 
-    /**
-     * Creates the poToken minter callback. MUST be called exactly ONCE during initialization,
-     * right after runBotGuard completes. The minter is stored globally and reused for all tokens.
-     * NOTE: getMinter() may return a Promise, so this function is async.
-     * @param webPoSignalOutput - Array from BotGuard containing the minter factory function
-     * @param integrityToken - The integrity token (as bytes/Uint8Array)
-     * @returns Promise that resolves when minter is ready
-     */
+    /** Creates the poToken minter callback. */
     async function createPoTokenMinter(webPoSignalOutput, integrityToken) {
       console.log('[createPoTokenMinter] ENTER - webPoSignalOutput type: ' + typeof webPoSignalOutput + ', length: ' + (webPoSignalOutput ? webPoSignalOutput.length : 'null'));
       console.log('[createPoTokenMinter] integrityToken type: ' + typeof integrityToken + ', is array: ' + Array.isArray(integrityToken));
@@ -171,13 +161,7 @@ const val PO_TOKEN_HTML = """<!DOCTYPE html>
       console.log('[createPoTokenMinter] SUCCESS - Minter created and stored globally (type: ' + typeof mintCallback + ')');
     }
 
-    /**
-     * Mints a poToken using the pre-created minter callback.
-     * The minter MUST have been created during initialization via createPoTokenMinter().
-     * NOTE: mintCallback() may return a Promise, so this function is async.
-     * @param identifier - The identifier to bind the token to (as Uint8Array)
-     * @returns Promise<Uint8Array> containing the poToken
-     */
+    /** Mints a poToken using the pre-created minter callback. */
     async function obtainPoToken(identifier) {
       if (!poTokenMinter) {
         throw new Error('MNT:NotInit - poTokenMinter was not initialized. Call createPoTokenMinter first.');

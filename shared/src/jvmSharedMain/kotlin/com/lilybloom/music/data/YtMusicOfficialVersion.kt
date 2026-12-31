@@ -9,11 +9,7 @@ internal sealed interface OfficialVersion {
     data class Unavailable(val miss: VersionLookupMiss) : OfficialVersion
 }
 
-/**
- * Version of the video-matching rules. Cached picks and negative
- * answers carry it, so changing the rules revalidates both instead
- * of serving a choice made under the old ones.
- */
+/** Version of the video-matching rules. */
 const val VIDEO_MATCHER_VERSION = 12
 
 /** A cached official video with the matcher version and evidence that chose it. */

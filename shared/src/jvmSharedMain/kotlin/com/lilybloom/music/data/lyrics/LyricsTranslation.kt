@@ -97,10 +97,7 @@ object LyricsTranslation {
     /** A batch's answer, cut back into one string per line it was sent. */
     internal fun splitMarked(body: String): List<String> = body.split(markerRegex).map(String::trim)
 
-    /**
-     * A blank part keeps its original slot instead of failing the batch;
-     * only a size mismatch means the answer cannot be trusted.
-     */
+    /** A blank part keeps its original slot instead of failing the batch; only a size mismatch means the answer cannot be trusted. */
     internal fun withOriginalFallback(parts: List<String>, originals: List<String>): List<String>? =
         if (parts.size != originals.size) {
             null
@@ -154,10 +151,7 @@ object LyricsTranslation {
         return flight.await()
     }
 
-    /**
-     * Identity of one sublyrics set: the track plus every line, background
-     * vocal, and word timing, so identical text on another track differs.
-     */
+    /** Identity of one sublyrics set: the track plus every line, background vocal, and word timing, so identical text on another track differs. */
     fun subLyricsIdentity(trackId: String, lines: List<LyricLine>): String {
         val source = buildString {
             append(trackId)
@@ -281,9 +275,8 @@ object LyricsTranslation {
         var source = merged.sourceLanguage
         var translated = merged.translations
 
-        // Auto-detection sometimes reports the target language, or hands the
-        // original back, for non-Latin lyrics. The script itself names a
-        // likelier source; one explicit retry settles it.
+        // Auto-detection sometimes reports the target language, or hands the original
+        // back, for non-Latin lyrics.
         val hint = scriptLanguageHint(slots)
         val wrongSameLanguage = source.isNotBlank() && sameLanguage(source, target) &&
             hint != null && !sameLanguage(hint, target)

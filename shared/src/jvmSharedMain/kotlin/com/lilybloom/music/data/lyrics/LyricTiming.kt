@@ -2,12 +2,7 @@ package com.lilybloom.music.data.lyrics
 
 import com.lilybloom.music.data.model.VersionTimeMap
 
-/**
- * How a position in the playing cut reads on the lyric document's timeline.
- * Identity is only claimed when the document was fetched for this cut or a
- * measured/official mapping says the timelines line up; [Unknown] keeps the
- * text but makes no synchronization claim.
- */
+/** How a position in the playing cut reads on the lyric document's timeline. */
 sealed interface LyricTimelineMapping {
     data object Identity : LyricTimelineMapping
     data object Unknown : LyricTimelineMapping
@@ -44,10 +39,7 @@ fun lyricPlayingPositionMs(lyricPositionMs: Long, mapping: LyricTimelineMapping)
             mapping.timeMap.inverted().map(lyricPositionMs).coerceAtLeast(0L)
     }
 
-/**
- * Source timestamps as-is: no house lead on lines, words, or sublyrics.
- * Only the listener's own offset shifts anything.
- */
+/** Source timestamps as-is: no house lead on lines, words, or sublyrics. */
 const val LYRIC_LINE_LEAD_MS = 0L
 const val LYRIC_WORD_LEAD_MS = 0L
 
@@ -82,17 +74,7 @@ inline fun <T> lyricActiveLineIndex(
     return active
 }
 
-/**
- * The position the sweep and motion staging read for a line.
- *
- * Identity by default: Dynamic Island, Floating Lyrics, Ambient, lyric
- * video, share cards, and Listen Together already sweep whole on the
- * source timestamps. Only Portrait/full lyrics, Classic, and Glass
- * Stage opt into [completeTail]. There, source timestamps stay as-is
- * through the body of the line and only the tail is compressed, enough
- * for the last word to land whole one frame before the line ends or
- * the next line takes over, whichever comes first.
- */
+/** The position the sweep and motion staging read for a line. */
 fun lyricSweepPositionMs(
     positionMs: Long,
     lineStartMs: Long,

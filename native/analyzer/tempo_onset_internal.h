@@ -65,9 +65,8 @@ struct OnsetEnvelopes {
   std::vector<double> low;
 };
 
-// Normalizes an onset envelope in place: subtract a local mean to suppress
-// steady-state energy, then peak-normalize and sqrt-expand what remains so
-// the quieter onsets still participate in correlation and phase scoring.
+// Normalizes an onset envelope in place: subtract a local mean to suppress steady-state
+// energy.
 void NormalizeEnvelope(std::vector<double>& envelope, double frames_per_second) {
   if (envelope.empty()) return;
   const size_t radius = std::max<size_t>(2, static_cast<size_t>(frames_per_second * 0.35));

@@ -8,29 +8,7 @@ import java.net.InetAddress
 import java.net.NoRouteToHostException
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Whether YouTube is reached over IPv4 only, network by network.
- *
- * googlevideo ties a stream URL to the address of the `player` request that
- * minted it. That request (youtubei.googleapis.com, music.youtube.com) and the
- * media fetch (`*.googlevideo.com`) are different hosts on different
- * connections, and OkHttp's fast fallback races IPv6 against IPv4 for each
- * connection on its own. So on a dual-stack network one of them can leave over
- * IPv6 and the other over IPv4, and the URL answers 403. Every client then
- * fails the same way, and the track sits buffering while the resolver walks
- * through all of them.
- *
- * Pinning both to IPv4 takes the race away. That is not done everywhere,
- * because IPv4 is the shared, carrier-NATed address on many mobile networks
- * and the one Google is most suspicious of. Instead a refused link earns one
- * more ask of the same client with YouTube pinned to IPv4 on this network
- * ([beginTrial]). If that link plays, the network is remembered as one that
- * needs it, across launches. If it is refused too, IPv4 was not the problem,
- * and the network is left alone for [TRIAL_COOLDOWN_MS].
- *
- * Only YouTube's hosts are affected ([isYouTubeHost]); everything else the
- * shared client fetches resolves as it always did.
- */
+/** Whether YouTube is reached over IPv4 only, network by network. */
 object YouTubeAddressFamily {
 
     /** Where the networks that need IPv4 are kept between launches. */
@@ -39,19 +17,11 @@ object YouTubeAddressFamily {
         fun write(value: String)
     }
 
-    /**
-     * The network currently in use, as an opaque key. Asked on every YouTube
-     * DNS lookup, so it must be cheap: the platform keeps it current rather
-     * than working it out here. Without one, every network is the same one.
-     */
+    /** The network currently in use, as an opaque key. */
     @Volatile
     var networkKey: () -> String = { UNKNOWN_NETWORK }
 
-    /**
-     * The key for a network not known yet: before the platform first says, or
-     * between two networks. Pinned like any other while it lasts, but never
-     * kept, since the next launch's unknown network is not this one.
-     */
+    /** The key for a network not known yet: before the platform first says, or between two networks. */
     const val UNKNOWN_NETWORK = "unknown"
 
     @Volatile
@@ -84,12 +54,7 @@ object YouTubeAddressFamily {
         return YOUTUBE_DOMAINS.any { h == it || h.endsWith(".$it") }
     }
 
-    /**
-     * The system resolver, with YouTube's answers cut to their IPv4 addresses
-     * while [ipv4Only]. A host with no IPv4 address keeps all of its own: a
-     * fetch over the wrong family can still succeed, one with no address
-     * cannot.
-     */
+    /** The system resolver, with YouTube's answers cut to their IPv4 addresses while [ipv4Only]. */
     val dns = Dns { host -> addressesFor(host, Dns.SYSTEM.lookup(host)) }
 
     internal fun addressesFor(host: String, all: List<InetAddress>): List<InetAddress> {
@@ -97,12 +62,7 @@ object YouTubeAddressFamily {
         return all.filter { it is Inet4Address }.ifEmpty { all }
     }
 
-    /**
-     * Unpins a network whose IPv4 cannot connect at all. The key that
-     * remembered it may match a network that only looks the same, or the
-     * network may have lost its IPv4 route. A refused link costs one retry;
-     * a pinned family with no route costs every track.
-     */
+    /** Unpins a network whose IPv4 cannot connect at all. */
     val connectGuard = Interceptor { chain ->
         try {
             chain.proceed(chain.request())
@@ -115,15 +75,7 @@ object YouTubeAddressFamily {
         }
     }
 
-    /**
-     * A googlevideo link was refused. If IPv4 has not been tried on this
-     * network, or not recently, pins YouTube to it and drops the idle
-     * connections opened the other way.
-     *
-     * @return the network the trial runs on, to hand to [endTrial] once the
-     *   link minted next has been tried; null when no trial is worth running,
-     *   and the refusal is the client's.
-     */
+    /** A googlevideo link was refused. */
     fun beginTrial(): String? {
         val key = networkKey()
         val now = MonotonicClock.nowMs()

@@ -23,15 +23,7 @@ class VersionTimeMap(segments: List<Segment>) {
         return last.toStartMs + last.durationMs
     }
 
-    /**
-     * Where [positionMs] falls musically in the other cut, extrapolated
-     * outside the shared stretches instead of locked to a segment edge.
-     * Before the first stretch the target's own intro is walked backwards
-     * from [Segment.toStartMs], so the result is negative while the target
-     * has no content for the source position yet. Between stretches the
-     * target gap is walked forwards and held at the next stretch. After
-     * the last stretch the target outro keeps advancing.
-     */
+    /** Where [positionMs] falls musically in the other cut, extrapolated outside the shared stretches instead of locked to a segment edge. */
     fun mapMusical(positionMs: Long): Long {
         val first = segments.first()
         if (positionMs < first.fromStartMs) {
@@ -56,12 +48,7 @@ class VersionTimeMap(segments: List<Segment>) {
             (positionMs - (last.fromStartMs + last.durationMs))
     }
 
-    /**
-     * How far the source must still advance before the target may start
-     * or resume at [positionMs]: the target has no content yet (negative
-     * musical position), or its gap is exhausted before the next shared
-     * stretch begins. Zero when the target can play in sync now.
-     */
+    /** How far the source must still advance before the target may start or resume at [positionMs]. */
     fun holdMsAt(positionMs: Long): Long {
         val first = segments.first()
         if (positionMs < first.fromStartMs) {

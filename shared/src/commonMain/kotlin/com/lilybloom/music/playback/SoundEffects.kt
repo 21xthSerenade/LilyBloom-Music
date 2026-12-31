@@ -3,15 +3,7 @@ package com.lilybloom.music.playback
 import kotlin.math.abs
 import kotlin.math.pow
 
-/**
- * The player sheet's sound effects ("Offset suara & lirik"), as values.
- *
- * These sit beside the equaliser rather than inside it: a style is a curve
- * added to whatever the equaliser is already doing, pitch is a semitone
- * shift stacked on the Tone tab's pitch, and the room is its own reverb
- * stage. Nothing here writes the equaliser's bands, so choosing a style
- * never destroys a curve the listener built by hand.
- */
+/** The player sheet's sound effects ("Offset suara & lirik"), as values. */
 
 /** "Gaya suara": a named curve, added to the equaliser's own. */
 enum class SoundStyle(val bandsDb: List<Float>) {
@@ -31,12 +23,7 @@ enum class SoundOctave(val semitones: Int) {
     HIGHER(12),
 }
 
-/**
- * "Ruang": how much room the reverb stage adds, smallest first.
- *
- * [wet] is the reverb mix and [feedback] the comb feedback that sets how
- * long the tail rings; both are read by the Android room processor.
- */
+/** "Ruang": how much room the reverb stage adds, smallest first. */
 enum class SoundRoom(val wet: Float, val feedback: Float, val damping: Float) {
     HENING(0f, 0f, 0f),
     BILIK(0.10f, 0.68f, 0.55f),
@@ -63,14 +50,7 @@ fun soundPitchFactor(semitones: Int, octave: SoundOctave): Float {
     return 2.0.pow(total / 12.0).toFloat()
 }
 
-/**
- * Whether any sheet effect is away from its original value.
- *
- * This is the one predicate behind the sheet's active indicator, the
- * bit-perfect pause and the reset row, so the three can never disagree
- * about whether effects are on. Lyric offset is not an effect: it moves
- * text, not sound, and never pauses bit-perfect output.
- */
+/** Whether any sheet effect is away from its original value. */
 fun soundEffectsActive(
     speed: Float,
     style: SoundStyle,
@@ -84,13 +64,7 @@ fun soundEffectsActive(
         octave != SoundOctave.ORIGINAL ||
         room != SoundRoom.HENING
 
-/**
- * The equaliser curve and the style curve as one tuning.
- *
- * Gains add per slot and are held inside the manual range, so a style on
- * top of an already boosted band saturates instead of stacking without
- * limit. Q values keep the equaliser's own.
- */
+/** The equaliser curve and the style curve as one tuning. */
 fun combinedEqCurve(equalizer: EqCurve, style: SoundStyle): EqCurve {
     if (style == SoundStyle.ORIGINAL) return equalizer
     val gains = equalizer.gainsDb.copyOf()
