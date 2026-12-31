@@ -42,6 +42,7 @@ export class Registry {
       this.state.createHits ||= {};
       this.state.avatarJoinHits ||= {};
       this.state.presenceHits ||= {};
+      this.state.lookupHits ||= {};
       this.state.parties ||= {};
       this.state.presence ||= {};
     });
@@ -105,6 +106,12 @@ export class Registry {
         ip || "unknown",
         AVATAR_JOIN_RATE_PER_MINUTE,
       );
+      await this.save();
+      return json({ allowed });
+    }
+    if (path === "/internal/allow-lookup" && request.method === "POST") {
+      const { ip } = await request.json();
+      const allowed = this.allow(this.state.lookupHits, ip || "unknown", 30);
       await this.save();
       return json({ allowed });
     }
@@ -231,6 +238,15 @@ export default {
       if (partyMatch) {
         const code = normaliseCode(decodeURIComponent(partyMatch[1]));
         const suffix = partyMatch[2] || "";
+        if ((suffix === "/join" && request.method === "POST") ||
+            (suffix === "/preview" && request.method === "GET")) {
+          const lookup = await registry.fetch("https://registry.internal/internal/allow-lookup", {
+            method: "POST", body: JSON.stringify({ ip: clientIp }),
+          });
+          if (!(await lookup.json()).allowed) {
+            return withCors(jsonError(429, "lookup_rate_limited", "Too many room lookups. Try again shortly."));
+          }
+        }
         if (suffix === "/join" && request.method === "POST") {
           const body = await readJsonBody(request, AVATAR_REQUEST_MAX_BYTES);
           validateJoin(body);

@@ -79,6 +79,7 @@ export class GuessRegistry {
     const limits = {
       "/internal/allow-create": ["createHits", CREATE_LIMIT_PER_MINUTE],
       "/internal/allow-avatar-join": ["avatarJoinHits", AVATAR_JOIN_LIMIT_PER_MINUTE],
+      "/internal/allow-lookup": ["lookupHits", 30],
     };
     const selected = limits[url.pathname];
     if (!selected || request.method !== "POST") {
@@ -731,6 +732,16 @@ export default {
         const code = normaliseCode(decodeURIComponent(match[1]));
         if (!code) throw new GuessError(404, "room_not_found", "Room not found.");
         const suffix = match[2] || "/state";
+        if (suffix === "/join") {
+          const registry = env.GUESS_REGISTRY.getByName("registry");
+          const lookup = await registry.fetch("https://registry.internal/internal/allow-lookup", {
+            method: "POST",
+            body: JSON.stringify({ ip: request.headers.get("CF-Connecting-IP") || "unknown" }),
+          });
+          if (!(await lookup.json()).allowed) {
+            throw new GuessError(429, "lookup_rate_limited", "Too many room lookups. Try again shortly.");
+          }
+        }
         const internal = suffix === "/join" ? "/internal/join" : `/internal${suffix}`;
         const headers = new Headers(request.headers);
         const body = request.method === "GET" ? undefined : await request.text();
