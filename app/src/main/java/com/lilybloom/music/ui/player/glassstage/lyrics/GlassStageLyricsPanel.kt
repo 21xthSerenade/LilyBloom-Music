@@ -85,7 +85,7 @@ internal fun GlassStagePanel(
     modifier: Modifier = Modifier,
 ) {
     val ink = glassStageInk(style)
-    val pillOffset = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 20.dp else (-20).dp
+    val pillOffset = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 44.dp else (-44).dp
     val context = LocalContext.current
     val noLyricsNotice = org.jetbrains.compose.resources.stringResource(
         SharedRes.string.lyrics_not_available,
@@ -104,7 +104,7 @@ internal fun GlassStagePanel(
             .glassStageSurface(style, RoundedCornerShape(28.dp))
             .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
     ) {
-        val segmentWidth = ((maxWidth - 100.dp) / 2).coerceIn(48.dp, 112.dp)
+        val segmentWidth = ((maxWidth - 150.dp) / 2).coerceIn(44.dp, 96.dp)
         val buttonSize = if (maxWidth < 210.dp) 34.dp else 40.dp
         // 48 dp touch around the same disc when the panel is wide enough.
         val buttonTouch = if (maxWidth >= 240.dp) 48.dp else buttonSize
@@ -130,14 +130,14 @@ internal fun GlassStagePanel(
                 ) { onTab(GlassStagePanelTab.UpNext) }
             }
             Box(
-                Modifier.align(Alignment.TopEnd).offset(x = (-52).dp, y = (-4).dp).size(48.dp).clip(RoundedCornerShape(50))
+                Modifier.align(Alignment.TopEnd).offset(x = (-44).dp, y = (-2).dp).size(42.dp).clip(RoundedCornerShape(50))
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable { onMinimize() },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                 ) {
                     Icon(
                         Icons.Rounded.Remove,
@@ -148,14 +148,14 @@ internal fun GlassStagePanel(
                 }
             }
             Box(
-                Modifier.align(Alignment.TopEnd).size(48.dp).offset(y = (-4).dp).clip(RoundedCornerShape(50))
+                Modifier.align(Alignment.TopEnd).size(42.dp).offset(y = (-2).dp).clip(RoundedCornerShape(50))
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable { onExit() },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ExitToApp,
