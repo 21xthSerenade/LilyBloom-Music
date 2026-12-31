@@ -493,7 +493,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
             }
 
             if (videoMode) {
-                WhileShown({ !collapsePastHalf && !docking() }) {
+                WhileShown({ !docking() }) {
                     val videoAspect by PlayerPlatform.host.musicVideoAspect
                         .collectAsStateWithLifecycle()
                     val aspect = videoAspect.coerceIn(1f, 2.4f)
