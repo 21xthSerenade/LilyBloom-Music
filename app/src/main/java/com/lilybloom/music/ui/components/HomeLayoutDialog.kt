@@ -68,7 +68,7 @@ fun HomeLayoutDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val saved by AppSettings.homeLayout.collectAsStateWithLifecycle()
     val editable = remember(saved, sections) { saved.editableSections(sections) }

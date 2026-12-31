@@ -97,7 +97,7 @@ fun Modifier.iosMenuPanel(
     /** False where the caller casts [iosMenuShadow] itself, apart from the panel. */
     castsShadow: Boolean = true,
 ): Modifier {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurMenu.collectAsStateWithLifecycle()
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val masked = translucent && !reduceDynamicBlur
     val fill = fillOverride ?: if (masked) {

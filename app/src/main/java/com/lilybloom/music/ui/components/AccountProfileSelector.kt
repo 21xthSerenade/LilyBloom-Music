@@ -152,7 +152,7 @@ fun AccountProfileSelector(
     val focusManager = LocalFocusManager.current
     val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
     val localAvatarVersion by LocalProfileAvatarStore.version.collectAsStateWithLifecycle()
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
 
@@ -860,7 +860,7 @@ private fun PhotoChoicePopup(
     onYouTube: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val shape = RoundedCornerShape(ALERT_CORNER)

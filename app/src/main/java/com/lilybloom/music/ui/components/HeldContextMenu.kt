@@ -92,7 +92,7 @@ fun <T : Any> HeldContextMenu(
         }.getOrDefault(false)
     }
     val reduceMotion = appReduceAnimation || systemAnimationsOff
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurMenu.collectAsStateWithLifecycle()
 
     val progress = remember { Animatable(0f) }
     LaunchedEffect(open) {

@@ -259,7 +259,7 @@ private fun LyricVideoLoadingPopup(
     /** The lyrics source being asked, while the fetch is running. */
     source: String? = null,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceBlurPopup by AppSettings.reduceBlurPopup.collectAsStateWithLifecycle()
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val shape = RoundedCornerShape(ALERT_CORNER)
     Box(
@@ -278,11 +278,12 @@ private fun LyricVideoLoadingPopup(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (glassOn && !reduceDynamicBlur) {
+                    if (glassOn && !reduceBlurPopup) {
                         // Own empty source: the popup sits inside the recorded
                         // page, so sampling the page layer would cycle.
                         Modifier.liquidGlass(
                             shape,
+                            surface = com.lilybloom.music.ui.components.GlassSurface.POPUP,
                             backdropOverride = com.styropyr0.prismal.sources.emptyGlassSource(),
                         )
                     } else {
