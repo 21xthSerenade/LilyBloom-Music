@@ -218,7 +218,7 @@ fun FloatingBottomBar(
                 refractionAmount = 44.dp,
                 dropletRefractionHeight = 20.dp,
                 dropletRefractionAmount = 24.dp,
-                dropletChromaticAberration = 0.9f,
+                dropletChromaticAberration = 1.0f,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val highlighted =
