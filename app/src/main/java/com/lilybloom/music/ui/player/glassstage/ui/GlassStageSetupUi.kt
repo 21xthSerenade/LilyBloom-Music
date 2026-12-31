@@ -236,7 +236,7 @@ internal fun GlassStageSetup(
                         modifier = Modifier.weight(1.15f),
                         onClick = {},
                     )
-                } else {
+                } else if (pendingSource == GlassStageSource.Photo) {
                     GlassStageSetupButton(
                         stringResource(R.string.glass_stage_change_photo),
                         ink, filled = true, enabled = true,
@@ -259,6 +259,15 @@ internal fun GlassStageSetup(
                         onClick = onEditFraming,
                     )
                 }
+            }
+            if (pendingSource == GlassStageSource.Cover) {
+                Text(
+                    stringResource(R.string.glass_stage_cover_note),
+                    color = ink.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
             if (photo.processing) {
                 Row(
@@ -292,7 +301,7 @@ internal fun GlassStageSetup(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(Modifier.weight(1f)) {
-                    if (pendingSource != GlassStageSource.Video) GlassStageToggleRow(
+                    if (pendingSource == GlassStageSource.Photo) GlassStageToggleRow(
                         stringResource(R.string.glass_stage_depth_effect),
                         pendingDepth, ink,
                     ) { pendingDepth = it }
@@ -313,7 +322,7 @@ internal fun GlassStageSetup(
                     ) { pendingMotion = it }
                 }
             }
-            if (!depthModelReady && pendingSource != GlassStageSource.Video) {
+            if (!depthModelReady && pendingSource == GlassStageSource.Photo) {
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_download_model),
                     ink, filled = false, enabled = !photo.modelDownloading,

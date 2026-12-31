@@ -2496,6 +2496,7 @@
     <string name="glass_stage_classic">Classic</string>
     <string name="glass_stage_queue">Queue</string>
     <string name="glass_stage_cover">Cover</string>
+    <string name="glass_stage_cover_note">The song cover follows the track that is playing.</string>
     <string name="glass_stage_own_photo">Photo</string>
     <string name="glass_stage_remove_photo">Remove photo</string>
     <string name="glass_stage_video_background">Glass Stage video background</string>

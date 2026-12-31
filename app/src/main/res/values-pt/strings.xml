@@ -2641,6 +2641,7 @@
     <string name="glass_stage_classic">Clássico</string>
     <string name="glass_stage_queue">Fila</string>
     <string name="glass_stage_cover">Capa</string>
+    <string name="glass_stage_cover_note">A capa acompanha a faixa em reprodução.</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Remover foto</string>
     <string name="glass_stage_video_background">Fundo de vídeo do Glass Stage</string>

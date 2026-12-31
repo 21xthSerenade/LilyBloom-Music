@@ -2607,6 +2607,7 @@
     <string name="glass_stage_classic">क्लासिक</string>
     <string name="glass_stage_queue">कतार</string>
     <string name="glass_stage_cover">कवर</string>
+    <string name="glass_stage_cover_note">गाने का कवर चल रहे ट्रैक के अनुसार बदलता है।</string>
     <string name="glass_stage_own_photo">फ़ोटो</string>
     <string name="glass_stage_remove_photo">फ़ोटो हटाएँ</string>
     <string name="glass_stage_video_background">Glass Stage वीडियो पृष्ठभूमि</string>

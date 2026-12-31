@@ -2505,6 +2505,7 @@
     <string name="glass_stage_classic">كلاسيكي</string>
     <string name="glass_stage_queue">قائمة الانتظار</string>
     <string name="glass_stage_cover">غلاف</string>
+    <string name="glass_stage_cover_note">يتبع غلاف الأغنية المقطع الذي يتم تشغيله.</string>
     <string name="glass_stage_own_photo">صورة</string>
     <string name="glass_stage_remove_photo">إزالة الصورة</string>
     <string name="glass_stage_video_background">خلفية فيديو Glass Stage</string>

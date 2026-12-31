@@ -2608,6 +2608,7 @@
     <string name="glass_stage_classic">Clásico</string>
     <string name="glass_stage_queue">Cola</string>
     <string name="glass_stage_cover">Portada</string>
+    <string name="glass_stage_cover_note">La portada sigue la canción que se está reproduciendo.</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Quitar foto</string>
     <string name="glass_stage_video_background">Fondo de video de Glass Stage</string>

@@ -2385,6 +2385,7 @@
     <string name="glass_stage_classic">Klassiek</string>
     <string name="glass_stage_queue">Wachtrij</string>
     <string name="glass_stage_cover">Hoes</string>
+    <string name="glass_stage_cover_note">De songhoes volgt het nummer dat wordt afgespeeld.</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Foto verwijderen</string>
     <string name="glass_stage_video_background">Glass Stage-videoachtergrond</string>

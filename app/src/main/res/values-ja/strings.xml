@@ -2596,6 +2596,7 @@
     <string name="glass_stage_classic">クラシック</string>
     <string name="glass_stage_queue">キュー</string>
     <string name="glass_stage_cover">カバー</string>
+    <string name="glass_stage_cover_note">曲のカバーは再生中の曲に合わせて変わります。</string>
     <string name="glass_stage_own_photo">写真</string>
     <string name="glass_stage_remove_photo">写真を削除</string>
     <string name="glass_stage_video_background">Glass Stage ビデオ背景</string>

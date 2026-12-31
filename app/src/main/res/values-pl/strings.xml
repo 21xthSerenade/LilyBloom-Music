@@ -2673,6 +2673,7 @@
     <string name="glass_stage_classic">Klasyczny</string>
     <string name="glass_stage_queue">Kolejka</string>
     <string name="glass_stage_cover">Okładka</string>
+    <string name="glass_stage_cover_note">Okładka utworu podąża za odtwarzanym utworem.</string>
     <string name="glass_stage_own_photo">Zdjęcie</string>
     <string name="glass_stage_remove_photo">Usuń zdjęcie</string>
     <string name="glass_stage_video_background">Tło wideo Glass Stage</string>

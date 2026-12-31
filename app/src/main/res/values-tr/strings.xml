@@ -2564,6 +2564,7 @@
     <string name="glass_stage_classic">Klasik</string>
     <string name="glass_stage_queue">Sıra</string>
     <string name="glass_stage_cover">Kapak</string>
+    <string name="glass_stage_cover_note">Şarkı kapağı çalınan parçayı takip eder.</string>
     <string name="glass_stage_own_photo">Fotoğraf</string>
     <string name="glass_stage_remove_photo">Fotoğrafı kaldır</string>
     <string name="glass_stage_video_background">Glass Stage video arka planı</string>

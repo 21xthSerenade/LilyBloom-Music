@@ -2442,6 +2442,7 @@
     <string name="glass_stage_classic">클래식</string>
     <string name="glass_stage_queue">대기열</string>
     <string name="glass_stage_cover">커버</string>
+    <string name="glass_stage_cover_note">곡 커버는 재생 중인 곡에 맞춰 바뀝니다.</string>
     <string name="glass_stage_own_photo">사진</string>
     <string name="glass_stage_remove_photo">사진 삭제</string>
     <string name="glass_stage_video_background">Glass Stage 동영상 배경</string>

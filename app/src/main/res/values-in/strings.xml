@@ -2588,6 +2588,7 @@
     <string name="glass_stage_classic">Klasik</string>
     <string name="glass_stage_queue">Antrean</string>
     <string name="glass_stage_cover">Sampul</string>
+    <string name="glass_stage_cover_note">Sampul lagu mengikuti lagu yang sedang diputar.</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Hapus foto</string>
     <string name="glass_stage_video_background">Background video Glass Stage</string>

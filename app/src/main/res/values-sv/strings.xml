@@ -2450,6 +2450,7 @@
     <string name="glass_stage_classic">Klassisk</string>
     <string name="glass_stage_queue">Kö</string>
     <string name="glass_stage_cover">Omslag</string>
+    <string name="glass_stage_cover_note">Låtomslaget följer spåret som spelas.</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Ta bort foto</string>
     <string name="glass_stage_video_background">Glass Stage-videobakgrund</string>

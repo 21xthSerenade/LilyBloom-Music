@@ -2578,6 +2578,7 @@
     <string name="glass_stage_classic">經典</string>
     <string name="glass_stage_queue">佇列</string>
     <string name="glass_stage_cover">封面</string>
+    <string name="glass_stage_cover_note">歌曲封面會跟隨目前播放的歌曲。</string>
     <string name="glass_stage_own_photo">相片</string>
     <string name="glass_stage_remove_photo">移除相片</string>
     <string name="glass_stage_video_background">Glass Stage 影片背景</string>

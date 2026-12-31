@@ -2584,6 +2584,7 @@
     <string name="glass_stage_classic">คลาสสิก</string>
     <string name="glass_stage_queue">คิว</string>
     <string name="glass_stage_cover">ปก</string>
+    <string name="glass_stage_cover_note">ปกเพลงจะเปลี่ยนตามเพลงที่กำลังเล่น</string>
     <string name="glass_stage_own_photo">รูปภาพ</string>
     <string name="glass_stage_remove_photo">ลบรูป</string>
     <string name="glass_stage_video_background">พื้นหลังวิดีโอ Glass Stage</string>
