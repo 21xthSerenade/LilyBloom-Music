@@ -1,7 +1,5 @@
 import {
   HEARTBEAT_MS,
-  DISCONNECT_GRACE_MS,
-  EMPTY_PARTY_TTL_MS,
   PARTY_MAX_AGE_MS,
   CONTROL_RATE,
   AVATAR_UPLOADS_PER_MEMBER,
@@ -320,18 +318,9 @@ export class PartyRoom {
     if (!this.state) return;
     const now = nowMs();
     const connectedIds = this.connectedMemberIds();
-    let changed = false;
-    for (const member of Object.values(this.state.members)) {
-      if (!connectedIds.has(member.memberId) && now - member.lastSeenMs > DISCONNECT_GRACE_MS) {
-        this.removeMember(member.memberId);
-        changed = true;
-      }
-    }
-    this.refreshEmptiness();
-    if (changed) await this.flushAvatarDeletes();
-    const expired =
-      now - this.state.createdAtMs > PARTY_MAX_AGE_MS ||
-      (this.state.emptySinceMs != null && now - this.state.emptySinceMs > EMPTY_PARTY_TTL_MS);
+    // Idle or backgrounded members keep their seat: switching apps must not
+    // kick anyone or destroy the room. Only the max age ends a party.
+    const expired = now - this.state.createdAtMs > PARTY_MAX_AGE_MS;
     if (expired) {
       for (const ws of this.ctx.getWebSockets()) {
         try {
@@ -355,11 +344,6 @@ export class PartyRoom {
         detail: "Vote skip failed, not enough votes",
         atMs: now,
       });
-      this.saveSoon();
-    }
-    if (changed) {
-      this.broadcast(this.membersFrame());
-      this.broadcast(this.chatHistoryFrame());
       this.saveSoon();
     }
     if (connectedIds.size > 0) {

@@ -497,7 +497,7 @@ test("party expiry deletes avatar bytes with the room", async () => {
     { avatarDataUrl: jpegDataUrl() },
   );
   assert.ok(ctx.store.has(`avatar:${created.you.memberId}`));
-  room.state.emptySinceMs = Date.now() - 121_000;
+  room.state.createdAtMs = Date.now() - 13 * 60 * 60 * 1000;
   await room.alarm();
   assert.equal(room.state, null);
   assert.equal(ctx.store.size, 0);
@@ -563,4 +563,13 @@ test("public Worker routes serve and update room avatars", async () => {
     },
   ), env);
   assert.equal(profileResponse.status, 200);
+});
+
+test("idle room with no connected members survives until max age", async () => {
+  const { room, created } = await createRoom({ PARTY_MAX_MEMBERS: "30" });
+  room.state.emptySinceMs = Date.now() - 60 * 60 * 1000;
+  room.state.members[created.you.memberId].lastSeenMs = Date.now() - 60 * 60 * 1000;
+  await room.alarm();
+  assert.ok(room.state);
+  assert.ok(room.state.members[created.you.memberId]);
 });

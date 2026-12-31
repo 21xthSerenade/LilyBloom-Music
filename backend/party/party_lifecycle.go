@@ -64,22 +64,12 @@ func (p *Party) refreshEmptiness() {
 	}
 }
 
+// Idle or backgrounded members keep their seat: switching apps must not
+// kick anyone or destroy the room. Only the max age ends a party.
 func (p *Party) ExpiredMembers(now int64) []*Member {
-	var expired []*Member
-	for _, m := range p.Members {
-		if !m.Connected && now-m.LastSeenMs > config.DisconnectGraceMs {
-			expired = append(expired, m)
-		}
-	}
-	return expired
+	return nil
 }
 
 func (p *Party) IsExpired(now int64) bool {
-	if now-p.CreatedAtMs > config.PartyMaxAgeMs {
-		return true
-	}
-	if p.EmptySinceMs != nil {
-		return now-*p.EmptySinceMs > config.EmptyPartyTTLMs
-	}
-	return false
+	return now-p.CreatedAtMs > config.PartyMaxAgeMs
 }
