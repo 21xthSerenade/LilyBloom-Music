@@ -111,7 +111,7 @@ export class Registry {
     }
     if (path === "/internal/allow-lookup" && request.method === "POST") {
       const { ip } = await request.json();
-      const allowed = this.allow(this.state.lookupHits, ip || "unknown", 30);
+      const allowed = this.allow(this.state.lookupHits, ip || "unknown", 15);
       await this.save();
       return json({ allowed });
     }

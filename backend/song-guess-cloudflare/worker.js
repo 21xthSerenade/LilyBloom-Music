@@ -79,7 +79,7 @@ export class GuessRegistry {
     const limits = {
       "/internal/allow-create": ["createHits", CREATE_LIMIT_PER_MINUTE],
       "/internal/allow-avatar-join": ["avatarJoinHits", AVATAR_JOIN_LIMIT_PER_MINUTE],
-      "/internal/allow-lookup": ["lookupHits", 30],
+      "/internal/allow-lookup": ["lookupHits", 15],
     };
     const selected = limits[url.pathname];
     if (!selected || request.method !== "POST") {
