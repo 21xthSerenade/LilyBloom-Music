@@ -198,7 +198,7 @@ internal fun PyramidCarousel(
                                 shine.animateTo(1f, tween(1368, easing = LinearEasing))
                             }
                             LaminatedGlass(
-                                shine = shine,
+                                shine = remember { derivedStateOf { shine.value } },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
