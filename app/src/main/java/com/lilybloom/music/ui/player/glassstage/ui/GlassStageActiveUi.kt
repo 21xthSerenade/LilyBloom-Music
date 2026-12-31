@@ -31,6 +31,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
@@ -287,9 +291,9 @@ internal fun GlassStageActive(
                     ?.lastOrNull { it.timeMs in 1..positionMs }?.text
                 Column(
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(bottom = 16.dp),
+                        .padding(bottom = 16.dp).width(420.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (!activeLyric.isNullOrBlank()) {
                         Text(
@@ -303,53 +307,73 @@ internal fun GlassStageActive(
                             ),
                             textAlign = TextAlign.Center,
                             maxLines = 2,
-                            modifier = Modifier.padding(horizontal = 48.dp),
                         )
                     }
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape)
-                                .glassStageSurface(style, CircleShape, nested = true)
-                                .clickable { stablePlayPause() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                null, tint = ink, modifier = Modifier.size(20.dp),
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                song.title, color = ink, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                song.artist, color = ink.copy(alpha = 0.82f), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                             )
                         }
-                        Box(
-                            Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
-                        ) {
-                            Column {
-                                Text(
-                                    "${song.title}  ·  ${song.artist}",
-                                    color = ink,
-                                    style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(40.dp).clickable { stablePrevious() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.SkipPrevious, null, tint = ink,
+                                    modifier = Modifier.size(26.dp))
+                            }
+                            Box(
+                                Modifier.size(44.dp).clickable { stablePlayPause() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    null, tint = ink, modifier = Modifier.size(32.dp),
                                 )
-                                if (durationMs > 0L) {
-                                    Box(
-                                        Modifier.padding(top = 5.dp).heightIn(min = 2.dp)
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(50))
-                                            .background(ink.copy(alpha = 0.18f)),
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxWidth(
-                                                (positionMs.toFloat() / durationMs).coerceIn(0f, 1f),
-                                            ).heightIn(min = 2.dp)
-                                                .background(ink.copy(alpha = 0.85f)),
-                                        )
-                                    }
-                                }
+                            }
+                            Box(
+                                Modifier.size(40.dp).clickable { stableNext() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.SkipNext, null, tint = ink,
+                                    modifier = Modifier.size(26.dp))
                             }
                         }
                     }
+                    var scrubbing by remember { mutableStateOf<Float?>(null) }
+                    PlayerScrubber(
+                        shown = {
+                            scrubbing ?: if (durationMs > 0L) {
+                                (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                            } else 0f
+                        },
+                        durationMs = durationMs,
+                        loading = false,
+                        mixing = false,
+                        transitionWindow = null,
+                        onScrub = { scrubbing = it },
+                        onScrubFinished = {
+                            scrubbing?.let(stableSeek)
+                            scrubbing = null
+                        },
+                        wavy = true,
+                        isPlaying = isPlaying,
+                        activeColor = ink,
+                        inactiveColor = ink.copy(alpha = 0.3f),
+                        labelColor = ink.copy(alpha = 0.82f),
+                    )
                 }
               }
             }
