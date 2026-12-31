@@ -12,6 +12,7 @@ typealias VolumeGlassSliderRenderer = @Composable (
     onValueChangeFinished: (() -> Unit)?,
     accentColor: Color,
     trackColor: Color,
+    vibrantTrack: Boolean,
     modifier: Modifier,
 ) -> Unit
 
