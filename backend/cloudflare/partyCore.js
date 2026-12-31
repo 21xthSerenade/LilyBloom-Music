@@ -218,10 +218,17 @@ function validateAvatarUrl(value) {
   if (avatar.length > 1000) {
     throw new PartyError(422, "validation_error", "avatarUrl must not exceed 1000 characters");
   }
-  if (!avatar.startsWith("http://") && !avatar.startsWith("https://")) {
-    throw new PartyError(422, "validation_error", "avatarUrl must be an http(s) URL");
+  let url;
+  try { url = new URL(avatar); } catch {
+    throw new PartyError(422, "validation_error", "avatarUrl is not supported");
   }
-  return avatar;
+  const host = url.hostname.toLowerCase();
+  const allowed = host === "yt3.googleusercontent.com" ||
+    host.endsWith(".googleusercontent.com") || host === "yt3.ggpht.com";
+  if (url.protocol !== "https:" || !allowed || url.username || url.password) {
+    throw new PartyError(422, "validation_error", "avatarUrl is not supported");
+  }
+  return url.toString();
 }
 
 /** Custom room avatar first, external profile URL as fallback. */
