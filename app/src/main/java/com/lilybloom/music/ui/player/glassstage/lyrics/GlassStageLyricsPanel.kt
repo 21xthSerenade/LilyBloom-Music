@@ -112,7 +112,7 @@ internal fun GlassStagePanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(56.dp)) {
+        Box(Modifier.fillMaxWidth().height(46.dp)) {
             Row(
                 Modifier.align(Alignment.TopCenter).offset(x = pillOffset)
                     .glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),

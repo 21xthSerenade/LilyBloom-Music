@@ -379,10 +379,10 @@ internal fun GlassStageSegment(
                 this.selected = selected
             }
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = ink, style = MaterialTheme.typography.labelLarge)
+        Text(label, color = ink, style = MaterialTheme.typography.titleSmall)
     }
 }
 
