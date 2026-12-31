@@ -225,6 +225,56 @@ internal fun codeScaffoldBefore(
                         seg("{", punct),
                     )
                 }
+                LyricCodeLanguage.KOTLIN -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("suspend", kw, spaceBefore = false), seg("fun", kw), seg(codeName("verse", lineIndex), function), seg("()", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(0, seg("fun", kw, spaceBefore = false), seg(codeName("chorus", lineIndex), function), seg("(", punct, spaceBefore = false), seg("heart", variable, spaceBefore = false), seg(":", punct, spaceBefore = false), seg("Heart", type), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.GO -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("func", kw, spaceBefore = false), seg(codeName("verse", lineIndex), function), seg("()", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(0, seg("func", kw, spaceBefore = false), seg(codeName("chorus", lineIndex), function), seg("(", punct, spaceBefore = false), seg("heart", variable, spaceBefore = false), seg("*Heart", type), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.JAVA -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("static", kw, spaceBefore = false), seg("void", type), seg(codeName("verse", lineIndex), function), seg("()", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(0, seg("static", kw, spaceBefore = false), seg("String", type), seg(codeName("chorus", lineIndex), function), seg("(", punct, spaceBefore = false), seg("Heart", type, spaceBefore = false), seg("heart", variable), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.CPP -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("void", type, spaceBefore = false), seg(codeName("verse", lineIndex), function), seg("()", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(0, seg("std::string", type, spaceBefore = false), seg(codeName("chorus", lineIndex), function), seg("(", punct, spaceBefore = false), seg("const", kw, spaceBefore = false), seg("Heart&", type), seg("heart", variable), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.PHP -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("function", kw, spaceBefore = false), seg(codeName("verse", lineIndex), function), seg("()", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(0, seg("function", kw, spaceBefore = false), seg(codeName("chorus", lineIndex), function), seg("(", punct, spaceBefore = false), seg("$" + "heart", variable, spaceBefore = false), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.SWIFT -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("func", kw, spaceBefore = false), seg(codeName("verse", lineIndex), function), seg("()", punct, spaceBefore = false), seg("async", kw), seg("{", punct))
+                } else {
+                    scaffoldRow(0, seg("func", kw, spaceBefore = false), seg(codeName("chorus", lineIndex), function), seg("(", punct, spaceBefore = false), seg("heart", variable, spaceBefore = false), seg(":", punct, spaceBefore = false), seg("Heart", type), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.RUBY -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("def", kw, spaceBefore = false), seg(codeName("verse_", lineIndex), function))
+                } else {
+                    scaffoldRow(0, seg("def", kw, spaceBefore = false), seg(codeName("chorus_", lineIndex), function), seg("(", punct, spaceBefore = false), seg("heart", variable, spaceBefore = false), seg(")", punct, spaceBefore = false))
+                }
+                LyricCodeLanguage.SQL -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("--", punct, spaceBefore = false), seg(codeName("verse", lineIndex), function))
+                } else {
+                    scaffoldRow(0, seg("BEGIN", kw, spaceBefore = false), seg(";", punct, spaceBefore = false))
+                }
+                LyricCodeLanguage.HTML -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg("<section", selector, spaceBefore = false), seg("class=", property), seg("\"verse\"", CodeTokenKind.STRING, spaceBefore = false), seg(">", punct, spaceBefore = false))
+                } else {
+                    scaffoldRow(0, seg("<article", selector, spaceBefore = false), seg("class=", property), seg("\"chorus\"", CodeTokenKind.STRING, spaceBefore = false), seg(">", punct, spaceBefore = false))
+                }
+                LyricCodeLanguage.BASH -> if (block % 2 == 0) {
+                    scaffoldRow(0, seg(codeName("verse_", lineIndex), function, spaceBefore = false), seg("()", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(0, seg(codeName("chorus_", lineIndex), function, spaceBefore = false), seg("()", punct, spaceBefore = false), seg("{", punct))
+                }
             },
         )
         2 -> listOf(
@@ -347,6 +397,56 @@ internal fun codeScaffoldBefore(
                         seg("{", punct),
                     )
                 }
+                LyricCodeLanguage.KOTLIN -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg("(", punct), seg(ident, variable, spaceBefore = false), seg(".", punct, spaceBefore = false), seg("isOpen", function, spaceBefore = false), seg(")", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(1, seg("for", kw, spaceBefore = false), seg("(", punct), seg("line", variable, spaceBefore = false), seg("in", kw), seg("verses", variable), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.GO -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg(ident, variable), seg(".", punct, spaceBefore = false), seg("IsOpen", function, spaceBefore = false), seg("()", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(1, seg("for", kw, spaceBefore = false), seg("_,", variable), seg("line", variable), seg(":=", punct), seg("range", kw), seg("verses", variable), seg("{", punct))
+                }
+                LyricCodeLanguage.JAVA -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg("(", punct), seg(ident, variable, spaceBefore = false), seg(".", punct, spaceBefore = false), seg("isOpen", function, spaceBefore = false), seg("())", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(1, seg("for", kw, spaceBefore = false), seg("(", punct), seg("var", kw, spaceBefore = false), seg("line", variable), seg(":", punct), seg("verses", variable), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.CPP -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg("(", punct), seg(ident, variable, spaceBefore = false), seg(".", punct, spaceBefore = false), seg("is_open", function, spaceBefore = false), seg("())", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(1, seg("for", kw, spaceBefore = false), seg("(", punct), seg("const", kw, spaceBefore = false), seg("auto&", type), seg("line", variable), seg(":", punct), seg("verses", variable), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.PHP -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg("(", punct), seg("$" + ident, variable, spaceBefore = false), seg("->", punct, spaceBefore = false), seg("isOpen", function, spaceBefore = false), seg("())", punct, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(1, seg("foreach", kw, spaceBefore = false), seg("(", punct), seg("$" + "verses", variable, spaceBefore = false), seg("as", kw), seg("$" + "line", variable), seg(")", punct, spaceBefore = false), seg("{", punct))
+                }
+                LyricCodeLanguage.SWIFT -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg(ident, variable), seg(".", punct, spaceBefore = false), seg("isOpen", function, spaceBefore = false), seg("{", punct))
+                } else {
+                    scaffoldRow(1, seg("for", kw, spaceBefore = false), seg("line", variable), seg("in", kw), seg("verses", variable), seg("{", punct))
+                }
+                LyricCodeLanguage.RUBY -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg(ident, variable), seg(".", punct, spaceBefore = false), seg("open?", function, spaceBefore = false))
+                } else {
+                    scaffoldRow(1, seg("verses", variable, spaceBefore = false), seg(".", punct, spaceBefore = false), seg("each", function, spaceBefore = false), seg("do", kw), seg("|line|", variable))
+                }
+                LyricCodeLanguage.SQL -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("WHERE", kw, spaceBefore = false), seg("heart", property), seg("=", punct), seg("'open'", CodeTokenKind.STRING))
+                } else {
+                    scaffoldRow(1, seg("ORDER", kw, spaceBefore = false), seg("BY", kw), seg("line", property))
+                }
+                LyricCodeLanguage.HTML -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("<div", selector, spaceBefore = false), seg("class=", property), seg("\"lyrics\"", CodeTokenKind.STRING, spaceBefore = false), seg(">", punct, spaceBefore = false))
+                } else {
+                    scaffoldRow(1, seg("<ul", selector, spaceBefore = false), seg("class=", property), seg("\"verses\"", CodeTokenKind.STRING, spaceBefore = false), seg(">", punct, spaceBefore = false))
+                }
+                LyricCodeLanguage.BASH -> if (block % 2 == 0) {
+                    scaffoldRow(1, seg("if", kw, spaceBefore = false), seg("[[", punct), seg("-n", kw), seg("$" + ident, variable), seg("]];", punct), seg("then", kw))
+                } else {
+                    scaffoldRow(1, seg("for", kw, spaceBefore = false), seg("line", variable), seg("in", kw), seg("\"$" + "{verses[@]}\"", CodeTokenKind.STRING), seg(";", punct, spaceBefore = false), seg("do", kw))
+                }
             },
         )
         else -> emptyList()
@@ -365,8 +465,28 @@ internal fun codeScaffoldAfter(
     val position = codeBlockPosition(lineIndex)
     val rows = mutableListOf<CodeScaffoldRow>()
     fun closer(indent: Int) {
-        if (language != LyricCodeLanguage.PYTHON) {
-            rows += scaffoldRow(indent, seg("}", punct, spaceBefore = false))
+        when (language) {
+            LyricCodeLanguage.PYTHON, LyricCodeLanguage.SQL -> Unit
+            LyricCodeLanguage.RUBY -> rows += scaffoldRow(
+                indent, seg("end", kw, spaceBefore = false),
+            )
+            LyricCodeLanguage.HTML -> rows += scaffoldRow(
+                indent,
+                seg(
+                    if (indent == 0) "</section>" else "</div>",
+                    CodeTokenKind.SELECTOR, spaceBefore = false,
+                ),
+            )
+            LyricCodeLanguage.BASH -> rows += scaffoldRow(
+                indent,
+                seg(
+                    if (indent == 0) "}" else "fi",
+                    kw, spaceBefore = false,
+                ),
+            )
+            else -> rows += scaffoldRow(
+                indent, seg("}", punct, spaceBefore = false),
+            )
         }
     }
     if (position == 4 || (last && position in 2..4)) closer(1)

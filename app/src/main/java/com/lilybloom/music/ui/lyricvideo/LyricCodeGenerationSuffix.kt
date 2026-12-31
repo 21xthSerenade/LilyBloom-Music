@@ -42,6 +42,56 @@ internal fun codeSuffix(
             )
             else -> close(");")
         }
+        LyricCodeLanguage.KOTLIN -> when (shape) {
+            0, 3 -> emptyList()
+            else -> close(")")
+        }
+        LyricCodeLanguage.GO -> when (shape) {
+            0, 3 -> emptyList()
+            else -> close(")")
+        }
+        LyricCodeLanguage.JAVA -> when (shape) {
+            0 -> close(";")
+            else -> close(");")
+        }
+        LyricCodeLanguage.CPP -> when (shape) {
+            0, 3 -> close(";")
+            4 -> listOf(
+                seg("<<", punct),
+                seg("std::endl", CodeTokenKind.PROPERTY),
+                seg(";", punct, spaceBefore = false),
+            )
+            else -> close(");")
+        }
+        LyricCodeLanguage.PHP -> when (shape) {
+            0, 2, 4 -> close(";")
+            else -> close(");")
+        }
+        LyricCodeLanguage.SWIFT -> when (shape) {
+            0, 3 -> emptyList()
+            else -> close(")")
+        }
+        LyricCodeLanguage.RUBY -> when (shape) {
+            0, 2, 4 -> emptyList()
+            else -> close(")")
+        }
+        LyricCodeLanguage.SQL -> when (shape) {
+            1, 5 -> close(");")
+            else -> close(";")
+        }
+        LyricCodeLanguage.HTML -> when (shape) {
+            0 -> close("</p>")
+            1 -> close("</section>")
+            2 -> close("</span>")
+            3 -> close("</h2>")
+            4 -> close("</blockquote>")
+            else -> close("</li>")
+        }
+        LyricCodeLanguage.BASH -> when (shape) {
+            2 -> close(")")
+            3 -> close(")")
+            else -> emptyList()
+        }
     }
 }
 
@@ -192,6 +242,22 @@ internal fun codeTokenColor(language: LyricCodeLanguage, kind: CodeTokenKind): I
             CodeTokenKind.KEYWORD -> 0xFFC792EA.toInt()
             CodeTokenKind.VARIABLE -> 0xFFD6DEEB.toInt()
             CodeTokenKind.FUNCTION -> 0xFFADD7FF.toInt()
+            CodeTokenKind.STRING -> 0xFFC3E88D.toInt()
+            CodeTokenKind.PROPERTY -> 0xFF7FDBCA.toInt()
+            CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()
+            CodeTokenKind.TYPE -> 0xFF82AAFF.toInt()
+            CodeTokenKind.NUMBER -> 0xFFF78C6C.toInt()
+            CodeTokenKind.MACRO -> 0xFFFFCB6B.toInt()
+            CodeTokenKind.PUNCTUATION -> 0xFF89DDFF.toInt()
+        }
+        LyricCodeLanguage.KOTLIN, LyricCodeLanguage.SWIFT,
+        LyricCodeLanguage.GO, LyricCodeLanguage.JAVA,
+        LyricCodeLanguage.CPP, LyricCodeLanguage.PHP,
+        LyricCodeLanguage.RUBY, LyricCodeLanguage.SQL,
+        LyricCodeLanguage.HTML, LyricCodeLanguage.BASH -> when (kind) {
+            CodeTokenKind.KEYWORD -> 0xFFC792EA.toInt()
+            CodeTokenKind.VARIABLE -> 0xFFD6DEEB.toInt()
+            CodeTokenKind.FUNCTION -> 0xFF82AAFF.toInt()
             CodeTokenKind.STRING -> 0xFFC3E88D.toInt()
             CodeTokenKind.PROPERTY -> 0xFF7FDBCA.toInt()
             CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()

@@ -187,7 +187,10 @@ internal fun LyricVideoPainter.buildCodeAtoms():
         lyricWords.forEachIndexed { index, word ->
             val typescript =
                 options.codeLanguage == LyricCodeLanguage.TYPESCRIPT
-            val text = if (typescript) {
+            val html = options.codeLanguage == LyricCodeLanguage.HTML
+            val text = if (html) {
+                word.text
+            } else if (typescript) {
                 codeTypescriptWordText(
                     word.text, index,
                     last = index == lyricWords.lastIndex,
@@ -203,7 +206,9 @@ internal fun LyricVideoPainter.buildCodeAtoms():
             lyricAtoms += CodeAtom(
                 CodeSegment(
                     text,
-                    if (typescript) {
+                    if (html) {
+                        CodeTokenKind.VARIABLE
+                    } else if (typescript) {
                         codeTypescriptWordKind(index, lineIndex)
                     } else {
                         CodeTokenKind.STRING

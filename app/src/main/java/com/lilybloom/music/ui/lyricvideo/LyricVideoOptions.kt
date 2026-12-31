@@ -33,6 +33,16 @@ internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
     PYTHON("Python", "lyrics.py"),
     CSS("CSS", "lyrics.css"),
     RUST("Rust", "lyrics.rs"),
+    KOTLIN("Kotlin", "lyrics.kt"),
+    GO("Go", "lyrics.go"),
+    JAVA("Java", "Lyrics.java"),
+    CPP("C++", "lyrics.cpp"),
+    PHP("PHP", "lyrics.php"),
+    SWIFT("Swift", "lyrics.swift"),
+    RUBY("Ruby", "lyrics.rb"),
+    SQL("SQL", "lyrics.sql"),
+    HTML("HTML", "lyrics.html"),
+    BASH("Bash", "lyrics.sh"),
 }
 
 
