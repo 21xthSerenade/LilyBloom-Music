@@ -165,6 +165,7 @@ internal fun AmbientValueSliderRow(
             )
         }
         LiquidBubbleSlider(
+            prismal = true,
             value = value.toFloat(),
             onValueChange = { onValue(it.roundToInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
@@ -370,6 +371,7 @@ private fun AmbientColorSlider(
             modifier = Modifier.width(96.dp),
         )
         LiquidBubbleSlider(
+            prismal = true,
             value = value,
             onValueChange = onValue,
             valueRange = range,

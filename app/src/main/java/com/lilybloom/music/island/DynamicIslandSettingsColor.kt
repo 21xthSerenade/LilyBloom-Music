@@ -422,6 +422,7 @@ private fun ColorSlider(
             modifier = Modifier.width(96.dp),
         )
         LiquidBubbleSlider(
+            prismal = true,
             value = value,
             onValueChange = onValue,
             valueRange = range,

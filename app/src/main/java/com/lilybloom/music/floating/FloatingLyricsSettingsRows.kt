@@ -107,6 +107,7 @@ internal fun FloatingSliderRow(
             )
         }
         LiquidBubbleSlider(
+            prismal = true,
             value = value,
             onValueChange = onValue,
             valueRange = valueRange,
