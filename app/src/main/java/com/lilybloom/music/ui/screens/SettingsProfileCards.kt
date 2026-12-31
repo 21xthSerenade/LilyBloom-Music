@@ -399,7 +399,7 @@ internal fun SettingsAboutCard(version: String) {
             )
             RowDivider()
             SettingsRow(
-                icon = SfIcons.Extension,
+                iconPainter = painterResource(R.drawable.ic_github),
                 title = stringResource(R.string.about_github_repositories),
                 subtitle = stringResource(R.string.welcome_app_name) + " • " + stringResource(R.string.welcome_slogan),
                 onClick = { open("https://github.com/21xthSerenade/LilyBloom-Music") },
@@ -429,12 +429,12 @@ internal fun SettingsAboutCard(version: String) {
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 val socials = listOf(
-                    Triple("GitHub", "https://github.com/21xthSerenade", SfIcons.Extension),
-                    Triple("Instagram", "https://www.instagram.com/takayuki_404", null),
-                    Triple("Threads", "https://www.threads.net/@takayuki_404", SfIcons.Translate),
-                    Triple("TikTok", "https://www.tiktok.com/@sixth.serenade", SfIcons.MusicNote),
-                    Triple("LinkedIn", "https://www.linkedin.com/in/0xyuki", SfIcons.Person),
-                    Triple("Discord", "https://discord.com/users/789863859330351124", null),
+                    Triple("GitHub", "https://github.com/21xthSerenade", R.drawable.ic_github),
+                    Triple("Instagram", "https://www.instagram.com/takayuki_404", R.drawable.ic_instagram),
+                    Triple("Threads", "https://www.threads.net/@takayuki_404", R.drawable.ic_threads),
+                    Triple("TikTok", "https://www.tiktok.com/@sixth.serenade", R.drawable.ic_tiktok),
+                    Triple("LinkedIn", "https://www.linkedin.com/in/0xyuki", R.drawable.ic_linkedin),
+                    Triple("Discord", "https://discord.com/users/789863859330351124", R.drawable.ic_discord),
                 )
                 socials.chunked(3).forEach { rowItems ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -450,26 +450,12 @@ internal fun SettingsAboutCard(version: String) {
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                when (label) {
-                                    "Instagram" -> Icon(
-                                        painter = painterResource(R.drawable.ic_instagram),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    "Discord" -> Icon(
-                                        painter = painterResource(R.drawable.ic_discord),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    else -> Icon(
-                                        imageVector = icon!!,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
+                                Icon(
+                                    painter = painterResource(icon),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(18.dp),
+                                )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = label,
