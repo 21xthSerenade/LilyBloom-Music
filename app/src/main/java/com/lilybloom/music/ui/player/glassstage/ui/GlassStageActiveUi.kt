@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
@@ -201,7 +210,22 @@ internal fun GlassStageActive(
                 }
             }
             if (minimized) {
-                Box(Modifier.fillMaxSize().clickable { minimized = false })
+                var dragTotal by remember { mutableStateOf(0f) }
+                Box(
+                    Modifier.fillMaxSize()
+                        .clickable { minimized = false }
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragTotal = 0f },
+                                onDragEnd = {
+                                    when {
+                                        dragTotal < -120f -> stableNext()
+                                        dragTotal > 120f -> stablePrevious()
+                                    }
+                                },
+                            ) { _, amount -> dragTotal += amount }
+                        },
+                )
             }
             AnimatedVisibility(
                 visible = kamui > 0.5f,
@@ -255,18 +279,75 @@ internal fun GlassStageActive(
                         }
                     }
                 }
-                Box(
+                val ink = glassStageInk(style)
+                val positionMs = positionState.value.positionMs
+                val activeLyric = stableLyrics
+                    ?.lastOrNull { it.timeMs in 1..positionMs }?.text
+                Column(
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(bottom = 16.dp)
-                        .glassStageSurface(style, RoundedCornerShape(50), nested = true)
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                        .padding(bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        "${song.title}  ·  ${song.artist}",
-                        color = glassStageInk(style),
-                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                    )
+                    if (!activeLyric.isNullOrBlank()) {
+                        Text(
+                            activeLyric,
+                            color = ink,
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
+                                shadow = Shadow(
+                                    color = if (ink == Color.White) Color.Black else Color.White,
+                                    offset = Offset(0f, 1f), blurRadius = 8f,
+                                ),
+                            ),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            modifier = Modifier.padding(horizontal = 48.dp),
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape)
+                                .glassStageSurface(style, CircleShape, nested = true)
+                                .clickable { stablePlayPause() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                null, tint = ink, modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Box(
+                            Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                        ) {
+                            Column {
+                                Text(
+                                    "${song.title}  ·  ${song.artist}",
+                                    color = ink,
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                )
+                                if (durationMs > 0L) {
+                                    Box(
+                                        Modifier.padding(top = 5.dp).heightIn(min = 2.dp)
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(50))
+                                            .background(ink.copy(alpha = 0.18f)),
+                                    ) {
+                                        Box(
+                                            Modifier.fillMaxWidth(
+                                                (positionMs.toFloat() / durationMs).coerceIn(0f, 1f),
+                                            ).heightIn(min = 2.dp)
+                                                .background(ink.copy(alpha = 0.85f)),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (showModeMenu) {
