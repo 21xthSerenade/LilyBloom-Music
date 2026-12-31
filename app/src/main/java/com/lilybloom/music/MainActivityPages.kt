@@ -139,15 +139,17 @@ internal fun LilyBloomAppState.RootRow() {
                                         if (glassSamplesBackdrop && !backdropFrozen &&
                                             !showNowPlaying && !studioFullScreen && !roomFullScreen
                                         ) {
-Modifier.layerBackdrop(appBackdrop)
-                                                .then(
-                                                    com.lilybloom.music.ui.components.LocalPrismalBackdrop.current?.let {
-                                                        Modifier.prismalGlassLayer(it)
-                                                    } ?: Modifier,
-                                                )
+                                            Modifier.layerBackdrop(appBackdrop)
                                         } else {
                                             Modifier
                                         },
+                                    )
+                                    .then(
+                                        // Prismal surfaces live on fullscreen screens too
+                                        // (studio, framing), so its layer records always.
+                                        com.lilybloom.music.ui.components.LocalPrismalBackdrop.current?.let {
+                                            Modifier.prismalGlassLayer(it)
+                                        } ?: Modifier,
                                     )
                                     .then(
                                         if (studioFullScreen) {

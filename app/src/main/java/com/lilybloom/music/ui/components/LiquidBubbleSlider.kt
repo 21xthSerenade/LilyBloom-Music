@@ -83,7 +83,7 @@ fun LiquidBubbleSlider(
     prismal: Boolean = false,
 ) {
     val prismalBackdrop = LocalPrismalBackdrop.current
-    if (prismal && LocalLiquidGlassEnabled.current && isGlassSupported() && prismalBackdrop != null && enabled) {
+    if (prismal && steps == 0 && onValueChangeFinished == null && LocalLiquidGlassEnabled.current && isGlassSupported() && prismalBackdrop != null && enabled) {
         var localValue by remember(value) { mutableFloatStateOf(value) }
         com.styropyr0.prismal.components.PrismalGlassSlider(
             value = { localValue },
