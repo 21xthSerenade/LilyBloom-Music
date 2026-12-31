@@ -126,6 +126,17 @@ export function sendChat(room, member, frame) {
   if (replyToId) message.replyToId = replyToId;
   member.lastChatAtMs = now;
   room.state.chatMessages.push(message);
+  // Bound stored media so a room cannot grow without limit.
+  let mediaBytes = room.state.chatMessages.reduce(
+    (sum, m) => sum + (m.image ? m.image.length : 0), 0,
+  );
+  while (mediaBytes > 8_000_000) {
+    const oldest = room.state.chatMessages.find((m) => m.image && m.id !== message.id);
+    if (!oldest) break;
+    mediaBytes -= oldest.image.length;
+    delete oldest.image;
+    oldest.mediaEvicted = true;
+  }
   if (room.state.chatMessages.length > CHAT_HISTORY_LIMIT) {
     room.state.chatMessages = room.state.chatMessages.slice(-CHAT_HISTORY_LIMIT);
     if (!room.state.chatMessages.some((m) => m.id === room.state.pinnedMessageId)) {
