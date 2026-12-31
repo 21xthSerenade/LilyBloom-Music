@@ -231,7 +231,9 @@ internal fun GlassStageActive(
                 visible = kamui > 0.5f,
                 enter = fadeIn(animTween(320)),
                 exit = fadeOut(animTween(240)),
+                modifier = Modifier.fillMaxSize(),
             ) {
+              Box(Modifier.fillMaxSize()) {
                 val context = LocalContext.current
                 var clock by remember { mutableStateOf("") }
                 var battery by remember { mutableStateOf(-1) }
@@ -349,6 +351,7 @@ internal fun GlassStageActive(
                         }
                     }
                 }
+              }
             }
             if (showModeMenu) {
                 GlassStageDisplaySheet(
