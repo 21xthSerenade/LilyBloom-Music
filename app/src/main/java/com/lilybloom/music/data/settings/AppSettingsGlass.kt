@@ -48,6 +48,36 @@ internal fun AppSettings.setReduceDynamicBlurImpl(value: Boolean) {
     editor.apply()
 }
 
+internal fun AppSettings.setReduceBlurBottomBarImpl(value: Boolean) {
+    reduceBlurBottomBar.value = value
+    prefs.edit().putBoolean(KEY_REDUCE_BLUR_BOTTOM_BAR, value).apply()
+}
+
+internal fun AppSettings.setReduceBlurDialogImpl(value: Boolean) {
+    reduceBlurDialog.value = value
+    prefs.edit().putBoolean(KEY_REDUCE_BLUR_DIALOG, value).apply()
+}
+
+internal fun AppSettings.setReduceBlurMenuImpl(value: Boolean) {
+    reduceBlurMenu.value = value
+    prefs.edit().putBoolean(KEY_REDUCE_BLUR_MENU, value).apply()
+}
+
+internal fun AppSettings.setReduceBlurTopBarImpl(value: Boolean) {
+    reduceBlurTopBar.value = value
+    prefs.edit().putBoolean(KEY_REDUCE_BLUR_TOP_BAR, value).apply()
+}
+
+internal fun AppSettings.setReduceBlurPopupImpl(value: Boolean) {
+    reduceBlurPopup.value = value
+    prefs.edit().putBoolean(KEY_REDUCE_BLUR_POPUP, value).apply()
+}
+
+internal fun AppSettings.setReduceBlurAuroraImpl(value: Boolean) {
+    reduceBlurAurora.value = value
+    prefs.edit().putBoolean(KEY_REDUCE_BLUR_AURORA, value).apply()
+}
+
 internal fun AppSettings.setLiquidGlassImpl(value: Boolean) {
     liquidGlass.value = value
     prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()

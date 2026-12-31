@@ -38,6 +38,9 @@ fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= B
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
 private const val VIBRANCY = 1f
 private const val BLUR_RADIUS_DP = 8f
+
+/** Dialog, menu and popup blur: enough that text behind stops showing through. */
+private const val READING_BLUR_RADIUS_DP = 20f
 private const val LENS_HEIGHT = 0.5f
 private const val LENS_AMOUNT = 0.5f
 private const val LENS_MAX_DP = 48f
@@ -99,6 +102,24 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     return border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
+/** A glass surface family the reduce-blur submenu can switch off one by one. */
+enum class GlassSurface { BOTTOM_BAR, DIALOG, MENU, TOP_BAR, POPUP, OTHER }
+
+/** Whether this surface's blur is reduced in the submenu. */
+@Composable
+fun GlassSurface.blurReduced(): Boolean {
+    val reduced = when (this) {
+        GlassSurface.BOTTOM_BAR -> AppSettings.reduceBlurBottomBar
+        GlassSurface.DIALOG -> AppSettings.reduceBlurDialog
+        GlassSurface.MENU -> AppSettings.reduceBlurMenu
+        GlassSurface.TOP_BAR -> AppSettings.reduceBlurTopBar
+        GlassSurface.POPUP -> AppSettings.reduceBlurPopup
+        GlassSurface.OTHER -> AppSettings.reduceDynamicBlur
+    }
+    val value by reduced.collectAsStateWithLifecycle()
+    return value
+}
+
 /** Renders this composable as a Prismal liquid glass surface sampling [LocalPrismalBackdrop]. */
 @Composable
 fun Modifier.liquidGlass(
@@ -107,9 +128,11 @@ fun Modifier.liquidGlass(
     surfaceTint: Color? = null,
     /** Samples this layer instead of the page layer, for fullscreen surfaces. */
     backdropOverride: com.styropyr0.prismal.PrismalBackdrop? = null,
+    /** Which submenu toggle governs this surface; dialogs and menus blur harder. */
+    surface: GlassSurface = GlassSurface.OTHER,
 ): Modifier {
     if (!isGlassSupported()) return this
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = surface.blurReduced()
     val backdrop = backdropOverride ?: LocalPrismalBackdrop.current
     if (reduceDynamicBlur || backdrop == null) {
         return background(MaterialTheme.colorScheme.surface, shape)
@@ -117,7 +140,12 @@ fun Modifier.liquidGlass(
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val density = LocalDensity.current
-    val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
+    val blurRadiusDp = when {
+        glassPerformance -> FROST_BLUR_RADIUS_DP
+        surface == GlassSurface.DIALOG || surface == GlassSurface.MENU ||
+            surface == GlassSurface.POPUP -> READING_BLUR_RADIUS_DP
+        else -> BLUR_RADIUS_DP
+    }
     val blurPx = with(density) { blurRadiusDp.dp.toPx() }
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() }
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() }

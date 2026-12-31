@@ -193,6 +193,12 @@ interface AppSettingsActions {
     fun setLiquidGlass(value: Boolean) = AppSettings.setLiquidGlassImpl(value)
 
     fun setGlassPerformance(value: Boolean) = AppSettings.setGlassPerformanceImpl(value)
+    fun setReduceBlurBottomBar(value: Boolean) = AppSettings.setReduceBlurBottomBarImpl(value)
+    fun setReduceBlurDialog(value: Boolean) = AppSettings.setReduceBlurDialogImpl(value)
+    fun setReduceBlurMenu(value: Boolean) = AppSettings.setReduceBlurMenuImpl(value)
+    fun setReduceBlurTopBar(value: Boolean) = AppSettings.setReduceBlurTopBarImpl(value)
+    fun setReduceBlurPopup(value: Boolean) = AppSettings.setReduceBlurPopupImpl(value)
+    fun setReduceBlurAurora(value: Boolean) = AppSettings.setReduceBlurAuroraImpl(value)
     fun setGlassStageVideoBackground(value: Boolean) =
         AppSettings.setGlassStageVideoBackgroundImpl(value)
     fun setGlassStageLiquidPanels(value: Boolean) =

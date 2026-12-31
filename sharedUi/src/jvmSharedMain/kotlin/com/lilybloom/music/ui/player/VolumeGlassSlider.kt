@@ -18,3 +18,14 @@ typealias VolumeGlassSliderRenderer = @Composable (
 
 val LocalVolumeGlassSliderRenderer =
     staticCompositionLocalOf<VolumeGlassSliderRenderer?> { null }
+
+/** Host-provided Prismal slider for the sound and lyric sheet; null keeps ThinSlider. */
+typealias SheetGlassSliderRenderer = @Composable (
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    accentColor: Color,
+    modifier: Modifier,
+) -> Unit
+
+val LocalSheetGlassSliderRenderer =
+    staticCompositionLocalOf<SheetGlassSliderRenderer?> { null }

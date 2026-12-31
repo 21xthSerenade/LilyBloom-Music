@@ -1,5 +1,7 @@
 package com.lilybloom.music
 
+import com.lilybloom.music.ui.components.GlassSurface
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -363,7 +365,7 @@ libraryCardMenu?.let { item ->
                 .iosPopupEntrance()
                 .width(300.dp)
                 .then(
-                    if (LocalLiquidGlassEnabled.current) Modifier.liquidGlass(shape)
+                    if (LocalLiquidGlassEnabled.current) Modifier.liquidGlass(shape, surface = GlassSurface.POPUP)
                     else Modifier.background(MaterialTheme.colorScheme.surface, shape),
                 )
                 .padding(10.dp),

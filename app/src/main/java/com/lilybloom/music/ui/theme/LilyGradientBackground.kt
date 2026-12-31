@@ -70,7 +70,7 @@ fun Modifier.lilyGradientBackground(
         val puffBrushes = mutableMapOf<Pair<Color, Float>, Brush>()
         onDrawBehind {
             drawRect(if (darkTheme) Color.Black else Color.White)
-            val baseAlpha = if (darkTheme) 0.34f else 0.26f
+            val baseAlpha = if (darkTheme) 0.26f else 0.20f
             val angle = shownDrift.value * 6.28318f
             CLOUD_ANCHORS.forEachIndexed { anchorIndex, anchor ->
                 val color = blobColors[anchorIndex % blobColors.size].value
@@ -168,11 +168,11 @@ private data class CloudPuffShape(
 
 /** Large artwork-colour clouds anchored around the edges. */
 private val CLOUD_ANCHORS = listOf(
-    CloudAnchor(-0.08f, 0.02f, 0.82f, 0f),
-    CloudAnchor(1.07f, 0.18f, 0.78f, 1.7f),
-    CloudAnchor(0.98f, 0.90f, 0.86f, 3.1f),
-    CloudAnchor(0.00f, 0.97f, 0.74f, 4.4f),
-    CloudAnchor(0.52f, -0.16f, 0.64f, 2.3f),
+    CloudAnchor(-0.08f, 0.02f, 0.62f, 0f),
+    CloudAnchor(1.07f, 0.18f, 0.58f, 1.7f),
+    CloudAnchor(0.98f, 0.90f, 0.64f, 3.1f),
+    CloudAnchor(0.00f, 0.97f, 0.56f, 4.4f),
+    CloudAnchor(0.52f, -0.16f, 0.48f, 2.3f),
 )
 
 /** Overlapping puffs break each anchor into a cloud instead of one round blob. */

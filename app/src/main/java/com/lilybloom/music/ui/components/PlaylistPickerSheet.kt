@@ -325,7 +325,7 @@ private fun PlaylistRow(
                 .size(44.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .thumbnailBorder(RoundedCornerShape(7.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .artworkPulse(),
         )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {

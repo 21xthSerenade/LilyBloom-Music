@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -151,7 +153,7 @@ internal fun NoticeCard(text: String, onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(GroupShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .artworkPulse()
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         ) {
             Text(

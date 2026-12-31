@@ -327,13 +327,8 @@ internal fun SettingsContentAppearanceSections(
                 icon = SfIcons.BlurOff,
                 title = reduceDynamicBlurTitle,
                 subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
-                trailing = {
-                    IosSwitch(
-                        checked = reduceDynamicBlur,
-                        onCheckedChange = AppSettings::setReduceDynamicBlur,
-                    )
-                },
-                onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
+                trailing = { Chevron() },
+                onClick = { onOpenChoice(SettingsChoiceKind.REDUCE_BLUR) },
             )
         }
         val disableBlendEffectsTitle = stringResource(R.string.disable_blend_effects)

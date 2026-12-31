@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.lilybloom.music.ui.player.SheetGlassSliderRenderer
 import com.lilybloom.music.ui.player.VolumeGlassSliderRenderer
 import com.lilybloom.music.ui.player.vibrantChrome
 
@@ -45,4 +46,22 @@ val prismalVolumeSliderRenderer: VolumeGlassSliderRenderer =
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+
+/** Prismal slider for the sound and lyric sheet: speed, pitch, lyric offset. */
+val prismalSheetSliderRenderer: SheetGlassSliderRenderer =
+    { value, onValueChange, accentColor, modifier ->
+        val backdrop = com.styropyr0.prismal.sources.emptyGlassSource()
+        var localValue by remember(value) { mutableFloatStateOf(value) }
+        com.styropyr0.prismal.components.PrismalGlassSlider(
+            value = { localValue },
+            onValueChange = { localValue = it; onValueChange(it) },
+            valueRange = 0f..1f,
+            visibilityThreshold = 0.001f,
+            chromaticAberration = 1.5f,
+            backdrop = backdrop,
+            accentColor = accentColor,
+            trackColor = Color.White.copy(alpha = 0.25f),
+            modifier = modifier,
+        )
     }

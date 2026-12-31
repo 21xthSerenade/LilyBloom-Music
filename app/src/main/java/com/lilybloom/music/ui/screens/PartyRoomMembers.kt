@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import com.lilybloom.music.ui.components.IosDropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,7 +128,7 @@ internal fun RoomMembers(state: ListenTogether.State, onLeave: () -> Unit) {
                         } else {
                             Box(
                                 Modifier.size(42.dp).clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    .artworkPulse(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -195,7 +197,7 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
             )
         } else {
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                Modifier.size(42.dp).clip(CircleShape).artworkPulse(),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

@@ -275,6 +275,12 @@ object AppSettings : AppSettingsActions {
     val squareVideoThumbnails get() = AppSettingsState.squareVideoThumbnails
     val smartVersionAlignment get() = AppSettingsState.smartVersionAlignment
     val reduceDynamicBlur get() = AppSettingsState.reduceDynamicBlur
+    val reduceBlurBottomBar get() = AppSettingsState.reduceBlurBottomBar
+    val reduceBlurDialog get() = AppSettingsState.reduceBlurDialog
+    val reduceBlurMenu get() = AppSettingsState.reduceBlurMenu
+    val reduceBlurTopBar get() = AppSettingsState.reduceBlurTopBar
+    val reduceBlurPopup get() = AppSettingsState.reduceBlurPopup
+    val reduceBlurAurora get() = AppSettingsState.reduceBlurAurora
     val disableBlendEffects get() = AppSettingsState.disableBlendEffects
     val liquidGlass get() = AppSettingsState.liquidGlass
     val glassPerformance get() = AppSettingsState.glassPerformance

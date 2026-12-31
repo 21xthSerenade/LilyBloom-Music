@@ -316,7 +316,7 @@ fun AccountProfileSelector(
                     // Glass blur only with liquid glass on and dynamic
                     // blur allowed; every other combination is static.
                     if (glassOn && !reduceDynamicBlur) {
-                        Modifier.liquidGlass(shape)
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     },
@@ -878,7 +878,7 @@ private fun PhotoChoicePopup(
                 .clip(shape)
                 .then(
                     if (glassOn && !reduceDynamicBlur) {
-                        Modifier.liquidGlass(shape)
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     },

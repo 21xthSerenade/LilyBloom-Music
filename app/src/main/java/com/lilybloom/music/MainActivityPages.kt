@@ -1,5 +1,8 @@
 package com.lilybloom.music
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -27,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +89,8 @@ internal fun LilyBloomAppState.RootRow() {
                 fun AppDestination.isLibraryShowAll() =
                     (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
                 val libraryTab = AppDestination.Tab(TAB_LIBRARY)
+                val reduceBlurAurora by com.lilybloom.music.data.settings.AppSettings
+                    .reduceBlurAurora.collectAsStateWithLifecycle()
                 val instantSwap = reducePlayerMotion ||
                     (previousDestination?.isLibraryShowAll() == true && targetDestination == libraryTab) ||
                     (targetDestination.isLibraryShowAll() && previousDestination == libraryTab)
@@ -142,7 +146,7 @@ internal fun LilyBloomAppState.RootRow() {
                             darkTheme = darkTheme,
                             songColors = auroraSongColors,
                             animated = !reducePlayerMotion && !showNowPlaying && appForeground &&
-                                visualPolicy.ambientAnimated,
+                                visualPolicy.ambientAnimated && !reduceBlurAurora, 
                         ),
                     label = "content",
                 ) { destination ->

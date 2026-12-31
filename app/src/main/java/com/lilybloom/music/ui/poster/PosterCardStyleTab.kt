@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.poster
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -205,7 +207,7 @@ internal fun CardStyleTab(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .artworkPulse(),
                         )
                         if (picked) {
                             Box(
@@ -445,7 +447,7 @@ internal fun CardStyleTab(
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .artworkPulse(),
                         )
                         Column(Modifier.weight(1f)) {
                             Text(

@@ -139,6 +139,12 @@ class MainActivity : AppCompatActivity() {
                         } else {
                             null
                         },
+                    com.lilybloom.music.ui.player.LocalSheetGlassSliderRenderer provides
+                        if (liquidGlassEnabled && isGlassSupported()) {
+                            com.lilybloom.music.ui.components.prismalSheetSliderRenderer
+                        } else {
+                            null
+                        },
                     com.lilybloom.music.ui.components.LocalPrismalBackdrop provides prismalBackdrop,
                 ) {
                 BoxWithConstraints(

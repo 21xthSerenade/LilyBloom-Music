@@ -93,7 +93,7 @@ fun LyricsSourcesDialog(
                 .clip(shape)
                 .then(
                     if (glassOn && !reduceDynamicBlur) {
-                        Modifier.liquidGlass(shape)
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     },

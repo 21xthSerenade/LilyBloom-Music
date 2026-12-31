@@ -54,13 +54,7 @@ internal fun PercentSliderRow(
     onChange: (Int) -> Unit,
 ) {
     val haptics = rememberHaptics()
-    val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = Color(0xFF34C759).copy(alpha = if (enabled) 1f else 0.35f)
-    val knobColor = MaterialTheme.colorScheme.onSurface
     val range = EqLayout.TONE_PERCENT_RANGE
-    val latest by rememberUpdatedState(percent)
-    val currentOnChange by rememberUpdatedState(onChange)
-
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -80,79 +74,22 @@ internal fun PercentSliderRow(
             )
         }
         Spacer(Modifier.height(10.dp))
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(KNOB_RADIUS * 2 + 8.dp)
-                .semantics { contentDescription = "$label ${signedPercent(percent)}" }
-                .pointerInput(enabled) {
-                    if (!enabled) return@pointerInput
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        var last = latest
-                        fun report(offset: Offset) {
-                            val inset = KNOB_RADIUS.toPx()
-                            val usable = (size.width - inset * 2).coerceAtLeast(1f)
-                            val fraction = ((offset.x - inset) / usable).coerceIn(0f, 1f)
-                            val raw = (fraction * 2f - 1f) * range
-                            val snapped = if (abs(raw) < PERCENT_DETENT) 0 else raw.roundToInt()
-                            if (snapped != last) {
-                                if (snapped == 0 || snapped % 10 == 0) haptics.play(Haptic.Tick)
-                                last = snapped
-                                currentOnChange(snapped)
-                            }
-                        }
-                        report(down.position)
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                change.consume()
-                                break
-                            }
-                            if (change.positionChanged()) {
-                                change.consume()
-                                report(change.position)
-                            }
-                        }
-                    }
-                },
-        ) {
-            val inset = KNOB_RADIUS.toPx()
-            val usable = size.width - inset * 2
-            val centreY = size.height / 2
-            val centreX = inset + usable / 2
-            val trackHeight = TRACK_WIDTH.toPx()
-            val knobX = inset + usable * (percent + range) / (range * 2f)
-
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset(inset, centreY - trackHeight / 2),
-                size = Size(usable, trackHeight),
-                cornerRadius = CornerRadius(trackHeight / 2),
-            )
-            if (percent != 0) {
-                drawRoundRect(
-                    color = fillColor,
-                    topLeft = Offset(minOf(centreX, knobX), centreY - trackHeight / 2),
-                    size = Size(abs(centreX - knobX), trackHeight),
-                    cornerRadius = CornerRadius(trackHeight / 2),
-                )
-            }
-            drawLine(
-                color = trackColor.copy(alpha = 0.9f),
-                start = Offset(centreX, centreY - trackHeight),
-                end = Offset(centreX, centreY + trackHeight),
-                strokeWidth = 1.dp.toPx(),
-            )
-            drawPlainSliderKnob(
-                center = Offset(knobX, centreY),
-                radius = KNOB_RADIUS.toPx(),
-                lightTheme = knobColor.luminance() < 0.5f,
-                enabled = enabled,
-            )
-        }
+        com.lilybloom.music.ui.components.LiquidBubbleSlider(
+            value = percent.toFloat(),
+            onValueChange = { raw ->
+                val snapped = if (kotlin.math.abs(raw) < PERCENT_DETENT) 0 else raw.roundToInt()
+                if (snapped != percent) {
+                    if (snapped == 0 || snapped % 10 == 0) haptics.play(Haptic.Tick)
+                    onChange(snapped)
+                }
+            },
+            valueRange = -range.toFloat()..range.toFloat(),
+            zeroValue = 0f,
+            enabled = enabled,
+            fillColor = Color(0xFF34C759),
+            prismal = true,
+            modifier = Modifier.semantics { contentDescription = "$label ${signedPercent(percent)}" },
+        )
     }
 }
 

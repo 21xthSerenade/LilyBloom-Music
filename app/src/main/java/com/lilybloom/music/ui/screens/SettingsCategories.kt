@@ -108,6 +108,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
+    REDUCE_BLUR(R.string.reduce_dynamic_blur),
 }
 
 internal fun SettingsCategory.subtitle(): Int = when (this) {
@@ -407,6 +408,10 @@ fun SettingsChoicePage(
                 }
             }
 
+            SettingsChoiceKind.REDUCE_BLUR -> {
+                ReduceBlurGroup()
+            }
+
             SettingsChoiceKind.FONT -> {
                 val selected by AppSettings.appFont.collectAsStateWithLifecycle()
                 ChoiceGroup(
@@ -503,5 +508,90 @@ internal fun <T> ChoiceGroup(
                 }
             }
         }
+    }
+}
+
+/** The reduce-blur submenu: one toggle per glass surface, blur on by default. */
+@Composable
+private fun ReduceBlurGroup() {
+    val bottomBar by AppSettings.reduceBlurBottomBar.collectAsStateWithLifecycle()
+    val dialog by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
+    val menu by AppSettings.reduceBlurMenu.collectAsStateWithLifecycle()
+    val topBar by AppSettings.reduceBlurTopBar.collectAsStateWithLifecycle()
+    val popup by AppSettings.reduceBlurPopup.collectAsStateWithLifecycle()
+    val aurora by AppSettings.reduceBlurAurora.collectAsStateWithLifecycle()
+    val subtitle = stringResource(R.string.reduce_blur_surface_subtitle)
+    SettingsGroup(footer = stringResource(R.string.reduce_dynamic_blur_subtitle)) {
+        SettingsRow(
+            title = stringResource(R.string.reduce_blur_bottom_bar),
+            subtitle = subtitle,
+            trailing = {
+                com.lilybloom.music.ui.components.IosSwitch(
+                    checked = bottomBar,
+                    onCheckedChange = AppSettings::setReduceBlurBottomBar,
+                )
+            },
+            onClick = { AppSettings.setReduceBlurBottomBar(!bottomBar) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.reduce_blur_dialog),
+            subtitle = subtitle,
+            trailing = {
+                com.lilybloom.music.ui.components.IosSwitch(
+                    checked = dialog,
+                    onCheckedChange = AppSettings::setReduceBlurDialog,
+                )
+            },
+            onClick = { AppSettings.setReduceBlurDialog(!dialog) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.reduce_blur_menu),
+            subtitle = subtitle,
+            trailing = {
+                com.lilybloom.music.ui.components.IosSwitch(
+                    checked = menu,
+                    onCheckedChange = AppSettings::setReduceBlurMenu,
+                )
+            },
+            onClick = { AppSettings.setReduceBlurMenu(!menu) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.reduce_blur_top_bar),
+            subtitle = subtitle,
+            trailing = {
+                com.lilybloom.music.ui.components.IosSwitch(
+                    checked = topBar,
+                    onCheckedChange = AppSettings::setReduceBlurTopBar,
+                )
+            },
+            onClick = { AppSettings.setReduceBlurTopBar(!topBar) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.reduce_blur_popup),
+            subtitle = subtitle,
+            trailing = {
+                com.lilybloom.music.ui.components.IosSwitch(
+                    checked = popup,
+                    onCheckedChange = AppSettings::setReduceBlurPopup,
+                )
+            },
+            onClick = { AppSettings.setReduceBlurPopup(!popup) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.reduce_blur_aurora),
+            subtitle = stringResource(R.string.reduce_blur_aurora_subtitle),
+            trailing = {
+                com.lilybloom.music.ui.components.IosSwitch(
+                    checked = aurora,
+                    onCheckedChange = AppSettings::setReduceBlurAurora,
+                )
+            },
+            onClick = { AppSettings.setReduceBlurAurora(!aurora) },
+        )
     }
 }

@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -78,7 +80,7 @@ internal fun QueueTrackRow(
         } else {
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .artworkPulse(),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(SfIcons.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

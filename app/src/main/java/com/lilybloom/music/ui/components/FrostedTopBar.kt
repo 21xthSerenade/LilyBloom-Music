@@ -302,7 +302,7 @@ private fun AccessoryPill(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .height(TOP_CONTROL_SIZE)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .artworkPulse(),
     ) {
         CompositionLocalProvider(LocalSearchFieldOnSurface provides true, content = content)
     }
@@ -336,7 +336,7 @@ private fun artworkPageSurface(
         .clip(shape)
         .then(
             when {
-                useLiquidGlass -> Modifier.liquidGlass(shape)
+                useLiquidGlass -> Modifier.liquidGlass(shape, surface = GlassSurface.TOP_BAR)
                 reduceDynamicBlur || hazeState == null -> Modifier.background(container)
                 else -> Modifier.optimizedHazeEffect(
                     state = hazeState,
@@ -390,7 +390,7 @@ fun TopBarAccountButton(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .artworkPulse()
                     .thumbnailBorder(CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -419,7 +419,7 @@ fun TopBarAccountButton(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .artworkPulse()
                     .thumbnailBorder(CircleShape),
                 contentAlignment = Alignment.Center,
             ) {

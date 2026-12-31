@@ -248,6 +248,12 @@ internal fun AppSettings.readAll() {
     VideoThumbnails.square = squareVideoThumbnails.value
     smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
     reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
+    reduceBlurBottomBar.value = prefs.getBoolean(KEY_REDUCE_BLUR_BOTTOM_BAR, false)
+    reduceBlurDialog.value = prefs.getBoolean(KEY_REDUCE_BLUR_DIALOG, false)
+    reduceBlurMenu.value = prefs.getBoolean(KEY_REDUCE_BLUR_MENU, false)
+    reduceBlurTopBar.value = prefs.getBoolean(KEY_REDUCE_BLUR_TOP_BAR, false)
+    reduceBlurPopup.value = prefs.getBoolean(KEY_REDUCE_BLUR_POPUP, false)
+    reduceBlurAurora.value = prefs.getBoolean(KEY_REDUCE_BLUR_AURORA, false)
     disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
     liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
     glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)

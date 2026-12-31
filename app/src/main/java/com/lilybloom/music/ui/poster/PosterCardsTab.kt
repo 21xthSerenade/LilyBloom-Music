@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.poster
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -337,7 +339,7 @@ internal fun PosterSongRow(
             modifier = Modifier
                 .size(46.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .artworkPulse(),
         )
         Column(Modifier.weight(1f)) {
             Text(

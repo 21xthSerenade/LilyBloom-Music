@@ -434,6 +434,14 @@
     <string name="reduce_animation_subtitle">Freezes the main player\'s gradient instead of drifting</string>
     <string name="reduce_dynamic_blur">Reduce dynamic blur</string>
     <string name="reduce_dynamic_blur_subtitle">Swaps frosted glass for solid fills across the app</string>
+    <string name="reduce_blur_bottom_bar">Bottom bar</string>
+    <string name="reduce_blur_dialog">Dialogs</string>
+    <string name="reduce_blur_menu">Menus</string>
+    <string name="reduce_blur_top_bar">Top bar</string>
+    <string name="reduce_blur_popup">Popups</string>
+    <string name="reduce_blur_aurora">Aurora background</string>
+    <string name="reduce_blur_surface_subtitle">Solid fill instead of frosted glass</string>
+    <string name="reduce_blur_aurora_subtitle">Stops the artwork colours drifting</string>
     <string name="disable_blend_effects">Disable blend effects</string>
     <string name="disable_blend_effects_subtitle">Shows player icons, text and dark menus in plain white instead of tinting them with the artwork</string>
     <string name="liquid_glass">Liquid Glass</string>

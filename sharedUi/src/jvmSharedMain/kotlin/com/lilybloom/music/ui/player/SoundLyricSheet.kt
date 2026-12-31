@@ -313,7 +313,7 @@ internal fun SoundLyricSheet(
                 }
 
                 SectionLabel(stringResource(Res.string.sound_speed), formatSpeed(speed))
-                ThinSlider(
+                SheetSlider(
                     value = speedToFraction(speed),
                     onValueChange = { fraction ->
                         val next = fractionToSpeed(fraction)
@@ -334,7 +334,7 @@ internal fun SoundLyricSheet(
                     stringResource(Res.string.sound_pitch),
                     if (semitones == 0) "0" else String.format(Locale.getDefault(), "%+d", semitones),
                 )
-                ThinSlider(
+                SheetSlider(
                     value = pitchToFraction(semitones),
                     onValueChange = { fraction ->
                         val next = fractionToPitch(fraction)
@@ -373,7 +373,7 @@ internal fun SoundLyricSheet(
                         haptics.play(Haptic.Select)
                         PlayerSettings.setLyricsOffsetMs(offsetMs - LyricStepMs)
                     }
-                    ThinSlider(
+                    SheetSlider(
                         value = offsetToFraction(offsetMs),
                         onValueChange = { PlayerSettings.setLyricsOffsetMs(fractionToOffset(it)) },
                         idleHeight = 5.dp,
@@ -617,3 +617,28 @@ private fun formatSpeed(speed: Float): String =
 
 private fun formatOffset(offsetMs: Int): String =
     String.format(Locale.getDefault(), "%+.1f s", offsetMs / 1_000f)
+
+/** Prismal when the host provides it, the plain thin slider otherwise. */
+@Composable
+private fun SheetSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    idleHeight: androidx.compose.ui.unit.Dp,
+    activeHeight: androidx.compose.ui.unit.Dp,
+    activeColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val renderer = LocalSheetGlassSliderRenderer.current
+    if (renderer != null) {
+        renderer(value, onValueChange, activeColor, modifier)
+    } else {
+        ThinSlider(
+            value = value,
+            onValueChange = onValueChange,
+            idleHeight = idleHeight,
+            activeHeight = activeHeight,
+            activeColor = activeColor,
+            modifier = modifier,
+        )
+    }
+}

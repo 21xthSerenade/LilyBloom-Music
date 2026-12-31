@@ -386,7 +386,7 @@ internal fun AlertScaffold(
                 .clip(shape)
                 .then(
                     if (glassOn && !reduceDynamicBlur && frosted) {
-                        Modifier.liquidGlass(shape)
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     },

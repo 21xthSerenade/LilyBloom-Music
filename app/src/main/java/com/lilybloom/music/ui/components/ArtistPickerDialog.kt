@@ -174,7 +174,7 @@ private fun ArtistAvatar(artist: ArtistRef, size: Dp) {
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .artworkPulse(),
         contentAlignment = Alignment.Center,
     ) {
         val url = portrait

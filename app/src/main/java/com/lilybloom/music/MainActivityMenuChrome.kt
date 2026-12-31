@@ -1,5 +1,7 @@
 package com.lilybloom.music
 
+import com.lilybloom.music.ui.components.GlassSurface
+
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -198,7 +200,7 @@ internal fun FrostedMenuPanel(
                 .clip(shape)
                 .then(
                     if (glassOn && !reduceDynamicBlur) {
-                        Modifier.liquidGlass(shape)
+                        Modifier.liquidGlass(shape, surface = GlassSurface.MENU)
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     },

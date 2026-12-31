@@ -236,6 +236,14 @@
     <string name="reduce_animation_subtitle">Membekukan gradien pemutar utama alih-alih bergerak</string>
     <string name="reduce_dynamic_blur">Kurangi blur dinamis</string>
     <string name="reduce_dynamic_blur_subtitle">Mengganti kaca buram dengan warna solid di seluruh aplikasi</string>
+    <string name="reduce_blur_bottom_bar">Bar bawah</string>
+    <string name="reduce_blur_dialog">Dialog</string>
+    <string name="reduce_blur_menu">Menu</string>
+    <string name="reduce_blur_top_bar">Bar atas</string>
+    <string name="reduce_blur_popup">Popup</string>
+    <string name="reduce_blur_aurora">Latar aurora</string>
+    <string name="reduce_blur_surface_subtitle">Warna solid menggantikan kaca buram</string>
+    <string name="reduce_blur_aurora_subtitle">Menghentikan drift warna karya seni</string>
     <string name="disable_blend_effects">Nonaktifkan efek campuran</string>
     <string name="disable_blend_effects_subtitle">Menampilkan ikon, teks, dan menu gelap pemutar dalam warna putih polos, tanpa diwarnai sampul</string>
     <string name="full_screen_cover_art">Sampul layar penuh</string>

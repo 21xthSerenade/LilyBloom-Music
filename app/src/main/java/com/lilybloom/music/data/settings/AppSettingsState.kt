@@ -47,6 +47,14 @@ internal object AppSettingsState {
     /** Drops haze blur (status bar, mini player, bottom fade. */
     val reduceDynamicBlur = MutableStateFlow(false)
 
+    /** Per-surface reduce-blur choices from the submenu; false keeps the blur. */
+    val reduceBlurBottomBar = MutableStateFlow(false)
+    val reduceBlurDialog = MutableStateFlow(false)
+    val reduceBlurMenu = MutableStateFlow(false)
+    val reduceBlurTopBar = MutableStateFlow(false)
+    val reduceBlurPopup = MutableStateFlow(false)
+    val reduceBlurAurora = MutableStateFlow(false)
+
     /** Draws the player's glyphs and text, and the dark menus' rows. */
     val disableBlendEffects = MutableStateFlow(false)
 

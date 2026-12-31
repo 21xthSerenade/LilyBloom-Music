@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.wear.WatchInstaller
@@ -222,7 +224,7 @@ internal fun AccountCard(
                     Modifier
                         .padding(horizontal = GROUP_INSET)
                         .clip(GroupShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .artworkPulse()
                 },
             )
             .then(

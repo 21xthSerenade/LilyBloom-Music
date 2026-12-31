@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.poster
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,7 +66,7 @@ internal fun PosterCardEditingRow(
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .artworkPulse(),
         )
         Column(Modifier.weight(1f)) {
             Text(

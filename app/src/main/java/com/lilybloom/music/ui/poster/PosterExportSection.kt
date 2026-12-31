@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.poster
 
+import com.lilybloom.music.ui.components.artworkPulse
+
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -208,7 +210,7 @@ internal fun ExportSection(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(9.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .artworkPulse(),
                         )
                         Column(Modifier.weight(1f)) {
                             Text(

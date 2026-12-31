@@ -253,7 +253,7 @@ fun PlaylistCoverFlow(
                             Modifier
                                 .size(168.dp)
                                 .clip(shape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .artworkPulse()
                                 .border(0.5.dp, MaterialTheme.colorScheme.outline, shape),
                             contentAlignment = Alignment.Center,
                         ) {

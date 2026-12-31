@@ -259,7 +259,7 @@ private fun DownloadManagerRow(
                     .size(ART_SIZE)
                     .clip(RoundedCornerShape(8.dp))
                     .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .artworkPulse(),
             )
             if (progress.settled) {
                 Box(

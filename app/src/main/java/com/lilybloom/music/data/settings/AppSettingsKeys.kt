@@ -180,6 +180,12 @@ internal const val KEY_SQUARE_VIDEO_THUMBNAILS = "square_video_thumbnails"
 internal const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
 
 internal const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
+internal const val KEY_REDUCE_BLUR_BOTTOM_BAR = "reduce_blur_bottom_bar"
+internal const val KEY_REDUCE_BLUR_DIALOG = "reduce_blur_dialog"
+internal const val KEY_REDUCE_BLUR_MENU = "reduce_blur_menu"
+internal const val KEY_REDUCE_BLUR_TOP_BAR = "reduce_blur_top_bar"
+internal const val KEY_REDUCE_BLUR_POPUP = "reduce_blur_popup"
+internal const val KEY_REDUCE_BLUR_AURORA = "reduce_blur_aurora"
 
 internal const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
 
