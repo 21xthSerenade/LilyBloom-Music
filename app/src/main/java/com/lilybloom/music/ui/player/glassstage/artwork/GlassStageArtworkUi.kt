@@ -88,13 +88,18 @@ internal fun GlassStageArtwork(
                     Toast.makeText(context, videoUnavailableText, Toast.LENGTH_SHORT).show()
                 }
             }
-            val shownVideo = GlassStageArtworkPolicy.videoShown(isVideo, videoRendered)
+            val backgroundOwnsVideo by
+                AppSettings.glassStageVideoBackground.collectAsStateWithLifecycle()
+            val shownVideo = GlassStageArtworkPolicy.videoShown(isVideo, videoRendered) &&
+                !backgroundOwnsVideo
             // Audio identity always owns this layer; a video still is
             // only a placeholder while Video mode has no frame yet.
-            if (GlassStageArtworkPolicy.artworkShown(isVideo, videoRendered)) {
+            if (backgroundOwnsVideo ||
+                GlassStageArtworkPolicy.artworkShown(isVideo, videoRendered)
+            ) {
                 key(artworkIdentity) {
                     AsyncImage(
-                        model = rememberGlassArtRequest(if (isVideo && videoId in videoUnavailable) audioThumbnailUrl ?: thumbnailUrl else thumbnailUrl, 720),
+                        model = rememberGlassArtRequest(if (backgroundOwnsVideo || (isVideo && videoId in videoUnavailable)) audioThumbnailUrl ?: thumbnailUrl else thumbnailUrl, 720),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -105,8 +110,6 @@ internal fun GlassStageArtwork(
             // video shows artwork, never a loading spinner for a frame
             // that is not allowed to come.
             val pictureAllowed = !isVideo || MusicOnlyPlayback.showsPicture(videoId)
-            val backgroundOwnsVideo by
-                AppSettings.glassStageVideoBackground.collectAsStateWithLifecycle()
             if (isVideo && pictureAllowed && videoId !in videoUnavailable &&
                 !backgroundOwnsVideo
             ) {
