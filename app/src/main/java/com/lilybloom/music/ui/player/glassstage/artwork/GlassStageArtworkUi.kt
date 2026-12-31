@@ -1,5 +1,9 @@
 package com.lilybloom.music.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -143,8 +147,14 @@ internal fun GlassStageArtwork(
                 }
             }
             // 48 dp touch target; the visual disc stays 30 dp.
-            if (videoControls || versionPending) Box(
-                Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape)
+            AnimatedVisibility(
+                visible = videoControls || versionPending,
+                modifier = Modifier.align(Alignment.TopEnd),
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(320)),
+            ) {
+              Box(
+                Modifier.size(48.dp).clip(CircleShape)
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable(onClick = onModeMenu),
                 contentAlignment = Alignment.Center,
@@ -157,10 +167,15 @@ internal fun GlassStageArtwork(
                         stringResource(R.string.glass_stage_player_display),
                         tint = ink, modifier = Modifier.size(17.dp))
                 }
+              }
             }
-            if (videoControls || versionPending) Box(
-                Modifier.align(Alignment.BottomCenter),
+            AnimatedVisibility(
+                visible = videoControls || versionPending,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(320)),
             ) {
+              Box {
                 // Visual pill inset inside the 48 dp touch row.
                 Box(
                     Modifier.matchParentSize().padding(vertical = 8.dp)
@@ -187,6 +202,7 @@ internal fun GlassStageArtwork(
                     ink = ink,
                     labelStyle = MaterialTheme.typography.labelMedium,
                 )
+              }
             }
         }
 }
