@@ -1,6 +1,9 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -24,9 +27,11 @@ object SliderDragDebug {
 @Composable
 fun SliderDragDebugOverlay(modifier: Modifier = Modifier) {
     if (SliderDragDebug.lines.isEmpty()) return
+    val clipboard = LocalClipboardManager.current
     Box(
         modifier
             .padding(12.dp)
+            .clickable { clipboard.setText(AnnotatedString(SliderDragDebug.lines.joinToString("\n"))) }
             .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
             .padding(10.dp),
     ) {
