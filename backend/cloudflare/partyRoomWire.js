@@ -29,7 +29,6 @@ export function memberAvatarUrl(room, member) {
 export function memberWire(room, member, connectedIds) {
   return {
     memberId: member.memberId,
-    userId: member.userId,
     displayName: member.displayName,
     avatarUrl: memberAvatarUrl(room, member),
     isHost: member.isHost,

@@ -15,7 +15,7 @@ export async function handleWebSocket(room, request) {
   }
   const token = socketToken(request);
   if (!token) return new Response("missing token", { status: 401 });
-  const member = room.authenticate(token);
+  const member = await room.authenticate(token);
   if (!member) return new Response("bad token", { status: 401 });
   if (request.headers.get("Upgrade") !== "websocket") {
     return new Response("expected websocket", { status: 426 });

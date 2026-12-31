@@ -54,6 +54,9 @@ export class PartyRoom {
   }
 
   async save() {
+    if (this.state?.members) {
+      for (const member of Object.values(this.state.members)) delete member.plainToken;
+    }
     if (this.state) await this.ctx.storage.put("state", this.state);
   }
 
@@ -115,10 +118,21 @@ export class PartyRoom {
     return closeMemberSocketsImpl(this, memberId);
   }
 
-  authenticate(token) {
+  async tokenHashOf(token) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async authenticate(token) {
     if (!token) return null;
+    const hash = await this.tokenHashOf(token);
     for (const member of Object.values(this.state.members)) {
-      if (member.token === token) return member;
+      if (member.tokenHash && member.tokenHash === hash) return member;
+      if (member.token && member.token === token) {
+        member.tokenHash = hash;
+        delete member.token;
+        return member;
+      }
     }
     return null;
   }
@@ -214,13 +228,18 @@ export class PartyRoom {
     }
     for (const member of Object.values(this.state.members)) {
       if (member.deviceId !== req.deviceId) continue;
-      if (member.token !== rejoinToken) {
+      const rejoinHash = rejoinToken ? await this.tokenHashOf(rejoinToken) : "";
+      const tokenOk = (member.tokenHash && member.tokenHash === rejoinHash) ||
+        (member.token && member.token === rejoinToken);
+      if (!tokenOk) {
         throw new PartyError(
           401,
           "rejoin_denied",
           "This device is already in that party. Rejoin from the app it was joined from.",
         );
       }
+      if (member.token) { member.tokenHash = rejoinHash; delete member.token; }
+      member.plainToken = rejoinToken;
       member.displayName = req.displayName;
       member.userId = req.userId;
       await this.applyAvatar(member, req.avatar);
@@ -248,13 +267,14 @@ export class PartyRoom {
       avatarUploads: 0,
       avatarUpdatedAtMs: 0,
       profileUpdatedAtMs: now,
-      token: randomHex(24),
+      plainToken: randomHex(24),
       isHost: Object.keys(this.state.members).length === 0,
       isCoHost: false,
       joinedAtMs: now,
       lastSeenMs: now,
       chatMuted: false,
     };
+    member.tokenHash = await this.tokenHashOf(member.plainToken);
     this.state.members[member.memberId] = member;
     await this.applyAvatar(member, req.avatar, { initial: true });
     this.state.touchedAtMs = now;
@@ -392,11 +412,12 @@ export class PartyRoom {
           this.state.playback.autoplayEnabled = req.autoplayEnabled;
         }
         const member = await this.join(req, "");
+        const plainToken = member.plainToken;
         await this.save();
         await this.scheduleAlarm();
         return json({
           code: this.state.code,
-          token: member.token,
+          token: plainToken,
           you: this.memberWire(member, this.connectedMemberIds()),
           party: this.partyWire(),
         }, 201);
@@ -410,13 +431,14 @@ export class PartyRoom {
         const body = await request.json();
         const req = validateJoin(body.request);
         const member = await this.join(req, body.rejoinToken || "");
+        const plainToken = member.plainToken;
         await this.save();
         await this.scheduleAlarm();
         this.broadcast(this.membersFrame());
         this.broadcast(this.chatHistoryFrame());
         return json({
           code: this.state.code,
-          token: member.token,
+          token: plainToken,
           you: this.memberWire(member, this.connectedMemberIds()),
           party: this.partyWire(),
         });
@@ -459,7 +481,7 @@ export class PartyRoom {
       }
 
       if (path === "/internal/avatar" && request.method === "POST") {
-        const member = this.authenticate(bearerToken(request));
+        const member = await this.authenticate(bearerToken(request));
         if (!member) return jsonError(401, "bad_token", "This device is not a member of that party.");
         const profile = validateProfile(await request.json());
         const now = nowMs();
@@ -490,13 +512,13 @@ export class PartyRoom {
       }
 
       if (path === "/internal/get" && request.method === "GET") {
-        const member = this.authenticate(bearerToken(request));
+        const member = await this.authenticate(bearerToken(request));
         if (!member) return jsonError(401, "bad_token", "This device is not a member of that party.");
         return json(this.partyWire());
       }
 
       if (path === "/internal/leave" && request.method === "POST") {
-        const member = this.authenticate(bearerToken(request));
+        const member = await this.authenticate(bearerToken(request));
         if (!member) return jsonError(401, "bad_token", "This device is not a member of that party.");
         const memberId = member.memberId;
         this.removeMember(memberId);
