@@ -90,7 +90,12 @@ fun LiquidBubbleSlider(
             val prismalBackdrop = com.styropyr0.prismal.sources.rememberPrismalCanvasSource {
                 drawRect(surface)
             }
-            var localValue by remember(value) { mutableFloatStateOf(value) }
+            // Keyed on nothing: keying on value recreated the slider
+            // mid-drag and killed the gesture under the finger.
+            var localValue by remember { mutableFloatStateOf(value) }
+            androidx.compose.runtime.LaunchedEffect(value) {
+                if (localValue != value) localValue = value
+            }
             com.styropyr0.prismal.components.PrismalGlassSlider(
                 value = { localValue },
                 onValueChange = { localValue = it; onValueChange(it) },
