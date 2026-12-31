@@ -43,6 +43,18 @@ internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
     SQL("SQL", "lyrics.sql"),
     HTML("HTML", "lyrics.html"),
     BASH("Bash", "lyrics.sh"),
+    C("C", "lyrics.c"),
+    CSHARP("C#", "Lyrics.cs"),
+    DART("Dart", "lyrics.dart"),
+    LUA("Lua", "lyrics.lua"),
+    HASKELL("Haskell", "Lyrics.hs"),
+    ELIXIR("Elixir", "lyrics.ex"),
+    ZIG("Zig", "lyrics.zig"),
+    OBJC("Objective-C", "Lyrics.m"),
+    SCSS("SCSS", "lyrics.scss"),
+    GRAPHQL("GraphQL", "lyrics.graphql"),
+    YAML("YAML", "lyrics.yaml"),
+    ASSEMBLY("Assembly", "lyrics.asm"),
 }
 
 

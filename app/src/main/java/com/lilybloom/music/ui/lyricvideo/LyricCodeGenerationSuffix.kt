@@ -92,6 +92,42 @@ internal fun codeSuffix(
             3 -> close(")")
             else -> emptyList()
         }
+        LyricCodeLanguage.C, LyricCodeLanguage.CSHARP,
+        LyricCodeLanguage.DART, LyricCodeLanguage.ZIG -> when (shape) {
+            0 -> close(";")
+            else -> close(");")
+        }
+        LyricCodeLanguage.LUA, LyricCodeLanguage.ELIXIR -> when (shape) {
+            0 -> emptyList()
+            else -> close(")")
+        }
+        LyricCodeLanguage.HASKELL -> when (shape) {
+            2 -> close("]")
+            else -> emptyList()
+        }
+        LyricCodeLanguage.OBJC -> when (shape) {
+            0 -> close(";")
+            4 -> close(");")
+            else -> close("];")
+        }
+        LyricCodeLanguage.SCSS -> when (shape) {
+            1, 5 -> close(";")
+            2 -> close(";", "}", "}")
+            4 -> listOf(
+                seg(",", punct, spaceBefore = false),
+                seg("serif", CodeTokenKind.TYPE),
+                seg(";", punct, spaceBefore = false),
+                seg("}", punct),
+            )
+            else -> close(";", "}")
+        }
+        LyricCodeLanguage.GRAPHQL -> when (shape) {
+            1, 3, 5 -> close(")")
+            2, 4 -> close("}")
+            else -> emptyList()
+        }
+        LyricCodeLanguage.YAML, LyricCodeLanguage.ASSEMBLY ->
+            emptyList()
     }
 }
 
@@ -254,7 +290,14 @@ internal fun codeTokenColor(language: LyricCodeLanguage, kind: CodeTokenKind): I
         LyricCodeLanguage.GO, LyricCodeLanguage.JAVA,
         LyricCodeLanguage.CPP, LyricCodeLanguage.PHP,
         LyricCodeLanguage.RUBY, LyricCodeLanguage.SQL,
-        LyricCodeLanguage.HTML, LyricCodeLanguage.BASH -> when (kind) {
+        LyricCodeLanguage.HTML, LyricCodeLanguage.BASH,
+        LyricCodeLanguage.C, LyricCodeLanguage.CSHARP,
+        LyricCodeLanguage.DART, LyricCodeLanguage.LUA,
+        LyricCodeLanguage.HASKELL, LyricCodeLanguage.ELIXIR,
+        LyricCodeLanguage.ZIG, LyricCodeLanguage.OBJC,
+        LyricCodeLanguage.SCSS, LyricCodeLanguage.GRAPHQL,
+        LyricCodeLanguage.YAML, LyricCodeLanguage.ASSEMBLY ->
+            when (kind) {
             CodeTokenKind.KEYWORD -> 0xFFC792EA.toInt()
             CodeTokenKind.VARIABLE -> 0xFFD6DEEB.toInt()
             CodeTokenKind.FUNCTION -> 0xFF82AAFF.toInt()
