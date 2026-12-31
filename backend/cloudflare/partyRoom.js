@@ -629,7 +629,7 @@ export class PartyRoom {
     }
     this.broadcast(this.stateFrame());
     if (action === "kick") await this.flushAvatarDeletes();
-    if (["kick", "setMaxMembers", "setHostOnlyControl", "setCoHost"].includes(action)) {
+    if (["kick", "unban", "mute", "setMaxMembers", "setHostOnlyControl", "setCoHost"].includes(action)) {
       this.broadcast(this.membersFrame());
     }
     if (action === "kick") this.broadcast(this.chatHistoryFrame());
