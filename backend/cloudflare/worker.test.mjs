@@ -573,3 +573,14 @@ test("idle room with no connected members survives until max age", async () => {
   assert.ok(room.state);
   assert.ok(room.state.members[created.you.memberId]);
 });
+
+test("last member leaving destroys the room at once", async () => {
+  const { ctx, room, created } = await createRoom({ PARTY_MAX_MEMBERS: "30" });
+  const response = await room.fetch(new Request("https://party.internal/internal/leave", {
+    method: "POST",
+    headers: { authorization: `Bearer ${created.token}` },
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(room.state, null);
+  assert.equal(ctx.store.size, 0);
+});

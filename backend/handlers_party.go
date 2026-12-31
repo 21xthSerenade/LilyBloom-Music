@@ -220,8 +220,12 @@ func handleLeaveParty(w http.ResponseWriter, r *http.Request) {
 
 	memberId := member.MemberId
 	p.Remove(memberId)
+	empty := len(p.Members) == 0
 	membersFrame := membersFrame(p)
 	p.Unlock()
+	if empty {
+		store.Drop(p.Code)
+	}
 
 	// Notify room and drop leaving member socket
 	hubInst.Send(p.Code, memberId, map[string]interface{}{

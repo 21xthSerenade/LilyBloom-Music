@@ -502,9 +502,13 @@ export class PartyRoom {
         const memberId = member.memberId;
         this.removeMember(memberId);
         await this.flushAvatarDeletes();
-        await this.save();
         this.sendTo(memberId, { type: "bye", reason: "left" });
         this.closeMemberSockets(memberId);
+        if (Object.keys(this.state.members).length === 0) {
+          await this.destroyParty();
+          return json({ ok: true });
+        }
+        await this.save();
         this.broadcast(this.membersFrame(), memberId);
         this.broadcast(this.chatHistoryFrame(), memberId);
         return json({ ok: true });
