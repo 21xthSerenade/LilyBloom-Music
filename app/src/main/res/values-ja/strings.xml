@@ -3016,4 +3016,6 @@
     <string name="listen_together_banned_tab">ブロック済み</string>
     <string name="listen_together_unban">ブロック解除</string>
     <string name="listen_together_no_banned">ブロックされたメンバーはいません</string>
+    <string name="settings_help">ヘルプ / FAQ</string>
+    <string name="settings_subtitle_help">機能、ルール、使い方</string>
 </resources>

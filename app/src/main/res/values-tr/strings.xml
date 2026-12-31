@@ -3001,4 +3001,6 @@
     <string name="listen_together_banned_tab">Yasaklılar</string>
     <string name="listen_together_unban">Yasağı kaldır</string>
     <string name="listen_together_no_banned">Yasaklı üye yok</string>
+    <string name="settings_help">Yardım / SSS</string>
+    <string name="settings_subtitle_help">Özellikler, kurallar ve kullanım</string>
 </resources>

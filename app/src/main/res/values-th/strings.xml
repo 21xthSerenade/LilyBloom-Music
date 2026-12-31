@@ -3021,4 +3021,6 @@
     <string name="listen_together_banned_tab">ถูกแบน</string>
     <string name="listen_together_unban">ยกเลิกแบน</string>
     <string name="listen_together_no_banned">ไม่มีสมาชิกที่ถูกแบน</string>
+    <string name="settings_help">ช่วยเหลือ / FAQ</string>
+    <string name="settings_subtitle_help">ฟีเจอร์ กฎ และวิธีใช้</string>
 </resources>

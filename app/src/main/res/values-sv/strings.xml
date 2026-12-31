@@ -2883,4 +2883,6 @@
     <string name="listen_together_banned_tab">Bannade</string>
     <string name="listen_together_unban">Häv bann</string>
     <string name="listen_together_no_banned">Inga bannade medlemmar</string>
+    <string name="settings_help">Hjälp / FAQ</string>
+    <string name="settings_subtitle_help">Funktioner, regler och användning</string>
 </resources>

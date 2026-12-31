@@ -2890,4 +2890,6 @@
     <string name="listen_together_banned_tab">Banned</string>
     <string name="listen_together_unban">Unban</string>
     <string name="listen_together_no_banned">No banned members</string>
+    <string name="settings_help">Help / FAQ</string>
+    <string name="settings_subtitle_help">Features, rules, and how things work</string>
 </resources>

@@ -3110,4 +3110,6 @@
     <string name="listen_together_banned_tab">Zbanowani</string>
     <string name="listen_together_unban">Odbanuj</string>
     <string name="listen_together_no_banned">Brak zbanowanych członków</string>
+    <string name="settings_help">Pomoc / FAQ</string>
+    <string name="settings_subtitle_help">Funkcje, zasady i działanie</string>
 </resources>

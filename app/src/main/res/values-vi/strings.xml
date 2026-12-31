@@ -2955,4 +2955,6 @@
     <string name="listen_together_banned_tab">Đã cấm</string>
     <string name="listen_together_unban">Bỏ cấm</string>
     <string name="listen_together_no_banned">Không có thành viên bị cấm</string>
+    <string name="settings_help">Trợ giúp / FAQ</string>
+    <string name="settings_subtitle_help">Tính năng, quy tắc và cách dùng</string>
 </resources>

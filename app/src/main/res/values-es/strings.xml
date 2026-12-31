@@ -3045,4 +3045,6 @@
     <string name="listen_together_banned_tab">Bloqueados</string>
     <string name="listen_together_unban">Desbloquear</string>
     <string name="listen_together_no_banned">Sin miembros bloqueados</string>
+    <string name="settings_help">Ayuda / FAQ</string>
+    <string name="settings_subtitle_help">Funciones, reglas y cómo funciona</string>
 </resources>

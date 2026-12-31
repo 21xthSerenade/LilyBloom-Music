@@ -79,6 +79,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
     LANGUAGE(R.string.language),
+    HELP(R.string.settings_help),
     ;
 
     val icon: ImageVector
@@ -94,6 +95,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
             LANGUAGE -> SfIcons.Language
+            HELP -> SfIcons.Miscellaneous
         }
 }
 
@@ -120,6 +122,7 @@ internal fun SettingsCategory.subtitle(): Int = when (this) {
     SettingsCategory.YOUR_DATA -> R.string.settings_subtitle_your_data
     SettingsCategory.NETWORK -> R.string.settings_subtitle_network
     SettingsCategory.MISCELLANEOUS -> R.string.settings_subtitle_miscellaneous
+    SettingsCategory.HELP -> R.string.settings_subtitle_help
 }
 
 /** The main page's categories, grouped the way people look for them. */
@@ -148,6 +151,7 @@ internal fun SettingsCategoryList(
             SettingsCategory.YOUR_DATA,
             SettingsCategory.NETWORK,
         ),
+        R.string.settings_help to listOf(SettingsCategory.HELP),
     )
     groups.forEach { (header, categories) ->
         SettingsGroup(header = stringResource(header)) {

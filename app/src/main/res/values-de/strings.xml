@@ -3044,4 +3044,6 @@
     <string name="listen_together_banned_tab">Gebannt</string>
     <string name="listen_together_unban">Entbannen</string>
     <string name="listen_together_no_banned">Keine gebannten Mitglieder</string>
+    <string name="settings_help">Hilfe / FAQ</string>
+    <string name="settings_subtitle_help">Funktionen, Regeln und Bedienung</string>
 </resources>

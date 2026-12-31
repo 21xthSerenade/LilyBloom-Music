@@ -307,7 +307,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
             fun cardScale(): Float =
                 if (videoMode || vinylSleeve) 1f else artScale + (1f - artScale) * p()
             fun cardRect(): Rect = with(density) {
-                val side = artSize().roundToPx().toFloat()
+                val side = with(density) { artSize().roundToPx() }.toFloat()
                 val square = Rect(
                     offset = Offset(
                         fromStart(artStart().roundToPx().toFloat(), side),
@@ -421,7 +421,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 modifier = Modifier
                     .offset { IntOffset(artStart().roundToPx(), artTop().roundToPx()) }
                     .layout { measurable, constraints ->
-                        val side = artSize().roundToPx()
+                        val side = with(density) { artSize().roundToPx() }
                         val placeable = measurable.measure(
                             constraints.constrain(Constraints.fixed(side, side)),
                         )
@@ -504,7 +504,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     val videoLeftPx = (screenCentrePx - fullBleedWidthPx / 2f).roundToInt()
                     val videoShape = RoundedCornerShape(10.dp)
                     fun videoWidthPx(): Int = if (squareVideo) {
-                        artSize().roundToPx()
+                        with(density) { artSize().roundToPx() }
                     } else {
                         lerp(
                             fullBleedWidthPx.toFloat(),
@@ -513,7 +513,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                         ).roundToInt()
                     }
                     fun videoHeightPx(): Int = if (squareVideo) {
-                        artSize().roundToPx()
+                        with(density) { artSize().roundToPx() }
                     } else {
                         lerp(
                             fullBleedWidthPx / aspect,
@@ -525,7 +525,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                         modifier = Modifier
                             .offset {
                                 if (squareVideo) {
-                                    val side = artSize().roundToPx()
+                                    val side = with(density) { artSize().roundToPx() }
                                     return@offset IntOffset(
                                         fromStart(artStart().roundToPx().toFloat(), side.toFloat()).roundToInt(),
                                         artTop().roundToPx(),

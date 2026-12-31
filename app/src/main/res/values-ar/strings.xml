@@ -2932,4 +2932,6 @@
     <string name="listen_together_banned_tab">المحظورون</string>
     <string name="listen_together_unban">إلغاء الحظر</string>
     <string name="listen_together_no_banned">لا يوجد أعضاء محظورون</string>
+    <string name="settings_help">المساعدة / الأسئلة</string>
+    <string name="settings_subtitle_help">الميزات والقواعد وكيفية العمل</string>
 </resources>

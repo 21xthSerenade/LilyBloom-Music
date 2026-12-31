@@ -3118,4 +3118,6 @@
     <string name="listen_together_banned_tab">Забаненные</string>
     <string name="listen_together_unban">Разбанить</string>
     <string name="listen_together_no_banned">Нет забаненных участников</string>
+    <string name="settings_help">Помощь / FAQ</string>
+    <string name="settings_subtitle_help">Функции, правила и работа</string>
 </resources>

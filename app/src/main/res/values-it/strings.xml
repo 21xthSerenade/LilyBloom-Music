@@ -3012,4 +3012,6 @@
     <string name="listen_together_banned_tab">Bannati</string>
     <string name="listen_together_unban">Rimuovi ban</string>
     <string name="listen_together_no_banned">Nessun membro bannato</string>
+    <string name="settings_help">Aiuto / FAQ</string>
+    <string name="settings_subtitle_help">Funzioni, regole e funzionamento</string>
 </resources>

@@ -3074,4 +3074,6 @@
     <string name="listen_together_banned_tab">Bannis</string>
     <string name="listen_together_unban">Débannir</string>
     <string name="listen_together_no_banned">Aucun membre banni</string>
+    <string name="settings_help">Aide / FAQ</string>
+    <string name="settings_subtitle_help">Fonctions, règles et fonctionnement</string>
 </resources>

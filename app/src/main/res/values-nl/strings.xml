@@ -2812,4 +2812,6 @@
     <string name="listen_together_banned_tab">Geband</string>
     <string name="listen_together_unban">Ban opheffen</string>
     <string name="listen_together_no_banned">Geen gebande leden</string>
+    <string name="settings_help">Hulp / FAQ</string>
+    <string name="settings_subtitle_help">Functies, regels en werking</string>
 </resources>

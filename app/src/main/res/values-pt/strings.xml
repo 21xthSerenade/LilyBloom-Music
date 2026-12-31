@@ -3078,4 +3078,6 @@
     <string name="listen_together_banned_tab">Banidos</string>
     <string name="listen_together_unban">Desbanir</string>
     <string name="listen_together_no_banned">Nenhum membro banido</string>
+    <string name="settings_help">Ajuda / FAQ</string>
+    <string name="settings_subtitle_help">Recursos, regras e funcionamento</string>
 </resources>
