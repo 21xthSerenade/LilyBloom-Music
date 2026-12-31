@@ -454,16 +454,19 @@ internal fun SettingsAboutCard(version: String) {
                                     "Instagram" -> Icon(
                                         painter = painterResource(R.drawable.ic_instagram),
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     "Discord" -> Icon(
                                         painter = painterResource(R.drawable.ic_discord),
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     else -> Icon(
                                         imageVector = icon!!,
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -471,6 +474,7 @@ internal fun SettingsAboutCard(version: String) {
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
                                 )
                             }
