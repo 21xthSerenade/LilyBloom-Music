@@ -28,6 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -187,20 +197,65 @@ internal fun GlassStageActive(
                 }
             }
             if (kamui > 0.5f) {
-                Box(
+                val context = LocalContext.current
+                var clock by remember { mutableStateOf("") }
+                var battery by remember { mutableStateOf(-1) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        clock = SimpleDateFormat("HH:mm  EEE d MMM", Locale.getDefault())
+                            .format(Date())
+                        val intent = context.registerReceiver(
+                            null, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                        )
+                        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                        battery = if (level >= 0 && scale > 0) level * 100 / scale else -1
+                        delay(10_000)
+                    }
+                }
+                Row(
                     Modifier.align(Alignment.TopEnd).statusBarsPadding()
-                        .padding(top = 12.dp, end = 16.dp).size(48.dp).clip(CircleShape)
-                        .semantics(mergeDescendants = true) { role = Role.Button }
-                        .clickable { minimized = false },
-                    contentAlignment = Alignment.Center,
+                        .padding(top = 12.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
-                        Modifier.size(40.dp).glassStageSurface(style, CircleShape, nested = true),
+                        Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            if (battery >= 0) "$clock  $battery%" else clock,
+                            color = glassStageInk(style),
+                            style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape)
+                            .semantics(mergeDescendants = true) { role = Role.Button }
+                            .clickable { minimized = false },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Add, null, tint = glassStageInk(style),
-                            modifier = Modifier.size(20.dp))
+                        Box(
+                            Modifier.size(40.dp).glassStageSurface(style, CircleShape, nested = true),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Add, null, tint = glassStageInk(style),
+                                modifier = Modifier.size(20.dp))
+                        }
                     }
+                }
+                Box(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(bottom = 16.dp)
+                        .glassStageSurface(style, RoundedCornerShape(50), nested = true)
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                ) {
+                    Text(
+                        "${song.title}  ·  ${song.artist}",
+                        color = glassStageInk(style),
+                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
                 }
             }
             if (showModeMenu) {
