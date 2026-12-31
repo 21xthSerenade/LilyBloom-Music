@@ -225,30 +225,17 @@ internal fun PartyChatBubble(
                     }
                     val imageData = message.image
                     if (!message.deleted && imageData != null) {
-                        val bitmap = remember(message.id) {
-                            runCatching {
-                                val raw = Base64.decode(
-                                    imageData.substringAfter("base64,"),
-                                    Base64.DEFAULT,
-                                )
-                                BitmapFactory.decodeByteArray(raw, 0, raw.size)
-                            }.getOrNull()
-                        }
-                        if (bitmap != null) {
-                            ComposeImage(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(width = 220.dp, height = 220.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        onPopupAction()
-                                        imageViewerOpen = true
-                                    },
-                            )
-                            if (message.text.isNotBlank()) Spacer(Modifier.height(6.dp))
-                        }
+                        PartyChatMedia(
+                            mediaData = imageData,
+                            modifier = Modifier
+                                .size(width = 220.dp, height = 220.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onPopupAction()
+                                    imageViewerOpen = true
+                                },
+                        )
+                        if (message.text.isNotBlank()) Spacer(Modifier.height(6.dp))
                     }
                     if (message.deleted || message.text.isNotBlank()) Text(
                         text = if (message.deleted) {

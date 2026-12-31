@@ -85,7 +85,7 @@ export function sendChat(room, member, frame) {
   }
   const text = String(frame.text || "").trim();
   const image = typeof frame.image === "string" ? frame.image : "";
-  if (image && (!image.startsWith("data:image/jpeg;base64,") || image.length > 1000000)) {
+  if (image && (!/^data:(image\/jpeg|image\/gif|video\/mp4);base64,/.test(image) || image.length > 1000000)) {
     throw new PartyError(422, "invalid_chat_image", "Chat images must be a JPEG under 300 KB.");
   }
   if ((!text && !image) || [...text].length > 1000) {

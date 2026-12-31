@@ -51,7 +51,7 @@ internal fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
             val raw = Base64.decode(imageData.substringAfter("base64,"), Base64.DEFAULT)
             BitmapFactory.decodeByteArray(raw, 0, raw.size)
         }.getOrNull()
-    } ?: return
+    }
     var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
@@ -63,16 +63,17 @@ internal fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
             Modifier.fillMaxSize().background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            ComposeImage(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(48.dp),
-            )
+            if (bitmap != null) {
+                ComposeImage(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(48.dp),
+                )
+            }
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-            ComposeImage(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
+            PartyChatMedia(
+                mediaData = imageData,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
                     .pointerInput(Unit) {
@@ -108,10 +109,20 @@ internal fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
             }
             IconButton(
                 onClick = {
-                    val name = "LilyBloom-room-${System.currentTimeMillis()}.jpg"
+                    val ext = when {
+                        imageData.startsWith("data:image/gif") -> "gif"
+                        imageData.startsWith("data:video/mp4") -> "mp4"
+                        else -> "jpg"
+                    }
+                    val mime = when (ext) {
+                        "gif" -> "image/gif"
+                        "mp4" -> "video/mp4"
+                        else -> "image/jpeg"
+                    }
+                    val name = "LilyBloom-room-${System.currentTimeMillis()}.$ext"
                     val values = ContentValues().apply {
                         put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.Images.Media.MIME_TYPE, mime)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/LilyBloom Music")
                         }
@@ -121,7 +132,10 @@ internal fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
                     )
                     val saved = uri != null && runCatching {
                         context.contentResolver.openOutputStream(uri)?.use { out ->
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                            val raw = Base64.decode(
+                                imageData.substringAfter("base64,"), Base64.DEFAULT,
+                            )
+                            out.write(raw)
                         } != null
                     }.getOrDefault(false)
                     Toast.makeText(

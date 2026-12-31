@@ -41,6 +41,17 @@ internal fun rememberPartyChatImagePicker(
                     runCatching {
                         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: return@runCatching null
+                        val isGif = bytes.size > 6 &&
+                            String(bytes, 0, 6, Charsets.US_ASCII).startsWith("GIF8")
+                        if (isGif && bytes.size <= 700_000) {
+                            return@runCatching "data:image/gif;base64," +
+                                Base64.encodeToString(bytes, Base64.NO_WRAP)
+                        }
+                        val motion = extractMotionVideo(bytes)
+                        if (motion != null && motion.size <= 700_000) {
+                            return@runCatching "data:video/mp4;base64," +
+                                Base64.encodeToString(motion, Base64.NO_WRAP)
+                        }
                         var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                             ?: return@runCatching null
                         val orientation = runCatching {
@@ -98,3 +109,20 @@ internal fun rememberPartyChatImagePicker(
     }
 }
 
+
+/** Embedded MP4 of a motion photo, or null for a plain image. */
+private fun extractMotionVideo(bytes: ByteArray): ByteArray? {
+    val marker = "ftyp".toByteArray(Charsets.US_ASCII)
+    var index = -1
+    for (i in 4 until bytes.size - 4) {
+        if (bytes[i] == marker[0] && bytes[i + 1] == marker[1] &&
+            bytes[i + 2] == marker[2] && bytes[i + 3] == marker[3]
+        ) {
+            index = i - 4
+            break
+        }
+    }
+    if (index <= 0) return null
+    val video = bytes.copyOfRange(index, bytes.size)
+    return video.takeIf { it.size > 1024 }
+}
