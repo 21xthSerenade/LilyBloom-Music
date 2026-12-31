@@ -18,7 +18,7 @@ export function newCode(random = Math.random) {
 }
 
 export function cleanText(value, max = 160) {
-  return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+  return String(value || "").replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 export function validateNickname(value) {

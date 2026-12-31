@@ -232,8 +232,12 @@ export function avatarFromBody(body) {
   return url ? { kind: "external", uploaded: null, url } : { kind: null, uploaded: null, url: null };
 }
 
+export function stripUnsafeText(value) {
+  return String(value || "").replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufeff]/g, "");
+}
+
 export function validateProfile(body) {
-  const displayName = String(body?.displayName || "").trim();
+  const displayName = stripUnsafeText(body?.displayName).trim();
   if (!displayName || displayName.length > 80) {
     throw new PartyError(422, "validation_error", "displayName must be between 1 and 80 characters");
   }
@@ -244,7 +248,7 @@ export function validateJoin(body) {
   const req = {
     userId: String(body?.userId || "").trim(),
     deviceId: String(body?.deviceId || "").trim(),
-    displayName: String(body?.displayName || "").trim(),
+    displayName: stripUnsafeText(body?.displayName).trim(),
     avatarUrl: null,
     avatar: { kind: null, uploaded: null, url: null },
     autoplayEnabled: typeof body?.autoplayEnabled === "boolean" ? body.autoplayEnabled : null,
