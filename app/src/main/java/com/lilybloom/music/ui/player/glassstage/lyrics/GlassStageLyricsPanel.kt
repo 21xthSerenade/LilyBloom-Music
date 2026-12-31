@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Translate
@@ -80,6 +81,7 @@ internal fun GlassStagePanel(
     onToggleLyricSub: (String) -> Unit,
     onSettings: () -> Unit,
     onExit: () -> Unit,
+    onMinimize: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ink = glassStageInk(style)
@@ -126,6 +128,24 @@ internal fun GlassStagePanel(
                     stringResource(R.string.glass_stage_queue),
                     tab == GlassStagePanelTab.UpNext, ink, Modifier.width(segmentWidth),
                 ) { onTab(GlassStagePanelTab.UpNext) }
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = (-52).dp, y = (-4).dp).size(48.dp).clip(RoundedCornerShape(50))
+                    .semantics(mergeDescendants = true) { role = Role.Button }
+                    .clickable { onMinimize() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Remove,
+                        null,
+                        tint = ink,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
             Box(
                 Modifier.align(Alignment.TopEnd).size(48.dp).offset(y = (-4).dp).clip(RoundedCornerShape(50))

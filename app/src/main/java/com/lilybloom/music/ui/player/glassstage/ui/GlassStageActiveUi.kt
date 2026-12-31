@@ -23,6 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +113,10 @@ internal fun GlassStageActive(
         ),
         calibrateRequest,
     )
+    var minimized by remember { mutableStateOf(false) }
+    val kamui by animateFloatAsState(
+        if (minimized) 1f else 0f, tween(480), label = "kamui",
+    )
     val usePhoto = source == GlassStageSource.Photo && photo.bitmap != null
     val useVideo = source == GlassStageSource.Video && photo.videoPath != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
@@ -139,10 +149,15 @@ internal fun GlassStageActive(
                         onModeMenu = onModeMenu,
                         controlsHeld = showModeMenu,
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
+                            val k = kamui
                             rotationY = 11f + tilt.value.x * 4.16f
                             rotationX = -tilt.value.y * 3.64f
-                            translationX = tilt.value.x * 16.9f
-                            translationY = tilt.value.y * 13f
+                            rotationZ = k * 540f
+                            scaleX = 1f - k * 0.98f
+                            scaleY = 1f - k * 0.98f
+                            translationX = tilt.value.x * 16.9f + k * size.width * 2.2f
+                            translationY = tilt.value.y * 13f - k * size.height * 0.42f
+                            alpha = 1f - k
                             cameraDistance = 12f * density
                         },
                     )
@@ -155,14 +170,37 @@ internal fun GlassStageActive(
                         shownSubMode, shownSubLoading, onToggleLyricSub,
                         onSettings = onSettings,
                         onExit = onExit,
+                        onMinimize = { minimized = true },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
+                            val k = kamui
                             rotationY = -11f + tilt.value.x * 4.68f
                             rotationX = -tilt.value.y * 3.9f
-                            translationX = tilt.value.x * 18.2f
-                            translationY = tilt.value.y * 13.65f
+                            rotationZ = -k * 540f
+                            scaleX = 1f - k * 0.98f
+                            scaleY = 1f - k * 0.98f
+                            translationX = tilt.value.x * 18.2f + k * size.width * 0.28f
+                            translationY = tilt.value.y * 13.65f - k * size.height * 0.42f
+                            alpha = 1f - k
                             cameraDistance = 12f * density
                         },
                     )
+                }
+            }
+            if (kamui > 0.5f) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).statusBarsPadding()
+                        .padding(top = 12.dp, end = 16.dp).size(48.dp).clip(CircleShape)
+                        .semantics(mergeDescendants = true) { role = Role.Button }
+                        .clickable { minimized = false },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(40.dp).glassStageSurface(style, CircleShape, nested = true),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Add, null, tint = glassStageInk(style),
+                            modifier = Modifier.size(20.dp))
+                    }
                 }
             }
             if (showModeMenu) {
