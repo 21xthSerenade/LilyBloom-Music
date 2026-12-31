@@ -88,3 +88,8 @@ internal fun AppSettings.setGlassStageVideoBackgroundImpl(value: Boolean) {
     glassStageVideoBackground.value = value
     prefs.edit().putBoolean(KEY_GLASS_STAGE_VIDEO_BACKGROUND, value).apply()
 }
+
+internal fun AppSettings.setGlassStageLiquidPanelsImpl(value: Boolean) {
+    glassStageLiquidPanels.value = value
+    prefs.edit().putBoolean(KEY_GLASS_STAGE_LIQUID_PANELS, value).apply()
+}

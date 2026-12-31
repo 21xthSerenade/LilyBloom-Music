@@ -58,6 +58,7 @@ internal object AppSettingsState {
 
     /** Glass Stage background from the current MV, then Canvas. */
     val glassStageVideoBackground = MutableStateFlow(false)
+    val glassStageLiquidPanels = MutableStateFlow(false)
 
     /** Blurs what scrolls under the status bar and the top controls. */
     val progressiveBlur = MutableStateFlow(false)

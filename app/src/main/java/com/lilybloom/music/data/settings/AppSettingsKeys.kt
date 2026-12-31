@@ -187,6 +187,7 @@ internal const val KEY_LIQUID_GLASS = "liquid_glass"
 
 internal const val KEY_GLASS_PERFORMANCE = "glass_performance"
 internal const val KEY_GLASS_STAGE_VIDEO_BACKGROUND = "glass_stage_video_background"
+internal const val KEY_GLASS_STAGE_LIQUID_PANELS = "glass_stage_liquid_panels"
 
 internal const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
 

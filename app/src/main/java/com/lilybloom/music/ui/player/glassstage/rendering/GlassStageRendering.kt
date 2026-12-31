@@ -170,6 +170,7 @@ import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
+import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
 import com.lilybloom.music.ui.poster.OrmbgSegmenter
@@ -479,6 +480,10 @@ internal fun Modifier.glassStageSurface(
         Color.White.copy(alpha = if (nested) 0.80f else 0.70f)
     } else {
         Color.Black.copy(alpha = if (nested) 0.60f else 0.50f)
+    }
+    val liquidPanels by AppSettings.glassStageLiquidPanels.collectAsStateWithLifecycle()
+    if (liquidPanels && !nested) {
+        return liquidGlass(shape = shape, surfaceTint = tint).border(1.dp, rim, shape)
     }
     // Static material like Settings sections: no backdrop sampling,
     // so the photo behind the panels never turns low-resolution.

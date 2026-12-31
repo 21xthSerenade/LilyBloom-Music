@@ -195,6 +195,8 @@ interface AppSettingsActions {
     fun setGlassPerformance(value: Boolean) = AppSettings.setGlassPerformanceImpl(value)
     fun setGlassStageVideoBackground(value: Boolean) =
         AppSettings.setGlassStageVideoBackgroundImpl(value)
+    fun setGlassStageLiquidPanels(value: Boolean) =
+        AppSettings.setGlassStageLiquidPanelsImpl(value)
 
     fun setProgressiveBlur(value: Boolean) = AppSettings.setProgressiveBlurImpl(value)
 

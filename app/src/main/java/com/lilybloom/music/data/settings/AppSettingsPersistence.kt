@@ -253,6 +253,8 @@ internal fun AppSettings.readAll() {
     glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
     glassStageVideoBackground.value =
         prefs.getBoolean(KEY_GLASS_STAGE_VIDEO_BACKGROUND, false)
+    glassStageLiquidPanels.value =
+        prefs.getBoolean(KEY_GLASS_STAGE_LIQUID_PANELS, false)
     progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
     lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
     lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
