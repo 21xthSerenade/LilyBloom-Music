@@ -10,6 +10,9 @@
  */
 package com.lilybloom.music.ui.components.floatingtabbar
 
+import com.styropyr0.prismal.drawPrismalGlass
+import com.styropyr0.prismal.effects.prismalLens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -83,20 +86,21 @@ internal fun GlassSelectionPill(
         pageBackdrop, barGlass, fillSource, tabRow,
     )
     val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val density = androidx.compose.ui.platform.LocalDensity.current
     Box(
         modifier.then(
             if (glassPerformance) {
                 Modifier
             } else {
-                com.styropyr0.prismal.drawPrismalGlass(
+                Modifier.drawPrismalGlass(
                     backdrop = backdrop,
                     shape = { shape },
                     effects = {
-                        com.styropyr0.prismal.effects.prismalLens(
-                            refractionHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        prismalLens(
+                            refractionHeight = with(density) {
                                 (if (recordingLens) 36.dp else LENS_HEIGHT).toPx()
                             } * motion.material,
-                            refractionAmount = with(androidx.compose.ui.platform.LocalDensity.current) {
+                            refractionAmount = with(density) {
                                 (if (recordingLens) 64.dp else LENS_AMOUNT).toPx()
                             } * motion.material,
                             depthEffect = true,
