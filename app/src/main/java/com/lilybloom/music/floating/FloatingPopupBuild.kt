@@ -55,9 +55,17 @@ internal fun FloatingLyricsEngine.buildPopup() {
 
     popupContent = content
     val player = buildPlayerPanel(palette)
+    player.layoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    )
     playerPanel = player
     content.addView(player)
     val settingsPanel = buildFloatingSettingsPanel(palette)
+    settingsPanel.layoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    )
     floatingSettingsPanel = settingsPanel
     content.addView(settingsPanel)
 

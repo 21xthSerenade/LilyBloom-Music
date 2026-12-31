@@ -63,9 +63,15 @@ internal fun FloatingLyricsEngine.rebuildFloatingSettingsPanel() {
     val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     val scroll = ScrollView(context).apply {
         isVerticalScrollBarEnabled = false
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(430f),
-        )
+        layoutParams = if (style.heightDp > 0) {
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+            )
+        } else {
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(430f),
+            )
+        }
         addView(body)
     }
     panel.addView(scroll)

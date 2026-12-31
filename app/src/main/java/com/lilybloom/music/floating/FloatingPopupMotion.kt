@@ -109,7 +109,7 @@ internal fun FloatingLyricsEngine.applyPopupLayoutMode(explicitHeight: Boolean) 
             content.requestLayout()
         }
     }
-    for (panel in listOf(playerPanel)) {
+    for (panel in listOf(playerPanel, floatingSettingsPanel)) {
         val params = panel?.layoutParams as? LinearLayout.LayoutParams
             ?: continue
         val target = if (explicitHeight) {
