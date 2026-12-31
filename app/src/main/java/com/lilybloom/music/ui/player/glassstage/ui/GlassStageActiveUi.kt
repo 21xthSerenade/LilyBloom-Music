@@ -209,7 +209,7 @@ internal fun GlassStageActive(
                     )
                 }
             }
-            if (minimized) {
+            if (kamui > 0.01f) {
                 var dragTotal by remember { mutableStateOf(0f) }
                 Box(
                     Modifier.fillMaxSize()
