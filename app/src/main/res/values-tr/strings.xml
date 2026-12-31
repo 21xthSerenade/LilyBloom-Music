@@ -3003,5 +3003,5 @@
     <string name="listen_together_no_banned">Yasaklı üye yok</string>
     <string name="settings_help">Yardım / SSS</string>
     <string name="settings_subtitle_help">Özellikler, kurallar ve kullanım</string>
-    <string name="glass_stage_liquid_panels">Liquid glass panels (heavier)</string>
+    <string name="glass_stage_liquid_panels">Liquid glass panels</string>
 </resources>

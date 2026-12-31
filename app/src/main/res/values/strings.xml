@@ -2892,5 +2892,5 @@
     <string name="listen_together_no_banned">No banned members</string>
     <string name="settings_help">Help / FAQ</string>
     <string name="settings_subtitle_help">Features, rules, and how things work</string>
-    <string name="glass_stage_liquid_panels">Liquid glass panels (heavier)</string>
+    <string name="glass_stage_liquid_panels">Liquid glass panels</string>
 </resources>

@@ -3047,5 +3047,5 @@
     <string name="listen_together_no_banned">Sin miembros bloqueados</string>
     <string name="settings_help">Ayuda / FAQ</string>
     <string name="settings_subtitle_help">Funciones, reglas y cómo funciona</string>
-    <string name="glass_stage_liquid_panels">Liquid glass panels (heavier)</string>
+    <string name="glass_stage_liquid_panels">Liquid glass panels</string>
 </resources>

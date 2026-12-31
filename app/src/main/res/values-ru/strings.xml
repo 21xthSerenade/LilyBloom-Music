@@ -3120,5 +3120,5 @@
     <string name="listen_together_no_banned">Нет забаненных участников</string>
     <string name="settings_help">Помощь / FAQ</string>
     <string name="settings_subtitle_help">Функции, правила и работа</string>
-    <string name="glass_stage_liquid_panels">Liquid glass panels (heavier)</string>
+    <string name="glass_stage_liquid_panels">Liquid glass panels</string>
 </resources>
