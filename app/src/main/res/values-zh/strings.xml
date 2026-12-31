@@ -3017,4 +3017,5 @@
     <string name="listen_together_no_banned">没有被封禁的成员</string>
     <string name="settings_help">帮助 / FAQ</string>
     <string name="settings_subtitle_help">功能、规则和使用方法</string>
+    <string name="glass_stage_liquid_panels">Liquid glass panels (heavier)</string>
 </resources>

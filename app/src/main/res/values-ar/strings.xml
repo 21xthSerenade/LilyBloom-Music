@@ -2934,4 +2934,5 @@
     <string name="listen_together_no_banned">لا يوجد أعضاء محظورون</string>
     <string name="settings_help">المساعدة / الأسئلة</string>
     <string name="settings_subtitle_help">الميزات والقواعد وكيفية العمل</string>
+    <string name="glass_stage_liquid_panels">Liquid glass panels (heavier)</string>
 </resources>

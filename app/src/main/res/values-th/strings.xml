@@ -3023,4 +3023,5 @@
     <string name="listen_together_no_banned">ไม่มีสมาชิกที่ถูกแบน</string>
     <string name="settings_help">ช่วยเหลือ / FAQ</string>
     <string name="settings_subtitle_help">ฟีเจอร์ กฎ และวิธีใช้</string>
+    <string name="glass_stage_liquid_panels">Liquid glass panels (heavier)</string>
 </resources>

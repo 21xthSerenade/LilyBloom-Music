@@ -3017,4 +3017,5 @@
     <string name="listen_together_no_banned">Tidak ada anggota yang diblokir</string>
     <string name="settings_help">Bantuan / FAQ</string>
     <string name="settings_subtitle_help">Fitur, aturan, dan cara pakainya</string>
+    <string name="glass_stage_liquid_panels">Panel liquid glass (lebih berat)</string>
 </resources>
