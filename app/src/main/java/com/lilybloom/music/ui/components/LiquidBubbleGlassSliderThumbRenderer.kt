@@ -68,6 +68,7 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
     val lensAvailable = glassEnabled && interaction.enabled && !reduceDynamicBlur &&
         !glassPerformance && isRuntimeShaderSupported()
     val pressed = interaction.isPressed && interaction.enabled
+    val showGlass = lensAvailable
 
     val press = remember { Animatable(0f, 0.001f) }
     val growX = remember { Animatable(1f, 0.001f) }
