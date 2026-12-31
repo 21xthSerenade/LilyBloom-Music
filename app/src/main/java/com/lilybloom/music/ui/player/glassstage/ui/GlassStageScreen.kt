@@ -98,7 +98,8 @@ fun GlassStageHost(
     }
     var source by remember { mutableStateOf(
         runCatching { GlassStageSource.valueOf(prefs.getString("source", null) ?: "") }
-            .getOrDefault(GlassStageSource.Cover)) }
+            .getOrDefault(GlassStageSource.Cover)
+            .let { if (it == GlassStageSource.Video) GlassStageSource.Cover else it }) }
     var depth by remember { mutableStateOf(prefs.getBoolean("depth", true)) }
     var motion3d by remember { mutableStateOf(prefs.getBoolean("motion3d", true)) }
     var calibrateRequest by remember { mutableStateOf(0) }

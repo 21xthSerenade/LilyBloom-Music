@@ -131,7 +131,9 @@ internal fun GlassStageSetup(
     onCancel: () -> Unit,
 ) {
     val ink = glassStageSheetInk()
-    var pendingSource by remember(source) { mutableStateOf(source) }
+    var pendingSource by remember(source) {
+        mutableStateOf(if (source == GlassStageSource.Video) GlassStageSource.Cover else source)
+    }
     var pendingDepth by remember(depth) { mutableStateOf(depth) }
     var pendingMotion by remember(motion3d) { mutableStateOf(motion3d) }
     var pendingCalibrate by remember { mutableStateOf(false) }
@@ -207,10 +209,6 @@ internal fun GlassStageSetup(
                     stringResource(R.string.glass_stage_own_photo),
                     pendingSource == GlassStageSource.Photo, ink, Modifier.weight(1f),
                 ) { pendingSource = GlassStageSource.Photo }
-                GlassStageSegment(
-                    stringResource(R.string.glass_stage_video),
-                    pendingSource == GlassStageSource.Video, ink, Modifier.weight(1f),
-                ) { pendingSource = GlassStageSource.Video }
             }
             Row(
                 Modifier.align(Alignment.CenterHorizontally)
