@@ -3,6 +3,8 @@ package com.lilybloom.music.floating
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.View
@@ -105,9 +107,10 @@ internal fun FloatingLyricsEngine.blurredArtwork(blurPercent: Int): Bitmap? {
     ) {
         blurredArtwork?.let { return it }
     }
-    val divisor = (6f + blurPercent / 100f * 30f).toInt().coerceIn(4, 40)
-    val width = (source.width / divisor).coerceAtLeast(8)
-    val height = (source.height / divisor).coerceAtLeast(8)
+    // Keep enough pixels for a smooth gradient; the blur itself is a
+    // RenderEffect, not a 16 px bitmap stretched over the popup.
+    val width = minOf(source.width, 192).coerceAtLeast(8)
+    val height = (source.height * width / source.width.coerceAtLeast(1)).coerceAtLeast(8)
     val softened = runCatching {
         Bitmap.createScaledBitmap(source, width, height, true)
     }.getOrDefault(source)
@@ -138,12 +141,17 @@ internal fun FloatingLyricsEngine.applyPopupBackground() {
         artworkBitmap != null
     backgroundArt?.apply {
         visibility = if (blurred) View.VISIBLE else View.GONE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            setRenderEffect(null)
-        }
         if (blurred) {
             setImageBitmap(blurredArtwork(style.blurPercent))
             alpha = opacity
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val radius = 4f + style.blurPercent / 100f * 36f
+                setRenderEffect(
+                    RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP),
+                )
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setRenderEffect(null)
         }
     }
     root.background = GradientDrawable(
