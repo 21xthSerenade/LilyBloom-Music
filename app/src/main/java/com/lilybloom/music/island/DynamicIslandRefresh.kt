@@ -235,7 +235,10 @@ internal fun DynamicIslandEngine.paint(
         lastSubtitle = song.artist
         headerArtist?.text = song.artist
     }
-    val lyricText = lyric?.takeIf { it.isNotBlank() }
+    val subLines = lyricSubLines?.takeIf { lyricSubFor == song.videoId }
+    val subIndex = lyricLine?.let { line -> lyrics?.indexOfFirst { it.timeMs == line.timeMs } } ?: -1
+    val subText = subLines?.getOrNull(subIndex)?.text?.takeIf { it.isNotBlank() }
+    val lyricText = subText ?: lyric?.takeIf { it.isNotBlank() }
         ?: if (lyricsCheckedFor == song.videoId && lyrics.isNullOrEmpty()) {
             context.getString(R.string.dynamic_island_no_lyrics)
         } else if (lyricsCheckedFor != song.videoId) {
@@ -245,9 +248,12 @@ internal fun DynamicIslandEngine.paint(
         }
     if (lyric != null && lyric.isNotBlank()) retainedLyricText = lyric
     if (lyricText != lastLyric) fitExpandedLyric(lyricText, settings)
-    val nextLyricText = nextLyricLine?.text?.takeIf { it.isNotBlank() } ?: ""
+    val nextSubText = subLines?.getOrNull(subIndex + 1)?.text?.takeIf { it.isNotBlank() }
+    val nextLyricText = nextSubText ?: nextLyricLine?.text?.takeIf { it.isNotBlank() } ?: ""
     val palette = palette(settings.expanded)
-    val karaoke = if (lyricLine != null && lyricText == lyricLine.text) {
+    romanizeButton?.alpha = if (lyricMode == "roman") 1f else 0.55f
+    translateButton?.alpha = if (lyricMode == "translate") 1f else 0.55f
+    val karaoke = if (subText == null && lyricLine != null && lyricText == lyricLine.text) {
         karaokeText(lyricLine, nextLyricLine, positionMs, palette)
     } else {
         null

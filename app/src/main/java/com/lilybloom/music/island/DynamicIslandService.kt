@@ -195,6 +195,12 @@ internal class DynamicIslandEngine(
     internal var previousButton: ImageButton? = null
     internal var bigPlayPauseButton: ImageButton? = null
     internal var nextButton: ImageButton? = null
+    internal var romanizeButton: ImageButton? = null
+    internal var translateButton: ImageButton? = null
+    internal var lyricMode: String? = null
+    internal var lyricSubLines: List<LyricLine>? = null
+    internal var lyricSubFor: String? = null
+    internal var lyricSubJob: Job? = null
     internal var lyricView: TextView? = null
     internal var nextLyricView: TextView? = null
     internal var lastLyricKey = ""

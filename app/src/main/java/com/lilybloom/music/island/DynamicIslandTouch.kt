@@ -12,6 +12,9 @@ import com.lilybloom.music.floating.FloatingGuideRequest
 import com.lilybloom.music.floating.FloatingLyricsController
 import com.lilybloom.music.floating.FloatingToggleResult
 import kotlin.math.abs
+import com.lilybloom.music.data.lyrics.LyricsTranslation
+import com.lilybloom.music.ui.player.glassStageTranslationTarget
+import kotlinx.coroutines.launch
 
 /** Gestures, all on the island window itself: a tap opens the capsule. */
 internal fun DynamicIslandEngine.attachTouch(view: View) {
@@ -231,6 +234,8 @@ internal fun DynamicIslandEngine.handleCardTap(x: Float, y: Float) {
             }
         }
         controlBounds(closeButton)?.contains(x, y) == true -> animateTo(0f)
+        controlBounds(romanizeButton)?.contains(x, y) == true -> toggleIslandLyricMode("roman")
+        controlBounds(translateButton)?.contains(x, y) == true -> toggleIslandLyricMode("translate")
         controlBounds(previousButton)?.contains(x, y) == true -> {
             controller?.seekToPreviousMediaItem()
             prepareIfIdle()
@@ -273,4 +278,46 @@ internal fun DynamicIslandEngine.togglePlayPause() {
 internal fun DynamicIslandEngine.prepareIfIdle() {
     val player = controller ?: return
     if (player.playbackState == Player.STATE_IDLE) player.prepare()
+}
+
+/** Romanization and translation for the expanded island lyric. */
+internal fun DynamicIslandEngine.toggleIslandLyricMode(mode: String) {
+    val identity = lastMediaId ?: return
+    val source = lyrics.orEmpty()
+    if (source.isEmpty()) return
+    if (lyricMode == mode && lyricSubFor == identity) {
+        lyricSubJob?.cancel()
+        lyricMode = null
+        lyricSubLines = null
+        lyricSubFor = null
+        lastLyricKey = ""
+        return
+    }
+    lyricMode = mode
+    lyricSubLines = null
+    lyricSubFor = identity
+    lyricSubJob?.cancel()
+    lyricSubJob = scope.launch {
+        val target = glassStageTranslationTarget()
+        val lines = if (mode == "roman") {
+            when (val result = LyricsTranslation.romanize(identity, source, target)) {
+                is LyricsTranslation.RomanizationResult.Romanized -> result.lines
+                else -> null
+            }
+        } else {
+            when (val result = LyricsTranslation.translate(identity, source, target)) {
+                is LyricsTranslation.Result.Translated -> result.lines
+                else -> null
+            }
+        }
+        if (lyricMode == mode && lyricSubFor == identity) {
+            lyricSubLines = lines
+            if (lines == null) {
+                lyricMode = null
+                lyricSubFor = null
+            }
+            lastLyricKey = ""
+            refresh()
+        }
+    }
 }

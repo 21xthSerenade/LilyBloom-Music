@@ -342,6 +342,12 @@ internal fun DynamicIslandEngine.buildExpanded(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(4f * scale) }
         }
+        romanizeButton = transportButton(R.drawable.ic_widget_globe, palette, 40f * scale)
+            .apply {
+                contentDescription = context.getString(R.string.floating_romanize_off)
+                alpha = if (lyricMode == "roman") 1f else 0.55f
+            }
+        transport.addView(romanizeButton)
         previousButton = transportButton(R.drawable.ic_widget_previous, palette, 44f * scale)
             .apply { contentDescription = context.getString(R.string.dynamic_island_previous) }
         transport.addView(previousButton)
@@ -351,11 +357,19 @@ internal fun DynamicIslandEngine.buildExpanded(
         nextButton = transportButton(R.drawable.ic_widget_next, palette, 44f * scale)
             .apply { contentDescription = context.getString(R.string.dynamic_island_next) }
         transport.addView(nextButton)
+        translateButton = transportButton(R.drawable.ic_widget_translate, palette, 40f * scale)
+            .apply {
+                contentDescription = context.getString(R.string.floating_translate_off)
+                alpha = if (lyricMode == "translate") 1f else 0.55f
+            }
+        transport.addView(translateButton)
         box.addView(transport)
     } else {
         previousButton = null
         bigPlayPauseButton = null
         nextButton = null
+        romanizeButton = null
+        translateButton = null
     }
     return box
 }
