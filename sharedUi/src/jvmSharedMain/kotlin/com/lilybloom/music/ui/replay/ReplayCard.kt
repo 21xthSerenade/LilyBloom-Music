@@ -1,11 +1,7 @@
 package com.lilybloom.music.ui.replay
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +21,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -179,20 +177,15 @@ fun ReplayCreditCard(
     }
 }
 
-/** Repeated diagonal glare over a laminated Replay card. */
+/** One diagonal glare sweep over a laminated Replay card, then rest. */
 @Composable
 private fun LaminatedCardShine(phaseOffsetMs: Int, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "replayLaminatedShine")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-            initialStartOffset = StartOffset(phaseOffsetMs),
-        ),
-        label = "replayLaminatedShineProgress",
-    )
+    val shine = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(phaseOffsetMs.toLong())
+        shine.animateTo(1f, tween(durationMillis = 1368, easing = LinearEasing))
+    }
+    val progress = shine.value * 0.38f
     Box(
         modifier
             .border(

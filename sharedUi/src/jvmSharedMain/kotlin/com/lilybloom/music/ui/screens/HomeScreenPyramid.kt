@@ -3,13 +3,9 @@ package com.lilybloom.music.ui.screens
 import com.lilybloom.music.ui.components.contextClick
 import com.lilybloom.music.sharedui.resources.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -194,26 +191,12 @@ internal fun PyramidCarousel(
                                 .background(PyramidScrimBrush),
                         )
                         if (laminated) {
-                            val transition = rememberInfiniteTransition(
-                                label = "continueListeningLaminatedShine",
-                            )
-                            val shine = transition.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 1f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = keyframes {
-                                        durationMillis = 3600
-                                        0f at 0 using LinearEasing
-                                        1f at 1368 using LinearEasing
-                                        1f at 3600
-                                    },
-                                    repeatMode = RepeatMode.Restart,
-                                    initialStartOffset = StartOffset(
-                                        ((page % items.size) * 450) % 1800,
-                                    ),
-                                ),
-                                label = "continueListeningLaminatedShineProgress",
-                            )
+                            // One sweep when the card appears, then rest.
+                            val shine = remember { Animatable(0f) }
+                            LaunchedEffect(Unit) {
+                                kotlinx.coroutines.delay(((page % items.size) * 450L) % 1800L)
+                                shine.animateTo(1f, tween(1368, easing = LinearEasing))
+                            }
                             LaminatedGlass(
                                 shine = shine,
                                 modifier = Modifier
