@@ -262,6 +262,9 @@ export function applyControl(room, member, action, frame) {
       if (!targetId || targetId === member.memberId || target?.isHost) {
         return [false, "invalid_member", "Choose another listener to remove."];
       }
+      room.state.banned ||= [];
+      if (target.deviceId) room.state.banned.push(`d:${target.deviceId}`);
+      if (target.userId) room.state.banned.push(`u:${target.userId}`);
       if (!room.removeMember(targetId)) {
         return [false, "not_found", "That listener is no longer in this party."];
       }

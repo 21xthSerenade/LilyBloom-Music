@@ -208,6 +208,10 @@ export class PartyRoom {
 
   async join(req, rejoinToken) {
     const now = nowMs();
+    const banned = this.state.banned || [];
+    if (banned.includes(`d:${req.deviceId}`) || banned.includes(`u:${req.userId}`)) {
+      throw new PartyError(403, "banned", "You were removed from this party.");
+    }
     for (const member of Object.values(this.state.members)) {
       if (member.deviceId !== req.deviceId) continue;
       if (member.token !== rejoinToken) {
