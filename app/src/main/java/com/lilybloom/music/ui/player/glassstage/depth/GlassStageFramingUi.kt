@@ -342,21 +342,37 @@ internal fun GlassStageFramingSlider(
             label, color = ink, style = MaterialTheme.typography.labelLarge,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        ThinSlider(
-            value = ((value - range.start) / (range.endInclusive - range.start))
-                .coerceIn(0f, 1f),
-            onValueChange = { fraction ->
-                onValueChange(
-                    range.start + fraction.coerceIn(0f, 1f) *
-                        (range.endInclusive - range.start),
-                )
-            },
-            idleHeight = 10.dp,
-            activeHeight = 10.dp,
-            activeColor = Color(0xFF34C759),
-            inactiveColor = ink.copy(alpha = 0.30f),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        val prismalBackdrop =
+            com.lilybloom.music.ui.components.LocalPrismalBackdrop.current
+        if (prismalBackdrop != null) {
+            var localValue by androidx.compose.runtime.remember(value) {
+                androidx.compose.runtime.mutableFloatStateOf(value)
+            }
+            com.styropyr0.prismal.components.PrismalGlassSlider(
+                value = { localValue },
+                onValueChange = { localValue = it; onValueChange(it) },
+                valueRange = range,
+                visibilityThreshold = 0.001f,
+                backdrop = prismalBackdrop,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            ThinSlider(
+                value = ((value - range.start) / (range.endInclusive - range.start))
+                    .coerceIn(0f, 1f),
+                onValueChange = { fraction ->
+                    onValueChange(
+                        range.start + fraction.coerceIn(0f, 1f) *
+                            (range.endInclusive - range.start),
+                    )
+                },
+                idleHeight = 10.dp,
+                activeHeight = 10.dp,
+                activeColor = Color(0xFF34C759),
+                inactiveColor = ink.copy(alpha = 0.30f),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
