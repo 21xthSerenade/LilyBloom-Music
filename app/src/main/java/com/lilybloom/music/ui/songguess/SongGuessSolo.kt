@@ -380,7 +380,7 @@ private fun SoloGame(
     }
 
     fun hint() {
-        if (selected != null || hintLevel >= 3) return
+        if (selected != null || hintLevel >= 3 || hintsUsed >= 5) return
         hintLevel += 1
         hintsUsed += 1
         when (question.type) {
@@ -600,7 +600,7 @@ private fun SoloGame(
         Spacer(Modifier.height(12.dp))
         if (selected == null) {
             GuessButton(
-                text = "${stringResource(R.string.song_guess_hint)} · ${hintLevel}/3",
+                text = "${stringResource(R.string.song_guess_hint)} · ${hintLevel}/3 · sisa ${5 - hintsUsed}",
                 onClick = ::hint,
                 primary = false,
                 enabled = hintLevel < 3,

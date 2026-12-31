@@ -320,6 +320,7 @@ export class GuessRoom {
       } : song,
       choices: question.choiceIds.map(publicChoice).filter(Boolean),
       hintLevel: question.hintLevel,
+      hintsLeft: player.hintsLeft ?? 5,
       startedAtMs: question.startedAtMs || 0,
       serverMs: Date.now(),
     };
@@ -454,6 +455,7 @@ export class GuessRoom {
           candidate.answered = 0;
           candidate.streak = 0;
           candidate.finished = !candidate.ready || candidate.left;
+          candidate.hintsLeft = 5;
         }
         const question = this.questionPayload(player);
         await this.save();
@@ -521,6 +523,13 @@ export class GuessRoom {
         if (!question.startedAtMs && !question.audioRequired) {
           question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
         }
+        if (question.hintLevel >= 3) {
+          throw new GuessError(409, "hint_maxed", "This stage has no more hints.");
+        }
+        if ((player.hintsLeft ?? 5) <= 0) {
+          throw new GuessError(409, "hints_exhausted", "No hints left in this game.");
+        }
+        player.hintsLeft = (player.hintsLeft ?? 5) - 1;
         question.hintLevel = Math.min(3, question.hintLevel + 1);
         await this.save();
         return json({ hintLevel: question.hintLevel, state: publicState(room), question: this.questionPayload(player) });
@@ -551,6 +560,7 @@ export class GuessRoom {
         const points = scoreAnswer({
           correct,
           hintLevel: question.hintLevel,
+      hintsLeft: player.hintsLeft ?? 5,
           elapsedMs,
           streak: player.streak,
         });

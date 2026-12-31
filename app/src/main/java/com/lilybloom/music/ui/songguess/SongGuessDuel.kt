@@ -1806,7 +1806,7 @@ private fun DuelRace(
                 Spacer(Modifier.height(12.dp))
                 if (selected == null) {
                     GuessButton(
-                        text = "${stringResource(R.string.song_guess_hint)} · ${question.hintLevel}/3",
+                        text = "${stringResource(R.string.song_guess_hint)} · ${question.hintLevel}/3 · sisa ${question.hintsLeft}",
                         onClick = {
                             val next = minOf(3, question.hintLevel + 1)
                             onHint()
@@ -1815,7 +1815,7 @@ private fun DuelRace(
                             }
                         },
                         primary = false,
-                        enabled = question.hintLevel < 3,
+                        enabled = question.hintLevel < 3 && question.hintsLeft > 0,
                     )
                 } else {
                     Text(

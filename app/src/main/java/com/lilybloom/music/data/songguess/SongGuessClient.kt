@@ -121,6 +121,7 @@ data class GuessQuestion(
     val song: GuessSong,
     val choices: List<GuessSong>,
     val hintLevel: Int = 0,
+    val hintsLeft: Int = 5,
     val startedAtMs: Long = 0L,
     val serverMs: Long = 0L,
 )

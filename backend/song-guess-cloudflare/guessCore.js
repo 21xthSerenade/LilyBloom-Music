@@ -334,6 +334,7 @@ export function publicPlayer(player, roomCode = "") {
     correct: player.correct,
     answered: player.answered,
     finished: player.finished,
+    hintsLeft: player.hintsLeft ?? 5,
     connected: player.connected,
     left: player.left,
   };
