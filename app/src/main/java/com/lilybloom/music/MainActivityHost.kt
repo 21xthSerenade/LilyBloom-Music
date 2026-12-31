@@ -146,6 +146,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val prismalBackdrop = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
@@ -154,6 +155,7 @@ class MainActivity : AppCompatActivity() {
                         LiquidBubbleGlassSliderThumbRenderer(thumbModifier, interaction)
                     },
                     LocalAppBackdrop provides appBackdrop,
+                    com.lilybloom.music.ui.components.LocalPrismalBackdrop provides prismalBackdrop,
                 ) {
                 BoxWithConstraints(
                     Modifier

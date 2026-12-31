@@ -51,6 +51,7 @@ import com.lilybloom.music.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.lilybloom.music.ui.components.FloatingBottomBar
 import com.lilybloom.music.ui.components.GlassNavBar
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.styropyr0.prismal.sources.prismalGlassLayer
 import com.lilybloom.music.ui.components.MiniPlayer
 import com.lilybloom.music.ui.components.QueueActionNoticeHost
 import com.lilybloom.music.ui.player.rememberMiniAutoMixArtwork
@@ -138,7 +139,12 @@ internal fun LilyBloomAppState.RootRow() {
                                         if (glassSamplesBackdrop && !backdropFrozen &&
                                             !showNowPlaying && !studioFullScreen && !roomFullScreen
                                         ) {
-                                            Modifier.layerBackdrop(appBackdrop)
+Modifier.layerBackdrop(appBackdrop)
+                                                .then(
+                                                    com.lilybloom.music.ui.components.LocalPrismalBackdrop.current?.let {
+                                                        Modifier.prismalGlassLayer(it)
+                                                    } ?: Modifier,
+                                                )
                                         } else {
                                             Modifier
                                         },

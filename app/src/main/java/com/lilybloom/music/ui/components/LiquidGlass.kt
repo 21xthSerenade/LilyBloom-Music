@@ -44,6 +44,9 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
+/** The Prismal backdrop layer recording the same page content, for Prismal glass surfaces. */
+val LocalPrismalBackdrop = staticCompositionLocalOf<com.styropyr0.prismal.sources.PrismalGlassLayer?> { null }
+
 /** Where a [liquidGlass] surface composed under it also records the glass it draws — the sampled, blurred and tinted backdrop. */
 internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 

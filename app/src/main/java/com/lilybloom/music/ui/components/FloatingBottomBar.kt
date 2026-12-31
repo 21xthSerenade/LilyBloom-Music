@@ -196,6 +196,61 @@ fun FloatingBottomBar(
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
     LaunchedEffect(selectedIndex) { lastHapticTab = selectedIndex }
 
+    val prismalBackdrop = LocalPrismalBackdrop.current
+    if (useGlass && !reduceDynamicBlur && prismalBackdrop != null) {
+        Box(
+            modifier = modifier
+                .windowInsetsPadding(floatingBarInsets)
+                .padding(horizontal = NAV_BAR_GUTTER)
+                .padding(bottom = NAV_BAR_LIFT)
+                .fillMaxWidth(),
+        ) {
+            com.styropyr0.prismal.components.PrismalGlassBottomTabs(
+                selectedTabIndex = { selectedIndex },
+                onTabSelected = { index ->
+                    if (index == selectedIndex) onActiveTabTap() else onTabSelected(index)
+                },
+                backdrop = prismalBackdrop,
+                tabsCount = tabs.size,
+                tintDropletContent = false,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                val highlighted =
+                    com.styropyr0.prismal.components.LocalPrismalBottomTabHighlightedIndex.current()
+                tabs.forEachIndexed { index, tab ->
+                    val selected = highlighted == index
+                    com.styropyr0.prismal.components.PrismalGlassBottomTab(
+                        onClick = {
+                            if (index == selectedIndex) onActiveTabTap() else onTabSelected(index)
+                        },
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = TAB_VERTICAL_PADDING),
+                        ) {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) Color.Black
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                modifier = Modifier.size(TAB_ICON_SIZE),
+                            )
+                            Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
+                            Text(
+                                text = tab.label,
+                                style = tabLabelStyle(),
+                                color = if (selected) Color.Black
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     Box(
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
