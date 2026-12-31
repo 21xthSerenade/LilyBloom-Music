@@ -98,7 +98,7 @@ fun LiquidBubbleSlider(
             }
             com.styropyr0.prismal.components.PrismalGlassSlider(
                 value = { localValue },
-                onValueChange = { localValue = it; onValueChange(it) },
+                onValueChange = { SliderDragDebug.log("emit " + it); localValue = it; onValueChange(it) },
                 valueRange = valueRange,
                 visibilityThreshold = 0.001f,
                 chromaticAberration = 1.5f,

@@ -78,6 +78,9 @@ internal fun LilyBloomAppState.RootBox() {
         BackHandler(enabled = editingSignatureApi) { editingSignatureApi = false }
 
         RootRow()
+        com.lilybloom.music.ui.components.SliderDragDebugOverlay(
+            Modifier.align(androidx.compose.ui.Alignment.TopStart),
+        )
 
 
         val currentPlayerSong = playerSong
