@@ -30,6 +30,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween as animTween
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import android.content.IntentFilter
@@ -196,7 +200,11 @@ internal fun GlassStageActive(
                     )
                 }
             }
-            if (kamui > 0.5f) {
+            AnimatedVisibility(
+                visible = kamui > 0.5f,
+                enter = fadeIn(animTween(320)),
+                exit = fadeOut(animTween(240)),
+            ) {
                 val context = LocalContext.current
                 var clock by remember { mutableStateOf("") }
                 var battery by remember { mutableStateOf(-1) }
