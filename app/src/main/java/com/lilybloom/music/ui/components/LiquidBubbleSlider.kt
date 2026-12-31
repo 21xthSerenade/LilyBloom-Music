@@ -102,25 +102,6 @@ fun LiquidBubbleSlider(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
         }
-        if (zeroValue != null) {
-            val zeroFraction = SliderGeometry.fraction(
-                zeroValue, valueRange.start, valueRange.endInclusive,
-            )
-            Canvas(
-                Modifier
-                    .fillMaxWidth()
-                    .height(24.dp)
-                    .offset(y = 6.dp),
-            ) {
-                val x = size.width * zeroFraction
-                drawRoundRect(
-                    color = Color.Gray.copy(alpha = 0.7f),
-                    topLeft = Offset(x - 1.dp.toPx(), size.height / 2f - 5.dp.toPx()),
-                    size = Size(2.dp.toPx(), 10.dp.toPx()),
-                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
-                )
-            }
-        }
         if (showValueBubble && bubbleLabel != null) {
             val label = bubbleLabel
             Box(
