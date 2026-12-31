@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
 import com.lilybloom.music.sharedui.resources.Res
 import com.lilybloom.music.sharedui.resources.mix_view_seconds
 import com.lilybloom.music.ui.haptics.Haptic
@@ -502,6 +503,24 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     val screenCentrePx = boxLeftPx + boxWidthPx / 2f
                     val videoLeftPx = (screenCentrePx - fullBleedWidthPx / 2f).roundToInt()
                     val videoShape = RoundedCornerShape(10.dp)
+                    fun videoWidthPx(): Int = if (squareVideo) {
+                        artSize().roundToPx()
+                    } else {
+                        lerp(
+                            fullBleedWidthPx.toFloat(),
+                            with(density) { thumbWidth.toPx() },
+                            p(),
+                        ).roundToInt()
+                    }
+                    fun videoHeightPx(): Int = if (squareVideo) {
+                        artSize().roundToPx()
+                    } else {
+                        lerp(
+                            fullBleedWidthPx / aspect,
+                            with(density) { THUMB_SIZE.toPx() },
+                            p(),
+                        ).roundToInt()
+                    }
                     Box(
                         modifier = Modifier
                             .offset {
@@ -512,28 +531,29 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                         artTop().roundToPx(),
                                     )
                                 }
-                                val height = (fullBleedWidthPx / aspect).roundToInt()
+                                val width = videoWidthPx()
+                                val height = videoHeightPx()
                                 val centre = (artTop() + artSize() / 2).roundToPx()
-                                IntOffset(videoLeftPx, centre - height / 2)
+                                val left = lerp(
+                                    videoLeftPx.toFloat(),
+                                    fromStart(0f, width.toFloat()),
+                                    p(),
+                                ).roundToInt()
+                                IntOffset(left, centre - height / 2)
                             }
                             .requiredWidth(
-                                with(density) {
-                                    if (squareVideo) artSize() else fullBleedWidthPx.toDp()
-                                },
+                                with(density) { videoWidthPx().toDp() },
                             )
                             .requiredHeight(
-                                with(density) {
-                                    if (squareVideo) artSize() else (fullBleedWidthPx / aspect).toDp()
-                                },
+                                with(density) { videoHeightPx().toDp() },
                             )
                             .layout { measurable, _ ->
-                                val width = if (squareVideo) artSize().roundToPx() else fullBleedWidthPx
-                                val height = if (squareVideo) width else (width / aspect).roundToInt()
+                                val width = videoWidthPx()
+                                val height = videoHeightPx()
                                 val placeable = measurable.measure(Constraints.fixed(width, height))
                                 layout(width, height) { placeable.placeRelative(0, 0) }
                             }
                             .graphicsLayer {
-                                alpha = (1f - p() * 2f).coerceIn(0f, 1f)
                                 translationX = swipeSettle.value * (1f - p())
                             },
                     ) {
