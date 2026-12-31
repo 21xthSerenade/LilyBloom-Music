@@ -274,13 +274,16 @@ export function assignQuestions({ players, pool: rawPool, questionCount, random 
     );
     assignments[player.id] = chosen.map((song, index) => {
       let type = types[index];
-      let choices = buildChoices(song, pool, random, type);
+      // Distractors also exclude the player's own songs, so a known
+      // contribution never gives away that it cannot be the answer.
+      const choicePool = eligible.length >= 5 ? eligible : pool;
+      let choices = buildChoices(song, choicePool, random, type);
       if (!choices) {
         // Artwork is an album question only when five distinct albums exist;
         // otherwise it becomes a listening stage rather than guessing a song
         // from shared album art.
         type = "intro";
-        choices = buildChoices(song, pool, random, type);
+        choices = buildChoices(song, choicePool, random, type);
       }
       return {
         index,
