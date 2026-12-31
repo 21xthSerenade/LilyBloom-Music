@@ -104,13 +104,7 @@ func (p *PlaybackState) upcomingIndexOf(videoId string) int {
 }
 
 func (p *PlaybackState) RemoveUpcoming(memberId *string, videoId string) bool {
-	match := -1
-	for i, track := range p.Queue {
-		if i != p.QueueIndex && track.VideoId == videoId {
-			match = i
-			break
-		}
-	}
+	match := p.upcomingIndexOf(videoId)
 	if match == -1 {
 		return false
 	}
@@ -141,13 +135,7 @@ func (p *PlaybackState) ClearUpcoming(memberId *string) bool {
 
 func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, videoId string) bool {
 	if videoId != "" && !(fromIdx >= 0 && fromIdx < len(p.Queue) && p.Queue[fromIdx].VideoId == videoId) {
-		match := -1
-		for i, track := range p.Queue {
-			if i != p.QueueIndex && track.VideoId == videoId {
-				match = i
-				break
-			}
-		}
+		match := p.upcomingIndexOf(videoId)
 		if match == -1 {
 			return false
 		}
@@ -157,7 +145,7 @@ func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, video
 	if fromIdx < 0 || fromIdx >= len(p.Queue) || toIdx < 0 || toIdx >= len(p.Queue) {
 		return false
 	}
-	if fromIdx == p.QueueIndex {
+	if fromIdx <= p.QueueIndex || toIdx <= p.QueueIndex {
 		return false
 	}
 	if fromIdx == toIdx {

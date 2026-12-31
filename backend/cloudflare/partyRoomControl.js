@@ -87,14 +87,14 @@ export function applyControl(room, member, action, frame) {
         videoId = playback.queue[frame.index]?.videoId || "";
       }
       if (!videoId) return [false, "missing_track", "queueRemove requires videoId or index"];
-      let match = Number.isInteger(frame.index) &&
+      let match = Number.isInteger(frame.index) && frame.index > playback.queueIndex &&
         playback.queue[frame.index]?.videoId === videoId ? frame.index : -1;
       if (match === -1) {
         match = playback.queue.findIndex(
-          (track, i) => i !== playback.queueIndex && track.videoId === videoId,
+          (track, i) => i > playback.queueIndex && track.videoId === videoId,
         );
       }
-      if (match === -1 || match === playback.queueIndex) {
+      if (match === -1) {
         return [false, "not_found", "Track cannot be removed from the queue"];
       }
       playback.queue.splice(match, 1);
@@ -125,14 +125,14 @@ export function applyControl(room, member, action, frame) {
       if (videoId && !(fromIndex >= 0 && fromIndex < playback.queue.length &&
           playback.queue[fromIndex].videoId === videoId)) {
         const match = playback.queue.findIndex(
-          (track, i) => i !== playback.queueIndex && track.videoId === videoId,
+          (track, i) => i > playback.queueIndex && track.videoId === videoId,
         );
         if (match === -1) return [false, "invalid_move", "Invalid queue move indices"];
         fromIndex = match;
       }
       if (fromIndex < 0 || fromIndex >= playback.queue.length ||
           toIndex < 0 || toIndex >= playback.queue.length ||
-          fromIndex === playback.queueIndex) {
+          fromIndex <= playback.queueIndex || toIndex <= playback.queueIndex) {
         return [false, "invalid_move", "Invalid queue move indices"];
       }
       if (fromIndex !== toIndex) {
