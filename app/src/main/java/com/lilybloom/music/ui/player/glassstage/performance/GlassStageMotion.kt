@@ -282,14 +282,14 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
                 }
                 baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0002f
                 basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0002f
-                fun axis(delta: Float): Float {
-                    val value = (delta / 0.3743f).coerceIn(-1f, 1f)
+                fun axis(delta: Float, divisor: Float = 0.3743f): Float {
+                    val value = (delta / divisor).coerceIn(-1f, 1f)
                     if (kotlin.math.abs(value) < 0.03f) return 0f
                     return kotlin.math.sign(value) *
                         Math.pow(kotlin.math.abs(value).toDouble(), 1.35).toFloat()
                 }
                 target = Offset(
-                    axis(roll - (baseRoll ?: roll)) * policyState.value.parallaxScale * 0.98f,
+                    axis(roll - (baseRoll ?: roll), 0.30f) * policyState.value.parallaxScale * 0.98f,
                     axis(pitch - (basePitch ?: pitch)) * policyState.value.parallaxScale * 0.98f,
                 )
             }
