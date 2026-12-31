@@ -364,6 +364,7 @@ internal fun AlertScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
@@ -384,10 +385,10 @@ internal fun AlertScaffold(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur || !frosted) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur && frosted) {
+                        Modifier.liquidGlass(shape)
                     } else {
-                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

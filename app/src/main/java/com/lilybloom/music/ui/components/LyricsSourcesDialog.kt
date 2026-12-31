@@ -68,6 +68,7 @@ fun LyricsSourcesDialog(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val selected by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val savedOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
@@ -91,10 +92,10 @@ fun LyricsSourcesDialog(
                 .fillMaxWidth(0.88f)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape)
                     } else {
-                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

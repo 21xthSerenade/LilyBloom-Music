@@ -69,6 +69,7 @@ fun UpdateAvailableDialog(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
@@ -88,10 +89,10 @@ fun UpdateAvailableDialog(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape)
                     } else {
-                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

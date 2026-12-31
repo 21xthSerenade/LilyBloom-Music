@@ -135,6 +135,7 @@ fun AppLanguageDialog(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val context = LocalContext.current
 
     var titleTaps by remember { mutableIntStateOf(0) }
@@ -177,10 +178,10 @@ fun AppLanguageDialog(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape)
                     } else {
-                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

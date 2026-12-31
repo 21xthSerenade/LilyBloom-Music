@@ -63,7 +63,9 @@ import com.lilybloom.music.data.OfflinePlaylists
 import com.lilybloom.music.data.settings.LibraryViewType
 import com.lilybloom.music.data.settings.LocalMusicSort
 import com.lilybloom.music.data.settings.SongSort
-import com.lilybloom.music.ui.components.translucentMask
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.components.liquidGlass
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -177,6 +179,7 @@ internal fun FrostedMenuPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val shape = MaterialTheme.shapes.extraLarge
     Box(
         Modifier
@@ -194,10 +197,10 @@ internal fun FrostedMenuPanel(
                 .width(IntrinsicSize.Max)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape)
                     } else {
-                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(onClick = {}),
