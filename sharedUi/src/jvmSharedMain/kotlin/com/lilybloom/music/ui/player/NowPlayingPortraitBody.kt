@@ -638,7 +638,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             }
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = versionPillVisible(videoMode, videoControlsShown, versionPending),
+                            visible = !collapsePastHalf &&
+                                versionPillVisible(videoMode, videoControlsShown, versionPending),
                             enter = fadeIn(tween(220)),
                             exit = fadeOut(tween(320)),
                             modifier = Modifier.align(Alignment.TopEnd),
@@ -657,7 +658,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             )
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = versionPillVisible(videoMode, videoControlsShown, versionPending),
+                            visible = !collapsePastHalf &&
+                                versionPillVisible(videoMode, videoControlsShown, versionPending),
                             enter = fadeIn(tween(220)),
                             exit = fadeOut(tween(320)),
                             modifier = Modifier.align(Alignment.BottomCenter),
