@@ -119,11 +119,16 @@ internal fun GlassStagePanel(
                 Modifier.align(Alignment.TopCenter).offset(x = pillOffset)
                     .glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassStageSegment(
                     stringResource(R.string.glass_stage_lyrics),
                     tab == GlassStagePanelTab.Lyrics, ink, Modifier.width(segmentWidth),
                 ) { onTab(GlassStagePanelTab.Lyrics) }
+                Box(
+                    Modifier.width(1.dp).height(18.dp)
+                        .background(ink.copy(alpha = 0.25f)),
+                )
                 GlassStageSegment(
                     stringResource(R.string.glass_stage_queue),
                     tab == GlassStagePanelTab.UpNext, ink, Modifier.width(segmentWidth),
