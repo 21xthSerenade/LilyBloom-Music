@@ -463,6 +463,9 @@ export class GuessRoom {
         return json({ state: publicState(room), question });
       }
       if (path === "/internal/rematch" && request.method === "POST") {
+        if (!player.isHost) {
+          throw new GuessError(403, "host_only", "Only the host can start a rematch.");
+        }
         if (room.phase !== "finished") {
           throw new GuessError(409, "not_finished", "The game has not finished.");
         }
@@ -621,6 +624,7 @@ export class GuessRoom {
           this.rebuildPool();
         } else {
           player.left = true;
+          player.tokenHash = "";
           player.connected = false;
           player.finished = true;
         }
