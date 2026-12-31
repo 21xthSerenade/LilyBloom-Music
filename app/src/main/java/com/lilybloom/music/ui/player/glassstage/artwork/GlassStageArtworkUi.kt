@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -155,6 +159,49 @@ internal fun GlassStageArtwork(
                 enter = fadeIn(tween(220)),
                 exit = fadeOut(tween(320)),
             ) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isVideo) {
+                    val quality by MusicVideoEngine.quality.collectAsStateWithLifecycle()
+                    if (quality.heights.size >= 2) {
+                        var qualityOpen by remember { mutableStateOf(false) }
+                        val selected = if (quality.held == null || quality.held !in quality.heights) {
+                            quality.activeHeight
+                        } else quality.held
+                        val label = selected?.let { height ->
+                            when {
+                                height >= 2160 -> "4K"
+                                height >= 1440 -> "2K"
+                                height >= 1080 -> "FullHD"
+                                height >= 720 -> "HD"
+                                else -> "${height}p"
+                            }
+                        } ?: "Auto"
+                        Box {
+                            Box(
+                                Modifier.height(30.dp).widthIn(min = 44.dp)
+                                    .glassStageSurface(style, RoundedCornerShape(8.dp), nested = true)
+                                    .clickable { qualityOpen = true }
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(label, color = ink, style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            DropdownMenu(expanded = qualityOpen, onDismissRequest = { qualityOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Auto") },
+                                    onClick = { MusicVideoEngine.setQuality(null); qualityOpen = false },
+                                )
+                                quality.heights.forEach { height ->
+                                    DropdownMenuItem(
+                                        text = { Text("${height}p") },
+                                        onClick = { MusicVideoEngine.setQuality(height); qualityOpen = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
               Box(
                 Modifier.size(48.dp).clip(CircleShape)
                     .semantics(mergeDescendants = true) { role = Role.Button }
@@ -169,6 +216,7 @@ internal fun GlassStageArtwork(
                         stringResource(R.string.glass_stage_player_display),
                         tint = ink, modifier = Modifier.size(17.dp))
                 }
+              }
               }
             }
             AnimatedVisibility(
