@@ -82,28 +82,6 @@ internal fun GlassStageVolume(ink: Color) {
             ink.copy(alpha = 0.30f),
             Modifier.weight(1f),
         )
-        if (false) ThinSlider(
-            value = level,
-            onValueChange = { value ->
-                dragging = true
-                level = value
-                audio?.let {
-                    val max = it.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                    it.setStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        (value * max).roundToInt().coerceIn(0, max),
-                        0,
-                    )
-                }
-            },
-            onValueChangeFinished = { dragging = false },
-            idleHeight = 10.dp,
-            activeHeight = 10.dp,
-            activeColor = ink.copy(alpha = 0.92f),
-            inactiveColor = ink.copy(alpha = 0.30f),
-            showThumb = false,
-            modifier = Modifier.weight(1f),
-        )
         Icon(Icons.Rounded.VolumeUp, null, tint = ink, modifier = Modifier.size(20.dp))
     }
 }

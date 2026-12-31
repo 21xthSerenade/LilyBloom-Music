@@ -124,9 +124,6 @@ fun Modifier.iosMenuShadow(shape: Shape = IosMenuShape): Modifier = shadow(
     spotColor = Color.Black.copy(alpha = 0.30f),
 )
 
-/** The longest a menu waits for its frost's still before growing without it. */
-internal const val STILL_WAIT_MS = 150L
-
 /** Anchored menu with the shared iOS popup spring instead of Material's menu motion. */
 @Composable
 fun IosDropdownMenu(

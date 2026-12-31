@@ -13,7 +13,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +45,6 @@ import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.player.LocalLiquidGlassSliderEnabled
 import com.lilybloom.music.ui.splash.SplashAnimation
 import com.lilybloom.music.ui.theme.LilyBloomTheme
-import com.lilybloom.music.ui.theme.lilyBackdropColors
 import com.lilybloom.music.ui.theme.SystemBarIcons
 import com.lilybloom.music.ui.theme.effectiveDarkTheme
 import com.lilybloom.music.ui.utils.rememberIosOverscrollFactory
