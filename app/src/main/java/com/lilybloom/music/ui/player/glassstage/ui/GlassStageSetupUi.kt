@@ -337,6 +337,12 @@ internal fun GlassStageSetup(
                 stringResource(R.string.glass_stage_video_background),
                 videoBackground, ink,
             ) { AppSettings.setGlassStageVideoBackground(it) }
+            val liquidPanels by
+                AppSettings.glassStageLiquidPanels.collectAsStateWithLifecycle()
+            GlassStageToggleRow(
+                stringResource(R.string.glass_stage_liquid_panels),
+                liquidPanels, ink,
+            ) { AppSettings.setGlassStageLiquidPanels(it) }
             GlassStageSetupButton(
                 stringResource(
                     if (pendingCalibrate) R.string.glass_stage_gyro_calibrated
