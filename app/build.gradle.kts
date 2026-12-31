@@ -261,7 +261,7 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:2.3.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
     implementation("dev.chrisbanes.haze:haze-blur-materials:2.3.0")
-    implementation("com.github.21xthSerenade.PrismalAGSL:Prismal:v1.0.12")
+    implementation("com.github.21xthSerenade.PrismalAGSL:Prismal:v1.0.13")
 
     implementation("com.google.zxing:core:3.5.3")
 
