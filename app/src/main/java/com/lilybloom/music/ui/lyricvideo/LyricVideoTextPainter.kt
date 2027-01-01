@@ -47,6 +47,8 @@ internal fun LyricVideoPainter.drawLineRows(
     codeBlurRadius: Float = 0f,
     /** Whether this draw owns the caret: the sung code line does. */
     codeCaretOverlay: Boolean = true,
+    /** Whether this draw may show a caret at all. */
+    codeCaretVisible: Boolean = true,
 ) {
     if (codeAtoms != null && codeCaretOverlay) {
         codeCaretX = Float.NaN
@@ -98,11 +100,15 @@ internal fun LyricVideoPainter.drawLineRows(
     val lineSung = positionMs != null && lineEnd > lineStart &&
         positionMs >= lineStart && positionMs < lineEnd
     val codeStart = codeAtoms?.minOfOrNull { it.word.startMs }
+    val codeEnd = codeAtoms?.maxOfOrNull { it.word.endMs }
     val motionFloor = minOf(lineStart - 1_000L, codeStart ?: lineStart)
+    // Non-lyric code can be typed through a whole instrumental, well
+    // past the lyric's own end; the reveal clock must reach it.
+    val motionCeiling = maxOf(lineEnd + 1_000L, codeEnd ?: lineEnd)
     val motionPosition = when {
         positionMs == null || forceReveal -> lineEnd.toFloat()
         else -> positionMs.coerceIn(
-            motionFloor.toFloat(), (lineEnd + 1_000L).toFloat(),
+            motionFloor.toFloat(), motionCeiling.toFloat(),
         )
     }
     var shadowMode = -1
@@ -238,7 +244,8 @@ internal fun LyricVideoPainter.drawLineRows(
                 return@forEachIndexed
             }
             if ((motion.isReveal || codeAtoms != null) &&
-                codeCaretOverlay && !forceReveal && positionMs != null
+                codeCaretOverlay && codeCaretVisible &&
+                !forceReveal && positionMs != null
             ) {
                 when {
                     singing -> {
@@ -252,7 +259,7 @@ internal fun LyricVideoPainter.drawLineRows(
                     positionMs >= word.endMs &&
                         (words.getOrNull(wordIndex + 1)?.startMs
                             ?: Long.MAX_VALUE) > positionMs &&
-                        positionMs < lineEnd + 600L -> {
+                        (scaffold || positionMs < lineEnd + 600L) -> {
                         caretX = x + wordWidth
                         caretY = y
                         codeCaretRowIndex = rowIndex

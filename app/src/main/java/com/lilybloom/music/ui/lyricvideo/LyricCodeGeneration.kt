@@ -39,16 +39,45 @@ internal fun codeOpeningTypingWindow(
 ): Pair<Long, Long>? {
     val gap = firstLyricMs - segmentStartMs
     if (gap < CODE_OPENING_MIN_GAP_MS || openingChars <= 0) return null
-    // The whole intro is typing time, from its first moment to the
-    // first lyric, so the screen is never idle while music plays.
-    return segmentStartMs to firstLyricMs
+    // The whole intro is typing time, from its first moment until just
+    // before the first lyric, so the screen is never idle while music
+    // plays and the lyric itself still lands exactly on its stamp.
+    return segmentStartMs to
+        (firstLyricMs - CODE_TYPING_END_LEAD_MS)
+            .coerceAtLeast(segmentStartMs + 1L)
+}
+
+/**
+ * When the non-lyric code between two sung lines is typed.
+ *
+ * A gap longer than [CODE_INSTRUMENTAL_MIN_GAP_MS] is an instrumental:
+ * typing starts the moment the previous lyric ends, spreads across the
+ * whole gap at whatever pace that gap dictates, and finishes just
+ * before the next lyric. Shorter pauses keep the ordinary quick
+ * opening just before the next line.
+ */
+internal fun codeInstrumentalTypingWindow(
+    previousLyricEndMs: Long,
+    nextLyricStartMs: Long,
+    bridgeChars: Int,
+): Pair<Long, Long>? {
+    val gap = nextLyricStartMs - previousLyricEndMs
+    if (gap <= CODE_INSTRUMENTAL_MIN_GAP_MS || bridgeChars <= 0) {
+        return null
+    }
+    return previousLyricEndMs to
+        (nextLyricStartMs - CODE_TYPING_END_LEAD_MS)
+            .coerceAtLeast(previousLyricEndMs + 1L)
 }
 
 /** Shortest silence worth typing the opener into, past the head pad. */
 internal const val CODE_OPENING_MIN_GAP_MS = 600L
 
-/** The opener's typing pace at its slowest, milliseconds per character. */
-internal const val CODE_OPENING_MS_PER_CHAR = 60L
+/** A pause longer than this is an instrumental, typed through whole. */
+internal const val CODE_INSTRUMENTAL_MIN_GAP_MS = 1_200L
+
+/** Non-lyric typing lands this long before the lyric it leads into. */
+internal const val CODE_TYPING_END_LEAD_MS = 180L
 
 /** A lyric word as an identifier the generated code can declare. */
 internal fun codeIdentifier(word: String, fallback: String): String {

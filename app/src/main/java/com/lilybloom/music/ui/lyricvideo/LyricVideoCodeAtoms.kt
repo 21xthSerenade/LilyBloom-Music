@@ -68,6 +68,74 @@ internal fun LyricVideoPainter.buildCodeAtoms():
     val allAtoms = mutableListOf<List<CodeAtom>>()
     val allGroups = mutableListOf<List<List<Int>>>()
     val allIndents = mutableListOf<List<Int>>()
+
+    // Every line's non-lyric code, settled before timing: the opening
+    // before its lyric and the closing after it. An instrumental gap
+    // types the previous line's closing and the next line's opening as
+    // one continuous stretch, in file order.
+    val scaffoldBeforeRows = lines.indices.map { lineIndex ->
+        val lyricWords = timed.getOrElse(lineIndex) { emptyList() }
+        codeScaffoldBefore(
+            options.codeLanguage, lineIndex,
+            if (options.codeLanguage == LyricCodeLanguage.TYPESCRIPT) {
+                lyricWords.take(2).joinToString(" ") { it.text }
+            } else {
+                lyricWords.firstOrNull()?.text ?: ""
+            },
+        )
+    }
+    val prefixes = lines.indices.map { lineIndex ->
+        codePrefix(
+            options.codeLanguage, lineIndex,
+            timed.getOrElse(lineIndex) { emptyList() }
+                .firstOrNull()?.text ?: "",
+        )
+    }
+    val suffixes = lines.indices.map { lineIndex ->
+        codeSuffix(options.codeLanguage, lineIndex)
+    }
+    val scaffoldAfterRows = lines.indices.map { lineIndex ->
+        codeScaffoldAfter(options.codeLanguage, lineIndex, lines.size)
+    }
+    fun segmentChars(segments: List<CodeSegment>): Int =
+        segments.sumOf {
+            it.text.length + if (it.spaceBefore) 1 else 0
+        }
+    val openingCharsByLine = lines.indices.map { lineIndex ->
+        segmentChars(
+            scaffoldBeforeRows[lineIndex].flatMap { it.segments } +
+                prefixes[lineIndex],
+        )
+    }
+    val closingCharsByLine = lines.indices.map { lineIndex ->
+        segmentChars(
+            suffixes[lineIndex] +
+                scaffoldAfterRows[lineIndex].flatMap { it.segments },
+        )
+    }
+    // bridgeWindows[i] is the instrumental before line i, if there is
+    // one: previous lyric end to just before this line's first lyric.
+    val bridgeWindows = lines.indices.map { lineIndex ->
+        if (lineIndex == 0) {
+            null
+        } else {
+            val previousEnd = timed.getOrNull(lineIndex - 1)
+                ?.lastOrNull()?.endMs
+            val lineStart = timed.getOrNull(lineIndex)
+                ?.firstOrNull()?.startMs
+            if (previousEnd == null || lineStart == null) {
+                null
+            } else {
+                codeInstrumentalTypingWindow(
+                    previousEnd,
+                    lineStart,
+                    closingCharsByLine[lineIndex - 1] +
+                        openingCharsByLine[lineIndex],
+                )
+            }
+        }
+    }
+
     lines.indices.forEach { lineIndex ->
         val lyricWords = timed.getOrElse(lineIndex) { emptyList() }
         val lineStart = lyricWords.firstOrNull()?.startMs ?: 0L
@@ -82,33 +150,41 @@ internal fun LyricVideoPainter.buildCodeAtoms():
             groups += (start until atoms.size).toList()
             indents += indent
         }
-        val scaffoldRows = codeScaffoldBefore(
-            options.codeLanguage, lineIndex,
-            if (options.codeLanguage == LyricCodeLanguage.TYPESCRIPT) {
-                lyricWords.take(2).joinToString(" ") { it.text }
-            } else {
-                lyricWords.firstOrNull()?.text ?: ""
-            },
-        )
-        val prefix = codePrefix(
-            options.codeLanguage, lineIndex,
-            lyricWords.firstOrNull()?.text ?: "",
-        )
-        val openingChars = (scaffoldRows.flatMap { it.segments } +
-            prefix).sumOf {
-            it.text.length + if (it.spaceBefore) 1 else 0
-        }
-        val openingWindow = if (lineIndex == 0 && timedLine) {
-            codeOpeningTypingWindow(
+        val scaffoldRows = scaffoldBeforeRows[lineIndex]
+        val prefix = prefixes[lineIndex]
+        val openingChars = openingCharsByLine[lineIndex]
+        val bridgeWindow = bridgeWindows[lineIndex]
+        val openingWindow = when {
+            !timedLine -> null
+            lineIndex == 0 -> codeOpeningTypingWindow(
                 segments.firstOrNull()?.first ?: lineStart,
                 lineStart,
                 openingChars,
             )
-        } else {
-            null
+            bridgeWindow != null -> bridgeWindow
+            else -> {
+                val previousEnd = timed.getOrNull(lineIndex - 1)
+                    ?.lastOrNull()?.endMs ?: lineStart
+                val windowStart = maxOf(
+                    previousEnd, lineStart - 650L,
+                ).coerceAtMost(lineStart - 120L)
+                windowStart to lineStart
+            }
         }
-        var openingTypedChars = 0
-        fun openingWord(segment: CodeSegment): TimedWord {
+        // In an instrumental the opening follows the previous line's
+        // closing in the same window, so its first character is offset
+        // by everything already typed there.
+        val openingTotalChars = if (bridgeWindow != null) {
+            closingCharsByLine[lineIndex - 1] + openingChars
+        } else {
+            openingChars
+        }
+        var openingTyped = if (bridgeWindow != null) {
+            closingCharsByLine[lineIndex - 1]
+        } else {
+            0
+        }
+        fun openingSegmentWord(segment: CodeSegment): TimedWord {
             val window = openingWindow
                 ?: return TimedWord(
                     segment.text,
@@ -117,52 +193,14 @@ internal fun LyricVideoPainter.buildCodeAtoms():
                 )
             val chars = segment.text.length +
                 if (segment.spaceBefore) 1 else 0
-            val span = window.second - window.first
-            val start = window.first +
-                span * openingTypedChars / openingChars.coerceAtLeast(1)
-            openingTypedChars += chars
-            val end = window.first +
-                span * openingTypedChars / openingChars.coerceAtLeast(1)
+            val span = (window.second - window.first).coerceAtLeast(1L)
+            val total = openingTotalChars.coerceAtLeast(1)
+            val start = window.first + span * openingTyped / total
+            openingTyped += chars
+            val end = window.first + span * openingTyped / total
             return TimedWord(
                 segment.text, start, maxOf(end, start + 1L),
             )
-        }
-        // The opening of this line is everything typed before its first
-        // lyric word: the scaffold rows and the prefix on the lyric row.
-        // A long instrumental gap is typing time for that whole opening,
-        // landing exactly as the lyric starts, instead of the caret
-        // idling at the previous line's end and the opening appearing
-        // under the lyric all at once.
-        val openingSegments = scaffoldRows.flatMap { it.segments } + prefix
-        val openingTotalChars = openingSegments.sumOf {
-            it.text.length + if (it.spaceBefore) 1 else 0
-        }
-        val previousEnd = timed.getOrNull(lineIndex - 1)
-            ?.lastOrNull()?.endMs ?: lineStart
-        val gapMs = lineStart - previousEnd
-        // Typing starts the moment the instrumental does and spreads
-        // across the whole gap, so the opening is finished before the
-        // lyric enters and the screen never sits idle mid-gap. A short
-        // gap keeps the old quick window just before the line.
-        val openingWindowStart = if (gapMs > 1_200L) {
-            previousEnd
-        } else {
-            maxOf(
-                previousEnd, lineStart - 650L,
-            ).coerceAtMost(lineStart - 120L)
-        }
-        var openingTyped = 0
-        fun openingSegmentWord(segment: CodeSegment): TimedWord {
-            if (!timedLine) return TimedWord(segment.text, 0L, 0L)
-            val chars = segment.text.length +
-                if (segment.spaceBefore) 1 else 0
-            val span = (lineStart - openingWindowStart).coerceAtLeast(1L)
-            val start = openingWindowStart +
-                span * openingTyped / openingTotalChars.coerceAtLeast(1)
-            openingTyped += chars
-            val end = openingWindowStart +
-                span * openingTyped / openingTotalChars.coerceAtLeast(1)
-            return TimedWord(segment.text, start, maxOf(end, start + 1L))
         }
         scaffoldRows.forEach { row ->
             addRow(
@@ -170,25 +208,17 @@ internal fun LyricVideoPainter.buildCodeAtoms():
                 row.segments.map { segment ->
                     CodeAtom(
                         segment,
-                        if (lineIndex == 0) {
-                            openingWord(segment)
-                        } else {
-                            openingSegmentWord(segment)
-                        },
+                        openingSegmentWord(segment),
                         lyricWordIndex = -1,
                     )
                 },
             )
         }
         val lyricAtoms = mutableListOf<CodeAtom>()
-        prefix.forEachIndexed { index, segment ->
+        prefix.forEach { segment ->
             lyricAtoms += CodeAtom(
                 segment,
-                if (lineIndex == 0) {
-                    openingWord(segment)
-                } else {
-                    openingSegmentWord(segment)
-                },
+                openingSegmentWord(segment),
                 lyricWordIndex = -1,
             )
         }
@@ -234,40 +264,65 @@ internal fun LyricVideoPainter.buildCodeAtoms():
                 lyricWordIndex = index,
             )
         }
-        codeSuffix(options.codeLanguage, lineIndex)
-            .forEachIndexed { index, segment ->
-                val start = if (timedLine) lineEnd + index * 45L else 0L
-                lyricAtoms += CodeAtom(
-                    segment,
-                    TimedWord(segment.text, start, if (timedLine) start + 160L else 0L),
-                    lyricWordIndex = -1,
+        // The closing is the first half of the next instrumental's
+        // typing when there is one; otherwise it lands quickly after
+        // the lyric, as before.
+        val nextBridgeWindow = bridgeWindows.getOrNull(lineIndex + 1)
+        val closingTotalChars = if (nextBridgeWindow != null) {
+            closingCharsByLine[lineIndex] +
+                openingCharsByLine[lineIndex + 1]
+        } else {
+            closingCharsByLine[lineIndex]
+        }
+        var closingTyped = 0
+        fun closingSegmentWord(
+            segment: CodeSegment,
+            fallbackStartMs: Long,
+        ): TimedWord {
+            if (!timedLine) return TimedWord(segment.text, 0L, 0L)
+            val window = nextBridgeWindow
+                ?: return TimedWord(
+                    segment.text,
+                    fallbackStartMs,
+                    fallbackStartMs + 160L,
                 )
-            }
+            val chars = segment.text.length +
+                if (segment.spaceBefore) 1 else 0
+            val span = (window.second - window.first).coerceAtLeast(1L)
+            val total = closingTotalChars.coerceAtLeast(1)
+            val start = window.first + span * closingTyped / total
+            closingTyped += chars
+            val end = window.first + span * closingTyped / total
+            return TimedWord(
+                segment.text, start, maxOf(end, start + 1L),
+            )
+        }
+        suffixes[lineIndex].forEachIndexed { index, segment ->
+            lyricAtoms += CodeAtom(
+                segment,
+                closingSegmentWord(segment, lineEnd + index * 45L),
+                lyricWordIndex = -1,
+            )
+        }
         addRow(
             codeIndentLevel(options.codeLanguage, lineIndex),
             lyricAtoms,
         )
-        codeScaffoldAfter(options.codeLanguage, lineIndex, lines.size)
-            .forEachIndexed { rowIndex, row ->
-                addRow(
-                    row.indent,
-                    row.segments.mapIndexed { index, segment ->
-                        val start = if (timedLine) {
-                            lineEnd + 60L + (rowIndex * 3 + index) * 45L
-                        } else {
-                            0L
-                        }
-                        CodeAtom(
+        scaffoldAfterRows[lineIndex].forEachIndexed { rowIndex, row ->
+            addRow(
+                row.indent,
+                row.segments.mapIndexed { index, segment ->
+                    CodeAtom(
+                        segment,
+                        closingSegmentWord(
                             segment,
-                            TimedWord(
-                                segment.text, start,
-                                if (timedLine) start + 160L else 0L,
-                            ),
-                            lyricWordIndex = -1,
-                        )
-                    },
-                )
-            }
+                            lineEnd + 60L + (rowIndex * 3 + index) * 45L,
+                        ),
+                        lyricWordIndex = -1,
+                    )
+                },
+            )
+        }
         allAtoms += atoms
         allGroups += groups
         allIndents += indents

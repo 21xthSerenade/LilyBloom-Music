@@ -41,13 +41,19 @@ internal fun LyricVideoPainter.drawStaging(
 /** The code editor staging: the editor is the frame. */
 internal fun LyricVideoPainter.drawCodeEditor(
     canvas: Canvas,
-    active: Int,
+    sungActive: Int,
     positionMs: Float?,
     layer: Layer,
     sweepPositionMs: Float? = null,
 ) {
     val revealMs = sweepPositionMs ?: positionMs
     if (lines.isEmpty()) return
+    // During an instrumental the screen already belongs to the next
+    // line, so its non-lyric code is typed through the gap. The
+    // previous line is drawn dynamically below, not from the cached
+    // neighbours, because its closing code is still being typed.
+    val active = codeDisplayLineIndex(sungActive, timed, positionMs)
+    val instrumentalBridge = active != sungActive
     val panel = codePanelRect
     val language = options.codeLanguage
     val activeMotion = LyricMotionStyle.CodeEditor
@@ -71,8 +77,14 @@ internal fun LyricVideoPainter.drawCodeEditor(
         .getOrNull(codeLyricRowIndex.getOrElse(active) { 0 })
         ?.firstOrNull()
         ?.let { activeAtoms.getOrNull(it)?.word?.startMs }
-    val bandVisible = positionMs == null || active > 0 ||
-        lyricRowStartMs == null || positionMs >= lyricRowStartMs
+    val bandVisible = !instrumentalBridge &&
+        (positionMs == null || active > 0 ||
+            lyricRowStartMs == null || positionMs >= lyricRowStartMs)
+    // The first half of an instrumental types the previous line's
+    // closing; the opening of this line follows in the same window.
+    val bridgeClosingPhase = instrumentalBridge &&
+        revealMs != null &&
+        (openingStartMs == null || revealMs < openingStartMs)
 
     fun lineNumbers(
         target: Canvas,
@@ -118,7 +130,8 @@ internal fun LyricVideoPainter.drawCodeEditor(
             if (codeNeighboursLayer == null ||
                 codeNeighboursActive != active ||
                 codeNeighboursStill != still ||
-                codeNeighboursBand != bandVisible
+                codeNeighboursBand != bandVisible ||
+                codeNeighboursBridge != instrumentalBridge
             ) {
                 val bitmap = codeNeighboursLayer
                     ?: Bitmap.createBitmap(
@@ -209,7 +222,9 @@ internal fun LyricVideoPainter.drawCodeEditor(
                 }
                 var top = windowTop
                 for (index in windowStart until windowEnd) {
-                    if (index != active) {
+                    if (index != active &&
+                        !(instrumentalBridge && index == active - 1)
+                    ) {
                         val distance = abs(index - active)
                         val alphaScale = when (distance) {
                             1 -> 0.58f
@@ -254,6 +269,7 @@ internal fun LyricVideoPainter.drawCodeEditor(
                 codeNeighboursActive = active
                 codeNeighboursStill = still
                 codeNeighboursBand = bandVisible
+                codeNeighboursBridge = instrumentalBridge
             }
         }
         Layer.DYNAMIC -> {
@@ -339,8 +355,41 @@ internal fun LyricVideoPainter.drawCodeEditor(
                         },
                     )
                 }
+                fun drawBridgePreviousLine() {
+                    if (!instrumentalBridge) return
+                    val index = active - 1
+                    if (index !in lines.indices) return
+                    val top = activeTop - gap - codeLineHeight(index)
+                    lineNumbers(
+                        canvas, index, top,
+                        (0.58f * 255).roundToInt(), revealMs,
+                    )
+                    drawLineRows(
+                        canvas, index,
+                        codeRows.getOrElse(index) { emptyList() },
+                        codeSize,
+                        centreX = width / 2f, bottomY = top,
+                        positionMs = revealMs, alphaScale = 0.58f,
+                        anchorBottom = false,
+                        colourOverride = Color.WHITE,
+                        leftX = codeLineLeftX(index),
+                        motionOverride = LyricMotionStyle.CodeEditor,
+                        mono = true,
+                        codeAtoms = codeAtoms.getOrElse(index) {
+                            emptyList()
+                        },
+                        codeBlurRadius = if (preview) {
+                            0f
+                        } else {
+                            codeSize * 0.030f
+                        },
+                        codeCaretOverlay = true,
+                        codeCaretVisible = bridgeClosingPhase,
+                    )
+                }
                 fun drawContent() {
                     drawNeighbours()
+                    drawBridgePreviousLine()
                     val flipY = lyricRowTop + lyricRowH + codeSize * 0.16f
                     val reflectBottom =
                         min(codeAreaBottom, flipY + lyricRowH * 0.5f)
@@ -414,8 +463,10 @@ internal fun LyricVideoPainter.drawCodeEditor(
                         canvas.drawPath(scratchPath, shapePaint)
                     }
                     drawActiveLine()
-                    drawCodeWavyUnderline(canvas, active, activeTop)
-                    drawCodeAutocomplete(canvas, active, revealMs)
+                    if (!instrumentalBridge) {
+                        drawCodeWavyUnderline(canvas, active, activeTop)
+                        drawCodeAutocomplete(canvas, active, revealMs)
+                    }
                 }
                 val split = shot?.split ?: 0f
                 if (split > 0.01f) {
@@ -463,7 +514,11 @@ internal fun LyricVideoPainter.drawCodeEditor(
             }
             withCodeStaging(canvas, panel, active, positionMs) {
                 drawCodeStatusBar(canvas)
-                drawCodeStatusPosition(canvas, active, positionMs)
+                drawCodeStatusPosition(
+                    canvas,
+                    if (bridgeClosingPhase) sungActive else active,
+                    positionMs,
+                )
             }
             if (!previewLite) {
                 drawCodeHeaderPill(canvas, positionMs)

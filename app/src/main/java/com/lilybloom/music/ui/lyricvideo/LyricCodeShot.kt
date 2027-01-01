@@ -28,7 +28,9 @@ internal fun LyricVideoPainter.flexShot(active: Int, positionMs: Float?): Pair<F
     val prevStart = lineStartMs(active - 1)
     val nextStart = lineStartMs(active + 1)
     val words = timed.getOrElse(active) { emptyList() }
-    val spanStart = lyricLineActivationMs(prevStart, start).toFloat()
+    val spanStart = codeLineDisplayStartMs(
+        active, timed, lyricLineActivationMs(prevStart, start),
+    ).toFloat()
     val spanEnd = if (nextStart != null) {
         lyricLineActivationMs(start, nextStart).toFloat()
     } else {
@@ -257,7 +259,9 @@ internal fun LyricVideoPainter.codeSpanProgress(active: Int, positionMs: Float?)
     val start = lineStartMs(active) ?: 0L
     val prevStart = lineStartMs(active - 1)
     val nextStart = lineStartMs(active + 1)
-    val spanStart = lyricLineActivationMs(prevStart, start).toFloat()
+    val spanStart = codeLineDisplayStartMs(
+        active, timed, lyricLineActivationMs(prevStart, start),
+    ).toFloat()
     val spanEnd = if (nextStart != null) {
         lyricLineActivationMs(start, nextStart).toFloat()
     } else {

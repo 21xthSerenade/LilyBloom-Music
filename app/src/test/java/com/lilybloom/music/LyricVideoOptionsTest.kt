@@ -16,7 +16,9 @@ import com.lilybloom.music.ui.lyricvideo.LyricVideoFont
 import com.lilybloom.music.ui.lyricvideo.LyricVideoStyle
 import com.lilybloom.music.ui.lyricvideo.catalogId
 import com.lilybloom.music.ui.lyricvideo.lyricVideoFontForCatalogId
+import com.lilybloom.music.ui.lyricvideo.TimedWord
 import com.lilybloom.music.ui.lyricvideo.activeLineIndex
+import com.lilybloom.music.ui.lyricvideo.codeDisplayLineIndex
 import com.lilybloom.music.ui.lyricvideo.timedWords
 import com.lilybloom.music.ui.player.LyricsShareLine
 import org.junit.Assert.assertEquals
@@ -68,6 +70,38 @@ class LyricVideoOptionsTest {
         assertTrue(words[1].endMs - words[1].startMs > words[0].endMs - words[0].startMs)
         assertEquals(words[0].endMs, words[1].startMs)
         assertEquals(6_000L, words[1].endMs)
+    }
+
+    @Test fun sungEndWinsOverContinuousBound() {
+        val line = LyricsShareLine(
+            text = "last line before the break",
+            subText = null,
+            startMs = 1_000L,
+            endMs = 14_000L,
+            timing = LyricLine(
+                timeMs = 1_000L,
+                text = "last line before the break",
+                sungUntilMs = 6_000L,
+            ),
+        )
+        val words = timedWords(line)
+        assertEquals(1_000L, words.first().startMs)
+        assertEquals(6_000L, words.last().endMs)
+    }
+
+    @Test fun codeScreenMovesToNextLineForInstrumental() {
+        val timed = listOf(
+            listOf(TimedWord("before", 1_000L, 6_000L)),
+            listOf(TimedWord("after", 14_000L, 18_000L)),
+        )
+        assertEquals(0, codeDisplayLineIndex(0, timed, 5_999f))
+        assertEquals(1, codeDisplayLineIndex(0, timed, 6_000f))
+        assertEquals(1, codeDisplayLineIndex(0, timed, 13_999f))
+        val shortGap = listOf(
+            listOf(TimedWord("before", 1_000L, 6_000L)),
+            listOf(TimedWord("after", 7_000L, 9_000L)),
+        )
+        assertEquals(0, codeDisplayLineIndex(0, shortGap, 6_500f))
     }
 
     @Test fun unsyncedWordsCarryNoTime() {

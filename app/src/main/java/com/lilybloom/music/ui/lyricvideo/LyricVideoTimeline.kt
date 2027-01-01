@@ -26,7 +26,11 @@ internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
     val words = line.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return emptyList()
     val start = line.startMs ?: line.timing?.timeMs ?: return words.map { TimedWord(it, 0L, 0L) }
-    val end = (line.endMs ?: line.timing?.sungUntilMs ?: (start + words.size * 400L))
+    // The line's own sung end wins over its continuous bound: the bound
+    // runs on to the next line, and sharing the words out to it would
+    // stretch the last line through the instrumental after it.
+    val sungEnd = line.timing?.sungUntilMs?.takeIf { it > start }
+    val end = (sungEnd ?: line.endMs ?: (start + words.size * 400L))
         .coerceAtLeast(start + words.size)
     val weights = words.map { it.length + 1 }
     val total = weights.sum().coerceAtLeast(1)
@@ -91,6 +95,56 @@ internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Float): I
         previousStartMs = start
     }
     return active
+}
+
+/**
+ * Which line the code screen shows at [positionMs].
+ *
+ * The sung line stays active while it is sung. The moment it ends, if
+ * an instrumental follows, the screen moves to the next line so its
+ * non-lyric code can be typed through the gap instead of the caret
+ * idling at the previous line's end.
+ */
+internal fun codeDisplayLineIndex(
+    sungActive: Int,
+    timed: List<List<TimedWord>>,
+    positionMs: Float?,
+): Int {
+    if (positionMs == null || sungActive !in timed.indices) {
+        return sungActive
+    }
+    val previousEnd = timed[sungActive].lastOrNull()?.endMs
+        ?: return sungActive
+    val nextStart = timed.getOrNull(sungActive + 1)
+        ?.firstOrNull()?.startMs ?: return sungActive
+    val instrumental = nextStart - previousEnd >
+        CODE_INSTRUMENTAL_MIN_GAP_MS
+    return if (
+        instrumental &&
+        positionMs >= previousEnd &&
+        positionMs < nextStart
+    ) {
+        sungActive + 1
+    } else {
+        sungActive
+    }
+}
+
+/** When line [index] takes over the code screen: at the instrumental. */
+internal fun codeLineDisplayStartMs(
+    index: Int,
+    timed: List<List<TimedWord>>,
+    lineStartMs: Long,
+): Long {
+    val previousEnd = timed.getOrNull(index - 1)
+        ?.lastOrNull()?.endMs ?: return lineStartMs
+    val start = timed.getOrNull(index)?.firstOrNull()?.startMs
+        ?: lineStartMs
+    return if (start - previousEnd > CODE_INSTRUMENTAL_MIN_GAP_MS) {
+        previousEnd
+    } else {
+        lineStartMs
+    }
 }
 
 /** The shortest custom length the stepper offers; there is no longest. */

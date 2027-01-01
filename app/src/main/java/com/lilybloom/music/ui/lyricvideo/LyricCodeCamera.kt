@@ -107,7 +107,9 @@ internal fun LyricVideoPainter.codeCameraMatrix(
     if (positionMs != null && active > 0 &&
         start != null && prevStart != null
     ) {
-        val activation = lyricLineActivationMs(prevStart, start).toFloat()
+        val activation = codeLineDisplayStartMs(
+            active, timed, lyricLineActivationMs(prevStart, start),
+        ).toFloat()
         val elapsed = positionMs - activation
         if (elapsed >= 0f) {
             val preroll = (words.firstOrNull()?.startMs ?: start) -

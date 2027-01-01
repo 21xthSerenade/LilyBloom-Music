@@ -380,6 +380,9 @@ internal class LyricVideoPainter(
 
     internal var codeNeighboursBand = true
 
+    /** Whether the cached neighbours omit the line before an instrumental. */
+    internal var codeNeighboursBridge = false
+
     /** The code editor's ground: the picked background. */
     internal val codeGroundLayer: Bitmap by lazy {
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { ground ->
