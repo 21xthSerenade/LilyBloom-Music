@@ -164,7 +164,7 @@ internal fun LyricVideoPainter.drawCodeEditor(
                 )
                 shapePaint.style = Paint.Style.FILL
                 if (bandVisible) {
-                    shapePaint.color = 0xCC161B22.toInt()
+                    shapePaint.color = 0x59161B22
                     target.drawRect(
                         panel.left + 2f, lyricRowTop - codeSize * 0.16f,
                         width * 2f, lyricRowTop + lyricRowH - codeSize * 0.10f,
