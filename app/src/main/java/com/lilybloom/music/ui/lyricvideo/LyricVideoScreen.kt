@@ -64,6 +64,7 @@ import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.theme.effectiveDarkTheme
 import com.lilybloom.music.ui.theme.lilyGradientBackground
 import androidx.compose.foundation.isSystemInDarkTheme
 import dev.chrisbanes.haze.HazeState
@@ -125,11 +126,12 @@ internal fun LyricVideoScreen(
     }
 
     val reduceBlurAurora by AppSettings.reduceBlurAurora.collectAsStateWithLifecycle()
+    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
     Box(
         modifier = modifier
             .fillMaxSize()
             .lilyGradientBackground(
-                darkTheme = isSystemInDarkTheme(),
+                darkTheme = effectiveDarkTheme(themeMode, isSystemInDarkTheme()),
                 animated = !reduceBlurAurora,
             ),
     ) {
