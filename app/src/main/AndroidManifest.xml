@@ -748,7 +748,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_art_square" />
+                android:resource="@xml/widget_media_square" />
         </receiver>
 
         <receiver
@@ -760,19 +760,24 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_art_wide" />
+                android:resource="@xml/widget_media_wide" />
         </receiver>
 
+        <!--
+          The 4×4 entry: the same widget at the size that takes the large
+          vinyl layout. The label is written out for now; extract it to a
+          string resource with the description in widget_media_large.xml.
+        -->
         <receiver
-            android:name=".widget.MediaWidgetLyric"
+            android:name=".widget.MediaWidgetLarge"
             android:exported="false"
-            android:label="@string/widget_lyric_label">
+            android:label="@string/widget_large_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_lyric_large" />
+                android:resource="@xml/widget_media_large" />
         </receiver>
 
         <!--
@@ -809,29 +814,35 @@
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:turnScreenOn="true" />
 
+        <!--
+          The widget setup screen, shown by the launcher at placement and
+          on reconfigure where the host supports it. Exported because the
+          launcher launches it; it only ever reads the widget id it was
+          handed and writes that instance's choices.
+          See MediaWidgetConfigActivity.
+        -->
+        <activity
+            android:name=".widget.MediaWidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/appearance"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
+        <!-- The 4×1 capsule. Its own provider and layout; see MediaWidgetPill. -->
         <receiver
-            android:name=".widget.MediaWidgetCircle"
+            android:name=".widget.MediaWidgetPill"
             android:exported="false"
-            android:label="@string/widget_circle_label">
+            android:label="@string/widget_pill_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_art_circle" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.MediaWidgetVertical"
-            android:exported="false"
-            android:label="@string/widget_vertical_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_art_vertical" />
+                android:resource="@xml/widget_media_pill" />
         </receiver>
 
         <!-- Quick Settings tile: play or pause the last queue. See PlaybackTile. -->

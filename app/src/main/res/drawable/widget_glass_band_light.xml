@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The liquid-glass tint over the blurred artwork band, light mode: frosted
+  white with a hairline of brighter glass along its top edge. The blur and
+  the scrim are baked into the artwork bitmap (MediaWidgetArt); this is only
+  the tint and the edge that make the band read as a sheet of glass laid
+  over the cover rather than a fade printed on it. drawable-night carries
+  the dark sheet.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <!-- Square at the top where the sheet meets the artwork,
+                 rounded at the foot to the launcher's own radius:
+                 square bottom corners painted the tint into the
+                 widget's corner cut-outs as a dark wedge. -->
+            <corners
+                android:bottomLeftRadius="@dimen/widget_corner_radius"
+                android:bottomRightRadius="@dimen/widget_corner_radius"
+                android:topLeftRadius="0dp"
+                android:topRightRadius="0dp" />
+            <solid android:color="#38FFFFFF" />
+        </shape>
+    </item>
+    <item
+        android:height="1dp"
+        android:gravity="top">
+        <shape android:shape="rectangle">
+            <solid android:color="#66FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The liquid-glass band tint in dark mode. See drawable/widget_glass_band. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <!-- Square at the top where the sheet meets the artwork,
+                 rounded at the foot to the launcher's own radius:
+                 square bottom corners painted the tint into the
+                 widget's corner cut-outs as a dark wedge. -->
+            <corners
+                android:bottomLeftRadius="@dimen/widget_corner_radius"
+                android:bottomRightRadius="@dimen/widget_corner_radius"
+                android:topLeftRadius="0dp"
+                android:topRightRadius="0dp" />
+            <solid android:color="#26000000" />
+        </shape>
+    </item>
+    <item
+        android:height="1dp"
+        android:gravity="top">
+        <shape android:shape="rectangle">
+            <solid android:color="#40FFFFFF" />
+        </shape>
+    </item>
+</layer-list>
