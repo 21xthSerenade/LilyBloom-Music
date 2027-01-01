@@ -52,8 +52,7 @@ import com.lilybloom.music.ui.components.ExplicitBadge
 import com.lilybloom.music.ui.components.menuAnchor
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
-import lilybloom.shared.generated.resources.Res
-import lilybloom.shared.generated.resources.more
+import com.lilybloom.music.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
