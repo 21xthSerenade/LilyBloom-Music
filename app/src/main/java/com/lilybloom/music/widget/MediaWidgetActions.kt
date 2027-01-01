@@ -26,7 +26,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 class MediaWidgetActions : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action?.takeIf { it in ACTIONS } ?: return
+        val action = intent.action?.takeIf { it in ACTIONS || it == ACTION_SEEK }
+            ?: return
+        val seekFraction = intent.getFloatExtra(EXTRA_SEEK_FRACTION, -1f)
         val app = context.applicationContext
 
         if (action == ACTION_FLOATING) {
@@ -85,7 +87,9 @@ class MediaWidgetActions : BroadcastReceiver() {
                         MediaWidget.refresh(app)
                     }
                 } else {
-                    val ran = runCatching { controller.execute(action) }.getOrDefault(false)
+                    val ran = runCatching {
+                        controller.execute(action, seekFraction)
+                    }.getOrDefault(false)
                     if (ran) {
                         fun confirm() {
                             val playing = runCatching { controller.playWhenReady }
@@ -140,9 +144,16 @@ class MediaWidgetActions : BroadcastReceiver() {
     }
 
     /** True when the command reached a live or restored queue. */
-    private fun MediaController.execute(action: String): Boolean {
+    private fun MediaController.execute(
+        action: String,
+        seekFraction: Float = -1f,
+    ): Boolean {
         if (mediaItemCount == 0) return false
         when (action) {
+            ACTION_SEEK -> {
+                if (seekFraction < 0f || duration <= 0L) return false
+                seekTo((duration * seekFraction.coerceIn(0f, 1f)).toLong())
+            }
             ACTION_TOGGLE -> if (playWhenReady) {
                 pause()
             } else {
@@ -183,6 +194,24 @@ class MediaWidgetActions : BroadcastReceiver() {
         const val ACTION_LIKE = "com.lilybloom.music.widget.LIKE"
         const val ACTION_SHUFFLE = "com.lilybloom.music.widget.SHUFFLE"
         const val ACTION_FLOATING = "com.lilybloom.music.widget.FLOATING"
+        const val ACTION_SEEK = "com.lilybloom.music.widget.SEEK"
+        private const val EXTRA_SEEK_FRACTION = "seek_fraction"
+
+        /** Tap-to-seek on the wavy bar: one intent per zone. */
+        fun seekPendingIntent(context: Context, fraction: Float): PendingIntent {
+            val zone = (fraction * 10).toInt().coerceIn(0, 9)
+            return PendingIntent.getBroadcast(
+                context,
+                REQUEST_SEEK_BASE + zone,
+                Intent(context, MediaWidgetActions::class.java)
+                    .setAction(ACTION_SEEK)
+                    .setData(
+                        android.net.Uri.parse("lilybloom://widget-seek/$zone"),
+                    )
+                    .putExtra(EXTRA_SEEK_FRACTION, fraction),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         fun pendingIntent(context: Context, action: String): PendingIntent =
             PendingIntent.getBroadcast(
@@ -220,6 +249,7 @@ class MediaWidgetActions : BroadcastReceiver() {
             )
 
         private const val REQUEST_BASE = 100
+        private const val REQUEST_SEEK_BASE = 300
 
         /** How long the binding is kept after the command, so the service can settle. */
         private const val SETTLE_MS = 2_000L

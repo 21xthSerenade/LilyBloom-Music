@@ -125,11 +125,16 @@ internal object MediaWidgetProgress {
                 anyWidget = true
                 val layout = MediaWidget.layoutOf(id) ?: continue
                 val views = RemoteViews(context.packageName, layout)
-                views.setProgressBar(
+                val night = context.resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                views.setImageViewBitmap(
                     R.id.widget_progress,
-                    MediaWidgetSnapshot.PROGRESS_MAX,
-                    snapshot.progressAt(now),
-                    false,
+                    MediaWidgetSeek.bitmap(
+                        snapshot.progressAt(now).toFloat() /
+                            MediaWidgetSnapshot.PROGRESS_MAX,
+                        night,
+                    ),
                 )
                 val glyphChanged = !glyphMatches(id, snapshot.isPlaying)
                 if (glyphChanged) {

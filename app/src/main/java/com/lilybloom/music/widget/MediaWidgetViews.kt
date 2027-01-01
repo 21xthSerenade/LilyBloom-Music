@@ -136,14 +136,23 @@ internal fun MediaWidget.Companion.viewsImpl(
     )
 
     val now = SystemClock.elapsedRealtime()
-    views.setProgressBar(
+    views.setImageViewBitmap(
         R.id.widget_progress,
-        MediaWidgetSnapshot.PROGRESS_MAX,
-        snapshot.progressAt(now),
-        false,
+        MediaWidgetSeek.bitmap(
+            snapshot.progressAt(now).toFloat() / MediaWidgetSnapshot.PROGRESS_MAX,
+            size.darkMode,
+        ),
     )
+    MediaWidgetSeek.zoneIds.forEachIndexed { zone, zoneId ->
+        views.setOnClickPendingIntent(
+            zoneId,
+            MediaWidgetActions.seekPendingIntent(
+                context, MediaWidgetSeek.fractionFor(zone),
+            ),
+        )
+    }
     views.setViewVisibility(
-        R.id.widget_progress,
+        R.id.widget_seek,
         if (snapshot.hasTrack && snapshot.durationMs > 0L &&
             config.style != WidgetStyle.MINIMAL
         ) View.VISIBLE else View.INVISIBLE,
