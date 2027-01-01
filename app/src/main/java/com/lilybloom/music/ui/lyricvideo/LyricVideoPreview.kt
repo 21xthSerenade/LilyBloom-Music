@@ -438,8 +438,10 @@ private fun PreviewTransport(
                     modifier = Modifier.size(22.dp),
                 )
             }
+            // Plain slider: the value moves with the song, and a
+            // Prismal thumb squashes on its own the whole time.
             LiquidBubbleSlider(
-        prismal = true,
+        prismal = false,
                 value = shownMs.toFloat(),
                 onValueChange = { raw ->
                     dragState.value = raw.roundToInt().toLong()
