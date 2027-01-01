@@ -283,6 +283,8 @@
     <string name="reduce_dynamic_blur">Riduci sfocatura dinamica</string>
     <string name="reduce_dynamic_blur_subtitle">Sostituisce il vetro smerigliato con riempimenti pieni in tutta l\'app</string>
     <string name="reduce_blur_bottom_bar">Barra inferiore</string>
+    <string name="bubble_glass_alive">Mantieni viva la bolla di vetro</string>
+    <string name="bubble_glass_alive_subtitle">La bolla di selezione mantiene la rifrazione anche quando la barra inferiore è solida</string>
     <string name="reduce_blur_dialog">Finestre di dialogo</string>
     <string name="reduce_blur_menu">Menu</string>
     <string name="reduce_blur_top_bar">Barra superiore</string>

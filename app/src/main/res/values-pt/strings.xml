@@ -248,6 +248,8 @@
     <string name="reduce_dynamic_blur">Reduzir desfoque dinâmico</string>
     <string name="reduce_dynamic_blur_subtitle">Troca o vidro fosco por preenchimentos sólidos em todo o app</string>
     <string name="reduce_blur_bottom_bar">Barra inferior</string>
+    <string name="bubble_glass_alive">Manter a bolha de vidro viva</string>
+    <string name="bubble_glass_alive_subtitle">A bolha de seleção mantém a refração mesmo com a barra inferior sólida</string>
     <string name="reduce_blur_dialog">Caixas de diálogo</string>
     <string name="reduce_blur_menu">Menus</string>
     <string name="reduce_blur_top_bar">Barra superior</string>

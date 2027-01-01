@@ -515,6 +515,7 @@ internal fun <T> ChoiceGroup(
 @Composable
 private fun ReduceBlurGroup() {
     val bottomBar by AppSettings.reduceBlurBottomBar.collectAsStateWithLifecycle()
+    val bubbleAlive by AppSettings.bubbleGlassAlive.collectAsStateWithLifecycle()
     val dialog by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
     val menu by AppSettings.reduceBlurMenu.collectAsStateWithLifecycle()
     val topBar by AppSettings.reduceBlurTopBar.collectAsStateWithLifecycle()
@@ -532,6 +533,18 @@ private fun ReduceBlurGroup() {
                 )
             },
             onClick = { AppSettings.setReduceBlurBottomBar(!bottomBar) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.bubble_glass_alive),
+            subtitle = stringResource(R.string.bubble_glass_alive_subtitle),
+            trailing = {
+                com.lilybloom.music.ui.components.IosSwitch(
+                    checked = bubbleAlive,
+                    onCheckedChange = AppSettings::setBubbleGlassAlive,
+                )
+            },
+            onClick = { AppSettings.setBubbleGlassAlive(!bubbleAlive) },
         )
         RowDivider()
         SettingsRow(

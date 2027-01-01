@@ -256,6 +256,8 @@
     <string name="reduce_dynamic_blur">Reducir desenfoque dinámico</string>
     <string name="reduce_dynamic_blur_subtitle">Cambia el cristal esmerilado por fondos sólidos</string>
     <string name="reduce_blur_bottom_bar">Barra inferior</string>
+    <string name="bubble_glass_alive">Mantener viva la burbuja de cristal</string>
+    <string name="bubble_glass_alive_subtitle">La burbuja de selección conserva su refracción aunque la barra inferior sea sólida</string>
     <string name="reduce_blur_dialog">Diálogos</string>
     <string name="reduce_blur_menu">Menús</string>
     <string name="reduce_blur_top_bar">Barra superior</string>

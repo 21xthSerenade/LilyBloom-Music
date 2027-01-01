@@ -264,6 +264,8 @@
     <string name="reduce_dynamic_blur">Dinamik bulanıklığı azalt</string>
     <string name="reduce_dynamic_blur_subtitle">Uygulama genelinde buzlu camı düz dolgularla değiştirir</string>
     <string name="reduce_blur_bottom_bar">Alt çubuk</string>
+    <string name="bubble_glass_alive">Cam baloncuğu canlı tut</string>
+    <string name="bubble_glass_alive_subtitle">Alt çubuk katı olsa bile seçim baloncuğu kırılmasını korur</string>
     <string name="reduce_blur_dialog">İletişim kutuları</string>
     <string name="reduce_blur_menu">Menüler</string>
     <string name="reduce_blur_top_bar">Üst çubuk</string>

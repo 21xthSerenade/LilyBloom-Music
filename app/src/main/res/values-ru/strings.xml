@@ -252,6 +252,8 @@
     <string name="reduce_dynamic_blur">Уменьшить динамическое размытие</string>
     <string name="reduce_dynamic_blur_subtitle">Заменяет матовое стекло сплошной заливкой во всём приложении</string>
     <string name="reduce_blur_bottom_bar">Нижняя панель</string>
+    <string name="bubble_glass_alive">Сохранить стеклянный пузырь живым</string>
+    <string name="bubble_glass_alive_subtitle">Пузырь выбора сохраняет преломление, даже когда нижняя панель сплошная</string>
     <string name="reduce_blur_dialog">Диалоги</string>
     <string name="reduce_blur_menu">Меню</string>
     <string name="reduce_blur_top_bar">Верхняя панель</string>

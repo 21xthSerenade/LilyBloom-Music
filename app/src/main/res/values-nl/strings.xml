@@ -406,6 +406,8 @@
     <string name="reduce_dynamic_blur">Dynamische vervaging verminderen</string>
     <string name="reduce_dynamic_blur_subtitle">Vervangt matglas door effen vullingen in de hele app</string>
     <string name="reduce_blur_bottom_bar">Onderbalk</string>
+    <string name="bubble_glass_alive">Glasbel levend houden</string>
+    <string name="bubble_glass_alive_subtitle">De selectiebel behoudt zijn breking, ook als de onderste balk massief is</string>
     <string name="reduce_blur_dialog">Dialogen</string>
     <string name="reduce_blur_menu">Menu’s</string>
     <string name="reduce_blur_top_bar">Bovenbalk</string>

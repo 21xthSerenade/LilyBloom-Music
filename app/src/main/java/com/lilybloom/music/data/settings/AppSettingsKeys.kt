@@ -181,6 +181,7 @@ internal const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
 
 internal const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
 internal const val KEY_REDUCE_BLUR_BOTTOM_BAR = "reduce_blur_bottom_bar"
+internal const val KEY_BUBBLE_GLASS_ALIVE = "bubble_glass_alive"
 internal const val KEY_REDUCE_BLUR_DIALOG = "reduce_blur_dialog"
 internal const val KEY_REDUCE_BLUR_MENU = "reduce_blur_menu"
 internal const val KEY_REDUCE_BLUR_TOP_BAR = "reduce_blur_top_bar"

@@ -276,6 +276,7 @@ object AppSettings : AppSettingsActions {
     val smartVersionAlignment get() = AppSettingsState.smartVersionAlignment
     val reduceDynamicBlur get() = AppSettingsState.reduceDynamicBlur
     val reduceBlurBottomBar get() = AppSettingsState.reduceBlurBottomBar
+    val bubbleGlassAlive get() = AppSettingsState.bubbleGlassAlive
     val reduceBlurDialog get() = AppSettingsState.reduceBlurDialog
     val reduceBlurMenu get() = AppSettingsState.reduceBlurMenu
     val reduceBlurTopBar get() = AppSettingsState.reduceBlurTopBar

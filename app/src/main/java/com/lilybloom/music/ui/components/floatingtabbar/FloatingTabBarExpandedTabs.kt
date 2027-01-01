@@ -81,6 +81,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
     val currentSelectedTabIndex by rememberUpdatedState(selectedTabIndex)
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceBlurBottomBar.collectAsStateWithLifecycle()
+    val bubbleGlassAlive by AppSettings.bubbleGlassAlive.collectAsStateWithLifecycle()
     val selectionSpec: AnimationSpec<Float> = if (reduceAnimation) {
         snap()
     } else {
@@ -91,7 +92,8 @@ internal fun SharedTransitionScope.ExpandedTabs(
     val coroutineScope = rememberCoroutineScope()
     val pill = remember { GlassPillMotion(coroutineScope, selectedTabIndex.coerceAtLeast(0)) }
     pill.reduceMotion = reduceAnimation
-    val glassPill = isGlassSupported() && !reduceDynamicBlur
+    // The bubble can stay alive on its own even when the bar body is static.
+    val glassPill = isGlassSupported() && (!reduceDynamicBlur || bubbleGlassAlive)
     val barGlass = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
     val tabRow = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
 

@@ -249,6 +249,7 @@ internal fun AppSettings.readAll() {
     smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
     reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
     reduceBlurBottomBar.value = prefs.getBoolean(KEY_REDUCE_BLUR_BOTTOM_BAR, false)
+    bubbleGlassAlive.value = prefs.getBoolean(KEY_BUBBLE_GLASS_ALIVE, false)
     reduceBlurDialog.value = prefs.getBoolean(KEY_REDUCE_BLUR_DIALOG, false)
     reduceBlurMenu.value = prefs.getBoolean(KEY_REDUCE_BLUR_MENU, false)
     reduceBlurTopBar.value = prefs.getBoolean(KEY_REDUCE_BLUR_TOP_BAR, false)

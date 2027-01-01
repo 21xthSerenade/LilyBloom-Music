@@ -237,6 +237,8 @@
     <string name="reduce_dynamic_blur">動的なぼかしを減らす</string>
     <string name="reduce_dynamic_blur_subtitle">アプリ全体ですりガラス効果を単色の塗りつぶしに置き換えます</string>
     <string name="reduce_blur_bottom_bar">下部バー</string>
+    <string name="bubble_glass_alive">ガラスのバブルを生かす</string>
+    <string name="bubble_glass_alive_subtitle">下部バーがソリッドでも選択バブルの屈折を保ちます</string>
     <string name="reduce_blur_dialog">ダイアログ</string>
     <string name="reduce_blur_menu">メニュー</string>
     <string name="reduce_blur_top_bar">上部バー</string>

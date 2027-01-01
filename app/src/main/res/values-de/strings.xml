@@ -242,6 +242,8 @@
     <string name="reduce_dynamic_blur">Dynamische Unschärfe reduzieren</string>
     <string name="reduce_dynamic_blur_subtitle">Ersetzt Milchglas-Effekte durch einfarbige Flächen in der ganzen App</string>
     <string name="reduce_blur_bottom_bar">Untere Leiste</string>
+    <string name="bubble_glass_alive">Glasblase lebendig halten</string>
+    <string name="bubble_glass_alive_subtitle">Die Auswahlblase behält ihre Brechung, auch wenn die untere Leiste massiv ist</string>
     <string name="reduce_blur_dialog">Dialoge</string>
     <string name="reduce_blur_menu">Menüs</string>
     <string name="reduce_blur_top_bar">Obere Leiste</string>

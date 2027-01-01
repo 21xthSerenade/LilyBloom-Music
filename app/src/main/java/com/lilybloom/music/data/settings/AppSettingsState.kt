@@ -49,6 +49,7 @@ internal object AppSettingsState {
 
     /** Per-surface reduce-blur choices from the submenu; false keeps the blur. */
     val reduceBlurBottomBar = MutableStateFlow(false)
+    val bubbleGlassAlive = MutableStateFlow(false)
     val reduceBlurDialog = MutableStateFlow(false)
     val reduceBlurMenu = MutableStateFlow(false)
     val reduceBlurTopBar = MutableStateFlow(false)

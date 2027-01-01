@@ -194,6 +194,7 @@ interface AppSettingsActions {
 
     fun setGlassPerformance(value: Boolean) = AppSettings.setGlassPerformanceImpl(value)
     fun setReduceBlurBottomBar(value: Boolean) = AppSettings.setReduceBlurBottomBarImpl(value)
+    fun setBubbleGlassAlive(value: Boolean) = AppSettings.setBubbleGlassAliveImpl(value)
     fun setReduceBlurDialog(value: Boolean) = AppSettings.setReduceBlurDialogImpl(value)
     fun setReduceBlurMenu(value: Boolean) = AppSettings.setReduceBlurMenuImpl(value)
     fun setReduceBlurTopBar(value: Boolean) = AppSettings.setReduceBlurTopBarImpl(value)

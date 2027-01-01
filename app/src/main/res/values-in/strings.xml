@@ -237,6 +237,8 @@
     <string name="reduce_dynamic_blur">Kurangi blur dinamis</string>
     <string name="reduce_dynamic_blur_subtitle">Mengganti kaca buram dengan warna solid di seluruh aplikasi</string>
     <string name="reduce_blur_bottom_bar">Bar bawah</string>
+    <string name="bubble_glass_alive">Bubble kaca tetap hidup</string>
+    <string name="bubble_glass_alive_subtitle">Bubble seleksi tetap berefraksi walaupun bar bawah solid</string>
     <string name="reduce_blur_dialog">Dialog</string>
     <string name="reduce_blur_menu">Menu</string>
     <string name="reduce_blur_top_bar">Bar atas</string>

@@ -242,6 +242,8 @@
     <string name="reduce_dynamic_blur">डायनामिक ब्लर कम करें</string>
     <string name="reduce_dynamic_blur_subtitle">पूरे ऐप में फ्रॉस्टेड ग्लास की जगह ठोस रंग लगाता है</string>
     <string name="reduce_blur_bottom_bar">निचली पट्टी</string>
+    <string name="bubble_glass_alive">काँच के बबल को जीवंत रखें</string>
+    <string name="bubble_glass_alive_subtitle">चयन बबल अपना अपवर्तन बनाए रखता है, भले ही निचला बार ठोस हो</string>
     <string name="reduce_blur_dialog">डायलॉग</string>
     <string name="reduce_blur_menu">मेनू</string>
     <string name="reduce_blur_top_bar">ऊपरी पट्टी</string>

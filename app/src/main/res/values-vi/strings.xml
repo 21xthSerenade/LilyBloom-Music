@@ -272,6 +272,8 @@
     <string name="reduce_dynamic_blur">Giảm độ mờ động</string>
     <string name="reduce_dynamic_blur_subtitle">Dùng màu nền đặc thay cho hiệu ứng kính mờ trong toàn bộ ứng dụng</string>
     <string name="reduce_blur_bottom_bar">Thanh dưới</string>
+    <string name="bubble_glass_alive">Giữ bong bóng kính sống động</string>
+    <string name="bubble_glass_alive_subtitle">Bong bóng chọn vẫn giữ khúc xạ ngay cả khi thanh dưới đặc</string>
     <string name="reduce_blur_dialog">Hộp thoại</string>
     <string name="reduce_blur_menu">Menu</string>
     <string name="reduce_blur_top_bar">Thanh trên</string>

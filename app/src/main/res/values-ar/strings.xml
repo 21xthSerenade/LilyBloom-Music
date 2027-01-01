@@ -430,6 +430,8 @@
     <string name="reduce_dynamic_blur">تقليل التمويه الديناميكي</string>
     <string name="reduce_dynamic_blur_subtitle">يستبدل الزجاج المصنفر بتعبئات صلبة في التطبيق كله</string>
     <string name="reduce_blur_bottom_bar">الشريط السفلي</string>
+    <string name="bubble_glass_alive">إبقاء فقاعة الزجاج حية</string>
+    <string name="bubble_glass_alive_subtitle">تحتفظ فقاعة التحديد بانكسارها حتى عندما يكون الشريط السفلي صلبًا</string>
     <string name="reduce_blur_dialog">الحوارات</string>
     <string name="reduce_blur_menu">القوائم</string>
     <string name="reduce_blur_top_bar">الشريط العلوي</string>

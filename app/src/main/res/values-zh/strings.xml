@@ -237,6 +237,8 @@
     <string name="reduce_dynamic_blur">减少动态模糊</string>
     <string name="reduce_dynamic_blur_subtitle">在整个应用中用纯色填充替代磨砂玻璃效果</string>
     <string name="reduce_blur_bottom_bar">底栏</string>
+    <string name="bubble_glass_alive">保持玻璃气泡鲜活</string>
+    <string name="bubble_glass_alive_subtitle">即使底栏为实色，选择气泡仍保持折射</string>
     <string name="reduce_blur_dialog">对话框</string>
     <string name="reduce_blur_menu">菜单</string>
     <string name="reduce_blur_top_bar">顶栏</string>

@@ -374,6 +374,8 @@
     <string name="reduce_dynamic_blur">Minska dynamisk oskärpa</string>
     <string name="reduce_dynamic_blur_subtitle">Byter frostat glas mot solida fyllningar i hela appen</string>
     <string name="reduce_blur_bottom_bar">Nedre fält</string>
+    <string name="bubble_glass_alive">Håll glasbubblan levande</string>
+    <string name="bubble_glass_alive_subtitle">Urvalsbubblan behåller sin brytning även när bottenfältet är massivt</string>
     <string name="reduce_blur_dialog">Dialogrutor</string>
     <string name="reduce_blur_menu">Menyer</string>
     <string name="reduce_blur_top_bar">Övre fält</string>

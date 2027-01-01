@@ -249,6 +249,8 @@
     <string name="reduce_dynamic_blur">Zmniejsz rozmycie dynamiczne</string>
     <string name="reduce_dynamic_blur_subtitle">Zastępuje matowe szkło jednolitymi wypełnieniami w całej aplikacji</string>
     <string name="reduce_blur_bottom_bar">Dolny pasek</string>
+    <string name="bubble_glass_alive">Zachowaj żywą szklaną bańkę</string>
+    <string name="bubble_glass_alive_subtitle">Bańka wyboru zachowuje załamanie, nawet gdy dolny pasek jest jednolity</string>
     <string name="reduce_blur_dialog">Okna dialogowe</string>
     <string name="reduce_blur_menu">Menu</string>
     <string name="reduce_blur_top_bar">Górny pasek</string>

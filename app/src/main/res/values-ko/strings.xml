@@ -379,6 +379,8 @@
     <string name="reduce_dynamic_blur">동적 흐림 줄이기</string>
     <string name="reduce_dynamic_blur_subtitle">앱 전체의 반투명 유리 효과를 단색으로 교체합니다</string>
     <string name="reduce_blur_bottom_bar">하단 바</string>
+    <string name="bubble_glass_alive">유리 버블 살리기</string>
+    <string name="bubble_glass_alive_subtitle">하단 바가 솔리드여도 선택 버블의 굴절을 유지합니다</string>
     <string name="reduce_blur_dialog">대화 상자</string>
     <string name="reduce_blur_menu">메뉴</string>
     <string name="reduce_blur_top_bar">상단 바</string>

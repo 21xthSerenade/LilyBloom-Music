@@ -53,6 +53,11 @@ internal fun AppSettings.setReduceBlurBottomBarImpl(value: Boolean) {
     prefs.edit().putBoolean(KEY_REDUCE_BLUR_BOTTOM_BAR, value).apply()
 }
 
+internal fun AppSettings.setBubbleGlassAliveImpl(value: Boolean) {
+    bubbleGlassAlive.value = value
+    prefs.edit().putBoolean(KEY_BUBBLE_GLASS_ALIVE, value).apply()
+}
+
 internal fun AppSettings.setReduceBlurDialogImpl(value: Boolean) {
     reduceBlurDialog.value = value
     prefs.edit().putBoolean(KEY_REDUCE_BLUR_DIALOG, value).apply()

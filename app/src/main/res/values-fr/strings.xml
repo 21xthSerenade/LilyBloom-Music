@@ -247,6 +247,8 @@
     <string name="reduce_dynamic_blur">Réduire le flou dynamique</string>
     <string name="reduce_dynamic_blur_subtitle">Remplace le verre dépoli par des couleurs unies dans toute l\'application</string>
     <string name="reduce_blur_bottom_bar">Barre du bas</string>
+    <string name="bubble_glass_alive">Garder la bulle de verre vivante</string>
+    <string name="bubble_glass_alive_subtitle">La bulle de sélection conserve sa réfraction même quand la barre du bas est solide</string>
     <string name="reduce_blur_dialog">Boîtes de dialogue</string>
     <string name="reduce_blur_menu">Menus</string>
     <string name="reduce_blur_top_bar">Barre du haut</string>

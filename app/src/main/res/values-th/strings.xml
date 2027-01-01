@@ -258,6 +258,8 @@
     <string name="reduce_dynamic_blur">ลดเบลอแบบไดนามิก</string>
     <string name="reduce_dynamic_blur_subtitle">เปลี่ยนกระจกฝ้าเป็นพื้นทึบทั่วทั้งแอป</string>
     <string name="reduce_blur_bottom_bar">แถบล่าง</string>
+    <string name="bubble_glass_alive">ให้ฟองแก้วยังมีชีวิต</string>
+    <string name="bubble_glass_alive_subtitle">ฟองเลือกยังคงหักเหแสงแม้แถบด้านล่างจะเป็นสีทึบ</string>
     <string name="reduce_blur_dialog">กล่องโต้ตอบ</string>
     <string name="reduce_blur_menu">เมนู</string>
     <string name="reduce_blur_top_bar">แถบบน</string>
