@@ -212,7 +212,11 @@ internal class GlassPillMotion(
             }
         }
 
-        if (!dragging && (travelSettled || travelProgress() >= HANDOVER_START)) {
+        // A held press keeps the lens swollen in place; only travel
+        // that has settled hands the glass back to flat.
+        if (!dragging && travelActive &&
+            (travelSettled || travelProgress() >= HANDOVER_START)
+        ) {
             lifted = false
         }
         val liftTarget = if (lifted) 1.0 else 0.0
