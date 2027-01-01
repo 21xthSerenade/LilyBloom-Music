@@ -73,17 +73,6 @@ internal object MediaWidgetProgress {
                     .onSuccess { noteGlyph(id, isPlaying) }
             }
         }
-        val pillIds = runCatching {
-            manager.getAppWidgetIds(ComponentName(context, MediaWidgetPill::class.java))
-        }.getOrNull() ?: intArrayOf()
-        for (id in pillIds) {
-            if (glyphMatches(id, isPlaying)) continue
-            val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
-            views.setImageViewResource(R.id.widget_toggle, icon)
-            views.setContentDescription(R.id.widget_toggle, label)
-            runCatching { manager.partiallyUpdateAppWidget(id, views) }
-                .onSuccess { noteGlyph(id, isPlaying) }
-        }
     }
 
     // ---- the glyph gate ----
@@ -124,6 +113,7 @@ internal object MediaWidgetProgress {
             for (id in ids) {
                 anyWidget = true
                 val layout = MediaWidget.layoutOf(id) ?: continue
+                if (layout == R.layout.widget_art_circle) continue
                 val views = RemoteViews(context.packageName, layout)
                 views.setProgressBar(
                     R.id.widget_progress,
@@ -144,7 +134,7 @@ internal object MediaWidgetProgress {
                         ),
                     )
                 }
-                if (layout == R.layout.widget_media_large) {
+                if (layout == R.layout.widget_lyric_large) {
                     views.setTextViewText(
                         R.id.widget_elapsed,
                         MediaWidgetSnapshot.formatTime(snapshot.positionAt(now)),
@@ -153,26 +143,6 @@ internal object MediaWidgetProgress {
                 runCatching { manager.partiallyUpdateAppWidget(id, views) }
                     .onSuccess { if (glyphChanged) noteGlyph(id, snapshot.isPlaying) }
             }
-        }
-        val pillIds = runCatching {
-            manager.getAppWidgetIds(ComponentName(context, MediaWidgetPill::class.java))
-        }.getOrNull() ?: intArrayOf()
-        for (id in pillIds) {
-            anyWidget = true
-            if (glyphMatches(id, snapshot.isPlaying)) continue
-            val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
-            views.setImageViewResource(
-                R.id.widget_toggle,
-                MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
-            )
-            views.setContentDescription(
-                R.id.widget_toggle,
-                context.getString(
-                    MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
-                ),
-            )
-            runCatching { manager.partiallyUpdateAppWidget(id, views) }
-                .onSuccess { noteGlyph(id, snapshot.isPlaying) }
         }
         return anyWidget
     }

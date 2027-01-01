@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dotted waveform progress, light mode: played bars solid, rest dotted. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="line">
+            <stroke android:width="4dp" android:color="#40111318" android:dashWidth="2dp" android:dashGap="4dp" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="line">
+                <stroke android:width="6dp" android:color="#FF111318" android:dashWidth="2dp" android:dashGap="4dp" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>
