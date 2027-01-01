@@ -95,7 +95,15 @@ private fun paddedTimeline(
         return got
     }
     tailPad[count - 1] = take(TAIL_PAD_MS)
-    headPad[0] = take(minOf(HEAD_PAD_MS, segmentsIn[0].first.coerceAtLeast(0L)))
+    // The intro before the first line is kept whole when gaps are, so
+    // the opening plays from second zero instead of jumping in.
+    headPad[0] = take(
+        if (keepGapsWhole) {
+            segmentsIn[0].first.coerceAtLeast(0L)
+        } else {
+            minOf(HEAD_PAD_MS, segmentsIn[0].first.coerceAtLeast(0L))
+        },
+    )
     for (i in 0 until count - 1) {
         val gap = segmentsIn[i + 1].first - segmentsIn[i].second
         if ((keepGapsWhole || gap <= HEAD_PAD_MS + TAIL_PAD_MS) && gap <= budget) {
