@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -146,6 +147,11 @@ internal fun PlaybackOriginCaption(
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 shadow = shadow,
+                // Descenders (g, y, j) keep their tails.
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.None,
+                ),
             ),
             color = ink.copy(alpha = ink.alpha * 0.78f),
             maxLines = 1,
