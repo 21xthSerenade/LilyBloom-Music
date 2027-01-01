@@ -157,7 +157,7 @@ internal fun PhotoTab(
                     label = stringResource(R.string.poster_subject_blend),
                     checked = subjectBlend,
                     enabled = cutoutOn && !cutting,
-                    onCheckedChange = { onDesignChange(designNow.copy(subjectBlend = it)) },
+                    onCheckedChange = { onDesignChange(design.value.copy(subjectBlend = it)) },
                 )
                 if (subjectBlend && cutoutOn) {
                     SliderRow(
@@ -166,7 +166,7 @@ internal fun PhotoTab(
                         valueRange = 0f..1f,
                         neutralValue = 0.6f,
                         onValueChange = {
-                            onDesignChange(designNow.copy(subjectBlendAmount = it))
+                            onDesignChange(design.value.copy(subjectBlendAmount = it))
                         },
                     )
                 }
@@ -316,7 +316,7 @@ internal fun BackgroundTab(
             },
             selected = design.background,
         ) { picked ->
-            onDesignChange(design.copy(background = picked))
+            onDesignChange(designState.value.copy(background = picked))
             if (picked == PosterBackground.PHOTO && !hasBackgroundPhoto) {
                 onPickBackgroundPhoto()
             }
@@ -342,7 +342,7 @@ internal fun BackgroundTab(
                                 },
                                 shape = CircleShape,
                             )
-                            .clickable { onDesignChange(design.copy(customColor = colour)) },
+                            .clickable { onDesignChange(designState.value.copy(customColor = colour)) },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isSelected) {
@@ -359,14 +359,14 @@ internal fun BackgroundTab(
             SwitchRow(
                 label = stringResource(R.string.poster_bg_custom_gradient),
                 checked = design.customGradient,
-            ) { onDesignChange(design.copy(customGradient = it)) }
+            ) { onDesignChange(designState.value.copy(customGradient = it)) }
             if (design.customGradient) {
                 SliderRow(
                     label = stringResource(R.string.poster_bg_gradient_angle),
                     value = design.customGradientAngle,
                     valueRange = 0f..360f,
                     neutralValue = 0f,
-                ) { onDesignChange(design.copy(customGradientAngle = it)) }
+                ) { onDesignChange(designState.value.copy(customGradientAngle = it)) }
             }
         }
         ActionChip(
@@ -394,12 +394,12 @@ internal fun BackgroundTab(
             value = design.backgroundBlur,
             valueRange = 0f..1f,
             neutralValue = 0f,
-        ) { onDesignChange(design.copy(backgroundBlur = it)) }
+        ) { onDesignChange(designState.value.copy(backgroundBlur = it)) }
         SliderRow(
             label = stringResource(R.string.poster_bg_brightness),
             value = design.backgroundBrightness,
             valueRange = -1f..1f,
-        ) { onDesignChange(design.copy(backgroundBrightness = it)) }
+        ) { onDesignChange(designState.value.copy(backgroundBrightness = it)) }
     }
 }
 

@@ -107,6 +107,9 @@ internal fun CardStyleTab(
                 .ifEmpty { listOf(editing.videoId) }
     }
     fun update(change: (PosterCardTransform) -> PosterCardTransform) {
+        // Latest map at call time: the captured one resets the
+        // previous slider when the next one moves.
+        val transforms = cardTransforms.value
         val targets = bulkTargets()
         if (targets.size == 1) {
             onCardTransform(

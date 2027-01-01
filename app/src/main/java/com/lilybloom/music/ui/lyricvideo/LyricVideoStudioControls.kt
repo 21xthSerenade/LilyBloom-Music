@@ -318,7 +318,11 @@ internal fun SignedPercentSliderRow(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = onValueChange,
 ) {
-    var local by remember(value) { mutableStateOf(value) }
+    var local by remember { mutableStateOf(value) }
+    var dragging by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (!dragging && kotlin.math.abs(local - value) > 0.0001f) local = value
+    }
     val centre = (valueRange.start + valueRange.endInclusive) / 2f
     val half = (valueRange.endInclusive - valueRange.start) / 2f
     val percent = if (half > 0f) {
@@ -351,10 +355,14 @@ internal fun SignedPercentSliderRow(
         prismal = true,
             value = local,
             onValueChange = {
+                dragging = true
                 local = it
                 onValueChange(it)
             },
-            onValueChangeFinished = { onValueChangeFinished(local) },
+            onValueChangeFinished = {
+                dragging = false
+                onValueChangeFinished(local)
+            },
             valueRange = valueRange,
             zeroValue = if (valueRange.start < 0f && valueRange.endInclusive > 0f) 0f else null,
             bubbleLabel = if (percent > 0) "+$percent%" else "$percent%",
