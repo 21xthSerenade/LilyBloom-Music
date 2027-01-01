@@ -132,9 +132,21 @@ internal fun LyricVideoPainter.buildCodeAtoms():
         }
         val previousEnd = timed.getOrNull(lineIndex - 1)
             ?.lastOrNull()?.endMs ?: lineStart
-        val scaffoldWindowStart = maxOf(
-            previousEnd, lineStart - 650L,
-        ).coerceAtMost(lineStart - 120L)
+        // A long instrumental gap is typing time: the scaffold is typed
+        // across the whole gap and lands exactly as the lyric starts,
+        // instead of the caret idling at the previous line's end.
+        val gapMs = lineStart - previousEnd
+        val scaffoldWindowStart = if (gapMs > 1_200L) {
+            val duration = minOf(
+                gapMs,
+                scaffoldChars * CODE_OPENING_MS_PER_CHAR,
+            ).coerceAtLeast(650L)
+            lineStart - duration
+        } else {
+            maxOf(
+                previousEnd, lineStart - 650L,
+            ).coerceAtMost(lineStart - 120L)
+        }
         var scaffoldTyped = 0
         fun scaffoldWord(segment: CodeSegment): TimedWord {
             if (!timedLine) return TimedWord(segment.text, 0L, 0L)
