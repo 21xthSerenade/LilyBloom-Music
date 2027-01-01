@@ -8,6 +8,8 @@
  */
 package com.lilybloom.music.ui.components.floatingtabbar
 
+import com.styropyr0.prismal.sources.prismalGlassLayer
+
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -187,6 +189,16 @@ internal fun SharedTransitionScope.ExpandedTabs(
                         shape = shapes.tabBarShape
                     )
                     .clip(shapes.tabBarShape)
+                    .then(
+                        // Record the bar for the bubble lens even when the
+                        // bar body is static, so the bubble refracts the
+                        // solid bar and its tabs instead of an empty layer.
+                        if (glassPill && showPill && !pill.isFlat) {
+                            Modifier.prismalGlassLayer(barGlass)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .then(tabBarContentModifier())
                     .pressGlow(
                         strength = { pill.material },
