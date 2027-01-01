@@ -279,7 +279,7 @@ internal fun IslandStateStyleGroup(
             SegmentedControl(
                 options = IslandWaveformStyle.entries.map { stringResource(it.labelRes()) },
                 selectedIndex = IslandWaveformStyle.entries.indexOf(style.waveformStyle),
-                onSelect = {
+                onSelect = { selected ->
                     onStyle { it.copy(waveformStyle = IslandWaveformStyle.entries[selected]) }
                 },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
@@ -331,7 +331,7 @@ internal fun IslandStateStyleGroup(
                         stringResource(it.labelRes())
                     },
                     selectedIndex = IslandProgressStyle.entries.indexOf(style.progressStyle),
-                    onSelect = {
+                    onSelect = { selected ->
                         onStyle { it.copy(progressStyle = IslandProgressStyle.entries[selected]) }
                     },
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
