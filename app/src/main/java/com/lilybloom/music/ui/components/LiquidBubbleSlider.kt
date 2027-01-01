@@ -93,17 +93,24 @@ fun LiquidBubbleSlider(
             // Keyed on nothing: keying on value recreated the slider
             // mid-drag and killed the gesture under the finger.
             var localValue by remember { mutableFloatStateOf(value) }
+            var dragging by remember { androidx.compose.runtime.mutableStateOf(false) }
+            // While the finger is down the local value owns the thumb.
+            // Parents round, step, or lag their value, and syncing that
+            // back mid-drag reset the slider under the finger.
             androidx.compose.runtime.LaunchedEffect(value) {
-                if (localValue != value) localValue = value
+                if (!dragging && localValue != value) localValue = value
             }
             com.styropyr0.prismal.components.PrismalGlassSlider(
                 value = { localValue },
-                onValueChange = { localValue = it; onValueChange(it) },
+                onValueChange = { dragging = true; localValue = it; onValueChange(it) },
                 valueRange = valueRange,
                 visibilityThreshold = 0.001f,
                 chromaticAberration = 1.5f,
                 steps = steps,
-                onValueChangeFinished = onValueChangeFinished,
+                onValueChangeFinished = {
+                    dragging = false
+                    onValueChangeFinished?.invoke()
+                },
                 backdrop = prismalBackdrop,
                 accentColor = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
                     Color.Black
