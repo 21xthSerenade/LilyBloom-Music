@@ -327,6 +327,10 @@ internal enum class LyricVideoQuality(val shortSide: Int, val label: String, val
     P1080(1080, "1080p", 6_000_000),
 }
 
+/** The video lyric offset's ends, the same reach as the player's. */
+internal const val MIN_LYRIC_VIDEO_OFFSET_MS = -5_000
+internal const val MAX_LYRIC_VIDEO_OFFSET_MS = 5_000
+
 internal data class LyricVideoOptions(
     val style: LyricVideoStyle = LyricVideoStyle.FOCUS,
     val ratio: LyricVideoRatio = LyricVideoRatio.STORY,
@@ -358,6 +362,11 @@ internal data class LyricVideoOptions(
     val weight: LyricVideoWeight = LyricVideoWeight.BOLD,
     val quality: LyricVideoQuality = LyricVideoQuality.P1080,
     val duration: LyricVideoDuration = LyricVideoDuration.AUTO,
+    /**
+     * This video's own lyric offset: positive shows lyrics later,
+     * negative earlier. It never touches the player's global offset.
+     */
+    val lyricsOffsetMs: Int = 0,
     /** The listener's own length in seconds, when [duration] is CUSTOM. */
     val customDurationSeconds: Int = 20,
     val frameRate: LyricVideoFrameRate = LyricVideoFrameRate.FPS60,

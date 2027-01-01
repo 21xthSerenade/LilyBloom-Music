@@ -120,11 +120,15 @@ internal fun LyricVideoStudio(
     // pill.
     val exportSheetOpenState = remember(request) { mutableStateOf(false) }
     var exportSheetOpen by exportSheetOpenState
-    val timeline = remember(chosenLines, options.duration, options.customDurationSeconds) {
+    val timeline = remember(
+        chosenLines, options.duration, options.customDurationSeconds,
+        options.lyricsOffsetMs,
+    ) {
         lyricVideoTimeline(
             chosenLines,
             options.targetDurationMs,
             songDurationMs(request.song.durationText),
+            options.lyricsOffsetMs,
         )
     }
     val outputDurationMs = timeline?.durationMs ?: options.targetDurationMs ?: 10_000L
@@ -403,6 +407,7 @@ internal fun LyricVideoStudio(
                 LyricVideoTab.LYRICS -> LyricVideoLyricsTab(
                     haptics = haptics, sungLines = sungLines, chosenLines = chosenLines,
                     selectedState = selectedState, savedState = savedState,
+                    optionsState = optionsState,
                 )
 
                 LyricVideoTab.CARD_STYLE -> LyricVideoCardStyleTab(

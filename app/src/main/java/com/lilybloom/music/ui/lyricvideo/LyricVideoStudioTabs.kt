@@ -53,14 +53,25 @@ internal fun LyricVideoLyricsTab(
     chosenLines: List<LyricsShareLine>,
     selectedState: MutableState<Set<Int>>,
     savedState: MutableState<Boolean>,
+    optionsState: MutableState<LyricVideoOptions>,
 ) {
     var selected by selectedState
     var saved by savedState
+    var options by optionsState
     Text(
         text = stringResource(R.string.lyric_video_description),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+    )
+    LyricOffsetSliderRow(
+        offsetMs = options.lyricsOffsetMs,
+        onOffsetChange = { offset ->
+            if (offset != options.lyricsOffsetMs) {
+                options = options.copy(lyricsOffsetMs = offset)
+                saved = false
+            }
+        },
     )
     SectionLabel(stringResource(R.string.lyric_video_lines))
     Text(

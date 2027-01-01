@@ -19,6 +19,7 @@ import com.lilybloom.music.ui.lyricvideo.lyricVideoFontForCatalogId
 import com.lilybloom.music.ui.lyricvideo.TimedWord
 import com.lilybloom.music.ui.lyricvideo.activeLineIndex
 import com.lilybloom.music.ui.lyricvideo.codeDisplayLineIndex
+import com.lilybloom.music.ui.lyricvideo.formatLyricVideoOffset
 import com.lilybloom.music.ui.lyricvideo.timedWords
 import com.lilybloom.music.ui.player.LyricsShareLine
 import org.junit.Assert.assertEquals
@@ -244,6 +245,21 @@ class LyricVideoOptionsTest {
         assertEquals(12_300L, timeline?.segments?.last()?.second)
         assertEquals(8_450L, timeline?.durationMs)
         assertEquals(null, lyricVideoTimeline(emptyList(), targetDurationMs = null))
+    }
+
+    @Test fun videoOffsetIsItsOwnAndDelayedLyricsStillFinish() {
+        assertEquals(0, LyricVideoOptions().lyricsOffsetMs)
+        assertEquals("+1.2 s", formatLyricVideoOffset(1_200))
+        assertEquals("-0.3 s", formatLyricVideoOffset(-300))
+        val delayed = lyricVideoTimeline(
+            passage(), targetDurationMs = null, lyricsOffsetMs = 2_000,
+        )
+        assertEquals(14_300L, delayed?.durationMs)
+        assertEquals(14_300L, delayed?.segments?.last()?.second)
+        val advanced = lyricVideoTimeline(
+            passage(), targetDurationMs = null, lyricsOffsetMs = -2_000,
+        )
+        assertEquals(12_300L, advanced?.durationMs)
     }
 
     @Test fun songDurationParsesStatedLengths() {

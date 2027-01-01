@@ -9,7 +9,6 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.builtInTypeface
@@ -50,7 +49,7 @@ internal suspend fun lyricVideoPainter(
     }
     LyricVideoPainter(
         context, request, lines, options, darkTheme, sleeve, segments, preview,
-        lyricsOffsetMs = AppSettings.lyricsOffsetMs.value,
+        lyricsOffsetMs = options.lyricsOffsetMs,
     )
 }
 

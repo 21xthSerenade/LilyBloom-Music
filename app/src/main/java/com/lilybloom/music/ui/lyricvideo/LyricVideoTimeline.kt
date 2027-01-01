@@ -45,7 +45,7 @@ internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
     }
 }
 
-/** [lines] on the player's lyric-offset timeline. */
+/** [lines] on the video's own lyric-offset timeline. */
 internal fun shiftedLyricsShareLines(
     lines: List<LyricsShareLine>,
     offsetMs: Int,
@@ -163,8 +163,33 @@ internal fun lyricVideoTimeline(
     lines: List<LyricsShareLine>,
     targetDurationMs: Long?,
     songDurationMs: Long? = null,
+    lyricsOffsetMs: Int = 0,
 ): ShareTimeline? {
-    val timeline = shareTimeline(lines, maxMs = Long.MAX_VALUE / 4L, keepGapsWhole = true) ?: return null
+    val base = shareTimeline(lines, maxMs = Long.MAX_VALUE / 4L, keepGapsWhole = true) ?: return null
+    // Lyrics delayed by the offset still have to finish inside the
+    // video, so the last stretch of track runs on by that much.
+    val timeline = if (lyricsOffsetMs > 0 && targetDurationMs == null) {
+        val last = base.segments.lastOrNull()
+        val room = songDurationMs?.let { last?.let { seg -> (it - seg.second).coerceAtLeast(0L) } }
+        val extension = minOf(lyricsOffsetMs.toLong(), room ?: Long.MAX_VALUE)
+        if (last == null || extension <= 0L) {
+            base
+        } else {
+            ShareTimeline(
+                base.segments.dropLast(1) + (last.first to last.second + extension),
+                base.windows.mapIndexed { index, window ->
+                    if (index == base.windows.lastIndex) {
+                        LineWindow(window.line, window.fromUs, window.toUs + extension * 1000L)
+                    } else {
+                        window
+                    }
+                },
+                base.durationMs + extension,
+            )
+        }
+    } else {
+        base
+    }
     if (targetDurationMs == null || targetDurationMs == timeline.durationMs) return timeline
     if (targetDurationMs < timeline.durationMs) {
         val segments = mutableListOf<Pair<Long, Long>>()

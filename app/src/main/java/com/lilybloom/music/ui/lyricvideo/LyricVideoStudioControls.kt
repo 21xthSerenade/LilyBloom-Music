@@ -206,6 +206,78 @@ internal fun formatClockMs(ms: Long): String {
     }
 }
 
+/** "+1.2 s", "-0.3 s", "+0.0 s": the offset the way the player's sheet shows it. */
+internal fun formatLyricVideoOffset(offsetMs: Int): String {
+    val sign = if (offsetMs < 0) "-" else "+"
+    val abs = kotlin.math.abs(offsetMs)
+    return "$sign${abs / 1000}.${(abs % 1000) / 100} s"
+}
+
+/**
+ * The video's own lyric offset, slider only. Dragging moves the label;
+ * the value lands on release, when the preview rebuilds on the new
+ * timing. The player's global offset is never touched.
+ */
+@Composable
+internal fun LyricOffsetSliderRow(
+    offsetMs: Int,
+    onOffsetChange: (Int) -> Unit,
+) {
+    var local by remember(offsetMs) { mutableStateOf(offsetMs.toFloat()) }
+    val shownMs = (local / 100f).roundToInt() * 100
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.lyrics_offset),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = formatLyricVideoOffset(shownMs),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LiquidBubbleSlider(
+            prismal = true,
+            value = local,
+            onValueChange = { local = it },
+            onValueChangeFinished = {
+                onOffsetChange(
+                    ((local / 100f).roundToInt() * 100).coerceIn(
+                        MIN_LYRIC_VIDEO_OFFSET_MS,
+                        MAX_LYRIC_VIDEO_OFFSET_MS,
+                    ),
+                )
+            },
+            valueRange = MIN_LYRIC_VIDEO_OFFSET_MS.toFloat()..
+                MAX_LYRIC_VIDEO_OFFSET_MS.toFloat(),
+            zeroValue = 0f,
+            bubbleLabel = formatLyricVideoOffset(shownMs),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            listOf("-5 s", "0", "+5 s").forEach { tick ->
+                Text(
+                    text = tick,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** One non-time slider with its signed percent beside the label. */
 @Composable
 internal fun SignedPercentSliderRow(
