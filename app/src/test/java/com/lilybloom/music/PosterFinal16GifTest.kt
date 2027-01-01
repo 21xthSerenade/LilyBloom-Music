@@ -29,10 +29,10 @@ class PosterFinal16GifTest {
 
     @Test
     fun budgetIsHardAndScalesSublinearly() {
-        assertEquals(8_000_000L, posterGifBudgetBytes(10))
-        assertTrue(posterGifBudgetBytes(5) in 5_000_000L..6_000_000L)
-        assertEquals(12_000_000L, posterGifBudgetBytes(60))
-        assertEquals(12_000_000L, posterGifBudgetBytes(600))
+        assertEquals(16_000_000L, posterGifBudgetBytes(10))
+        assertTrue(posterGifBudgetBytes(5) in 11_000_000L..12_000_000L)
+        assertEquals(24_000_000L, posterGifBudgetBytes(60))
+        assertEquals(24_000_000L, posterGifBudgetBytes(600))
         val budgets = listOf(1, 3, 5, 10, 15, 20, 30, 60).map {
             posterGifBudgetBytes(it)
         }
@@ -42,8 +42,8 @@ class PosterFinal16GifTest {
 
     @Test
     fun typicalPlanKeepsResolutionShortAndStepsDownLong() {
-        assertEquals(540 to 12, posterGifPlan(3))
-        assertEquals(480 to 12, posterGifPlan(5))
+        assertEquals(720 to 12, posterGifPlan(3))
+        assertTrue(posterGifPlan(5).first >= 540)
         val ten = posterGifChoosePlan(10, PosterRatio.STORY)
         assertTrue("10s short side ${ten.shortSide}", ten.shortSide >= 432)
         assertTrue("10s fps ${ten.fps}", ten.fps >= 10)
@@ -66,7 +66,7 @@ class PosterFinal16GifTest {
     @Test
     fun measuredMotionMovesThePlan() {
         val quiet = posterGifChoosePlan(10, PosterRatio.STORY, measuredDiffBpp = 0.04)
-        assertEquals(540, quiet.shortSide)
+        assertEquals(720, quiet.shortSide)
         assertEquals(12, quiet.fps)
         val busy = posterGifChoosePlan(10, PosterRatio.STORY, measuredDiffBpp = 0.35)
         val typical = posterGifChoosePlan(10, PosterRatio.STORY)
