@@ -23,13 +23,16 @@ internal data class PosterSubjectCutout(
 /** The person in [photo] with the background removed, trimmed to their bounds. */
 internal suspend fun cutOutPerson(
     photo: Bitmap,
+    context: android.content.Context? = null,
     backgroundCleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? = null,
     precomputedSubject: Bitmap? = null,
 ): PosterSubjectCutout? {
     // Glass Stage passes the ormbg subject; ML Kit stays the fallback.
     val fromModel = precomputedSubject?.takeIf {
         it.width == photo.width && it.height == photo.height
-    } ?: runCatching { mlKitCutout(photo) }.getOrNull()
+    } ?: context?.let {
+        runCatching { mlKitCutout(it, photo) }.getOrNull()
+    }
     val separated = when {
         fromModel != null && hasSubject(fromModel) -> fromModel
         else -> withContext(Dispatchers.Default) {
@@ -157,11 +160,36 @@ internal fun hasSubject(bitmap: Bitmap): Boolean {
     return share in 0.02f..0.97f
 }
 
-private suspend fun mlKitCutout(photo: Bitmap): Bitmap? {
+private suspend fun mlKitCutout(
+    context: android.content.Context,
+    photo: Bitmap,
+): Bitmap? {
     val options = SubjectSegmenterOptions.Builder()
         .enableForegroundBitmap()
         .build()
     val segmenter = SubjectSegmentation.getClient(options)
+    // The model is unbundled: Play services downloads it, and requests
+    // before that download lands produce no result. Ask for the module
+    // explicitly and wait, instead of failing into the flood-fill.
+    val moduleReady = suspendCancellableCoroutine { continuation ->
+        val client = com.google.android.gms.common.moduleinstall
+            .ModuleInstall.getClient(context)
+        val request = com.google.android.gms.common.moduleinstall
+            .ModuleInstallRequest.newBuilder()
+            .addApi(segmenter)
+            .build()
+        client.installModules(request)
+            .addOnSuccessListener {
+                if (continuation.isActive) continuation.resume(true)
+            }
+            .addOnFailureListener {
+                if (continuation.isActive) continuation.resume(false)
+            }
+    }
+    if (!moduleReady) {
+        runCatching { segmenter.close() }
+        return null
+    }
     return try {
         suspendCancellableCoroutine { continuation ->
             segmenter.process(InputImage.fromBitmap(photo, 0))

@@ -187,7 +187,7 @@ internal fun startGlassStageDepth(
                     null
                 }
             val result = runCatching {
-                cutOutPerson(bitmap, cleaner, precomputedSubject = subject)
+                cutOutPerson(bitmap, context, cleaner, precomputedSubject = subject)
             }.getOrNull()
             if (generation != target.generation || !isActive) return@launch
             if (result != null) {

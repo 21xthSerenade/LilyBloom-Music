@@ -113,7 +113,7 @@ internal fun rememberPosterMediaPickers(
                     null
                 }
             val cut = cutOutPerson(
-                loaded, cleaner, precomputedSubject = subject,
+                loaded, context, cleaner, precomputedSubject = subject,
             )
             if (token != mediaToken) return@launch
             person = cut?.person
