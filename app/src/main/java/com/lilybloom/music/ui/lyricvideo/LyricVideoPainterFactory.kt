@@ -49,7 +49,7 @@ internal suspend fun lyricVideoPainter(
     }
     LyricVideoPainter(
         context, request, lines, options, darkTheme, sleeve, segments, preview,
-        lyricsOffsetMs = options.lyricsOffsetMs,
+        lyricsOffsetMs = options.painterLyricsOffsetMs,
     )
 }
 

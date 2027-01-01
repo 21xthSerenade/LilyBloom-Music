@@ -363,8 +363,9 @@ internal data class LyricVideoOptions(
     val quality: LyricVideoQuality = LyricVideoQuality.P1080,
     val duration: LyricVideoDuration = LyricVideoDuration.AUTO,
     /**
-     * This video's own lyric offset: positive shows lyrics later,
-     * negative earlier. It never touches the player's global offset.
+     * This video's own lyric offset, LRC convention: positive shows
+     * lyrics sooner, negative later. It never touches the player's
+     * global offset, whose sign runs the other way.
      */
     val lyricsOffsetMs: Int = 0,
     /** The listener's own length in seconds, when [duration] is CUSTOM. */
@@ -379,6 +380,9 @@ internal data class LyricVideoOptions(
     /** Where the mandatory LilyBloom Music watermark pill stands. */
     val watermarkPosition: WatermarkPosition = WatermarkPosition.BOTTOM_CENTER,
 ) {
+    /** The painter's delay-positive form of [lyricsOffsetMs]. */
+    val painterLyricsOffsetMs: Int get() = -lyricsOffsetMs
+
     /** The length asked for, or null when the passage sets it. */
     val targetDurationMs: Long?
         get() = when (duration) {

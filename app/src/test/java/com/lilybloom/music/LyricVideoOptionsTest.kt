@@ -249,6 +249,9 @@ class LyricVideoOptionsTest {
 
     @Test fun videoOffsetIsItsOwnAndDelayedLyricsStillFinish() {
         assertEquals(0, LyricVideoOptions().lyricsOffsetMs)
+        // LRC convention on the slider: + sooner, - later.
+        assertEquals(-1_200, LyricVideoOptions(lyricsOffsetMs = 1_200).painterLyricsOffsetMs)
+        assertEquals(1_200, LyricVideoOptions(lyricsOffsetMs = -1_200).painterLyricsOffsetMs)
         assertEquals("+1.2 s", formatLyricVideoOffset(1_200))
         assertEquals("-0.3 s", formatLyricVideoOffset(-300))
         val delayed = lyricVideoTimeline(

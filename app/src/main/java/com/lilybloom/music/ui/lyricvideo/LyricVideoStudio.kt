@@ -128,7 +128,7 @@ internal fun LyricVideoStudio(
             chosenLines,
             options.targetDurationMs,
             songDurationMs(request.song.durationText),
-            options.lyricsOffsetMs,
+            options.painterLyricsOffsetMs,
         )
     }
     val outputDurationMs = timeline?.durationMs ?: options.targetDurationMs ?: 10_000L
