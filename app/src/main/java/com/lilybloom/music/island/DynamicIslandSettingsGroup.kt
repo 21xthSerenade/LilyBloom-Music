@@ -28,7 +28,7 @@ internal fun IslandStateStyleGroup(
     subtitle: String,
     style: IslandStateStyle,
     isMini: Boolean,
-    onStyle: (IslandStateStyle) -> Unit,
+    onStyle: ((IslandStateStyle) -> IslandStateStyle) -> Unit,
     onReset: () -> Unit,
 ) {
     var showCustomColor by remember { mutableStateOf(false) }
@@ -84,7 +84,7 @@ internal fun IslandStateStyleGroup(
             style = style,
             onSelect = { preset ->
                 showGradientPopup = false
-                onStyle(style.copy(gradientPreset = preset))
+                onStyle { it.copy(gradientPreset = prese) })
             },
             onDismiss = { showGradientPopup = false },
         )
@@ -94,7 +94,7 @@ internal fun IslandStateStyleGroup(
             selected = style.lyricFont,
             onSelect = { font ->
                 showFontPopup = false
-                onStyle(style.copy(lyricFont = font))
+                onStyle { it.copy(lyricFont = fon) })
             },
             onDismiss = { showFontPopup = false },
         )
@@ -119,7 +119,7 @@ internal fun IslandStateStyleGroup(
                 if (color == DynamicIslandColor.CUSTOM) {
                     showCustomColor = true
                 } else {
-                    onStyle(style.copy(color = color))
+                    onStyle { it.copy(color = colo) })
                 }
             },
         )
@@ -129,7 +129,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_width_adjust),
             value = signedDp(style.widthAdjustDp),
             sliderValue = style.widthAdjustDp,
-            onSliderValue = { onStyle(style.copy(widthAdjustDp = it)) },
+            onSliderValue = { onStyle { it.copy(widthAdjustDp = i) }) },
             valueRange = DynamicIslandPreferences.MIN_WIDTH_ADJUST..
                 DynamicIslandPreferences.MAX_WIDTH_ADJUST,
             steps = 47,
@@ -141,7 +141,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_height_adjust),
             value = signedDp(style.heightAdjustDp),
             sliderValue = style.heightAdjustDp,
-            onSliderValue = { onStyle(style.copy(heightAdjustDp = it)) },
+            onSliderValue = { onStyle { it.copy(heightAdjustDp = i) }) },
             valueRange = DynamicIslandPreferences.MIN_HEIGHT_ADJUST..
                 DynamicIslandPreferences.MAX_HEIGHT_ADJUST,
             steps = 37,
@@ -157,7 +157,7 @@ internal fun IslandStateStyleGroup(
                 "${style.radiusDp.roundToInt()} dp"
             },
             sliderValue = style.radiusDp,
-            onSliderValue = { onStyle(style.copy(radiusDp = it)) },
+            onSliderValue = { onStyle { it.copy(radiusDp = i) }) },
             valueRange = -1f..DynamicIslandPreferences.MAX_RADIUS,
             steps = 48,
         )
@@ -166,7 +166,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_offset_x),
             value = signedDp(style.offsetXDp),
             sliderValue = style.offsetXDp,
-            onSliderValue = { onStyle(style.copy(offsetXDp = it)) },
+            onSliderValue = { onStyle { it.copy(offsetXDp = i) }) },
             valueRange = DynamicIslandPreferences.MIN_CAL_OFFSET_X..
                 DynamicIslandPreferences.MAX_CAL_OFFSET_X,
             steps = 63,
@@ -178,7 +178,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_offset_y),
             value = signedDp(style.offsetYDp),
             sliderValue = style.offsetYDp,
-            onSliderValue = { onStyle(style.copy(offsetYDp = it)) },
+            onSliderValue = { onStyle { it.copy(offsetYDp = i) }) },
             valueRange = DynamicIslandPreferences.MIN_CAL_OFFSET_Y..
                 DynamicIslandPreferences.MAX_CAL_OFFSET_Y,
             steps = 39,
@@ -190,7 +190,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_opacity),
             value = "${(style.opacity * 100).roundToInt()}%",
             sliderValue = style.opacity,
-            onSliderValue = { onStyle(style.copy(opacity = it)) },
+            onSliderValue = { onStyle { it.copy(opacity = i) }) },
             valueRange = DynamicIslandPreferences.MIN_OPACITY..1f,
             steps = 12,
         )
@@ -198,7 +198,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_liquid_glass),
             subtitle = stringResource(R.string.dynamic_island_liquid_glass_subtitle),
             checked = style.liquidGlass,
-            onCheckedChange = { onStyle(style.copy(liquidGlass = it)) },
+            onCheckedChange = { onStyle { it.copy(liquidGlass = i) }) },
         )
         if (!isMini) {
             SettingsRow(
@@ -216,7 +216,7 @@ internal fun IslandStateStyleGroup(
             )
             GradientSwatches(
                 style = style,
-                onSelect = { preset -> onStyle(style.copy(gradientPreset = preset)) },
+                onSelect = { preset -> onStyle { it.copy(gradientPreset = prese) }) },
             )
             if (style.gradientPreset != IslandGradientPreset.NONE) {
                 SettingsRow(
@@ -243,7 +243,7 @@ internal fun IslandStateStyleGroup(
                     title = stringResource(R.string.island_gradient_intensity),
                     value = "${(style.gradientIntensity * 100).roundToInt()}%",
                     sliderValue = style.gradientIntensity,
-                    onSliderValue = { onStyle(style.copy(gradientIntensity = it)) },
+                    onSliderValue = { onStyle { it.copy(gradientIntensity = i) }) },
                     valueRange = 0f..1f,
                     steps = 19,
                 )
@@ -269,26 +269,26 @@ internal fun IslandStateStyleGroup(
         SegmentedControl(
             options = IslandShape.entries.map { stringResource(it.labelRes()) },
             selectedIndex = IslandShape.entries.indexOf(style.shape),
-            onSelect = { onStyle(style.copy(shape = IslandShape.entries[it])) },
+            onSelect = { onStyle { it.copy(shape = IslandShape.entries[it) }) },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
         )
         RowDivider()
         SettingsSubRow(
             title = stringResource(R.string.dynamic_island_show_artwork),
             checked = style.showArtwork,
-            onCheckedChange = { onStyle(style.copy(showArtwork = it)) },
+            onCheckedChange = { onStyle { it.copy(showArtwork = i) }) },
         )
         SettingsSubRow(
             title = stringResource(R.string.dynamic_island_show_waveform),
             checked = style.showWaveform,
-            onCheckedChange = { onStyle(style.copy(showWaveform = it)) },
+            onCheckedChange = { onStyle { it.copy(showWaveform = i) }) },
         )
         if (style.showWaveform) {
             SegmentedControl(
                 options = IslandWaveformStyle.entries.map { stringResource(it.labelRes()) },
                 selectedIndex = IslandWaveformStyle.entries.indexOf(style.waveformStyle),
                 onSelect = {
-                    onStyle(style.copy(waveformStyle = IslandWaveformStyle.entries[it]))
+                    onStyle { it.copy(waveformStyle = IslandWaveformStyle.entries[it) })
                 },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
             )
@@ -297,7 +297,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_show_lyrics),
             subtitle = stringResource(R.string.dynamic_island_show_lyrics_subtitle),
             checked = style.showLyric,
-            onCheckedChange = { onStyle(style.copy(showLyric = it)) },
+            onCheckedChange = { onStyle { it.copy(showLyric = i) }) },
         )
         if (style.showLyric) {
             SettingsRow(
@@ -311,7 +311,7 @@ internal fun IslandStateStyleGroup(
                 title = stringResource(R.string.dynamic_island_lyric_font_size),
                 value = "${style.lyricFontSizeSp.roundToInt()} sp",
                 sliderValue = style.lyricFontSizeSp,
-                onSliderValue = { onStyle(style.copy(lyricFontSizeSp = it)) },
+                onSliderValue = { onStyle { it.copy(lyricFontSizeSp = i) }) },
                 valueRange = DynamicIslandPreferences.MIN_LYRIC_FONT_SP..
                     DynamicIslandPreferences.MAX_LYRIC_FONT_SP,
                 steps = 17,
@@ -320,18 +320,18 @@ internal fun IslandStateStyleGroup(
         SettingsSubRow(
             title = stringResource(R.string.dynamic_island_show_title),
             checked = style.showTitle,
-            onCheckedChange = { onStyle(style.copy(showTitle = it)) },
+            onCheckedChange = { onStyle { it.copy(showTitle = i) }) },
         )
         if (!isMini) {
             SettingsSubRow(
                 title = stringResource(R.string.dynamic_island_show_artist),
                 checked = style.showArtist,
-                onCheckedChange = { onStyle(style.copy(showArtist = it)) },
+                onCheckedChange = { onStyle { it.copy(showArtist = i) }) },
             )
             SettingsSubRow(
                 title = stringResource(R.string.dynamic_island_show_progress),
                 checked = style.showProgress,
-                onCheckedChange = { onStyle(style.copy(showProgress = it)) },
+                onCheckedChange = { onStyle { it.copy(showProgress = i) }) },
             )
             if (style.showProgress) {
                 SegmentedControl(
@@ -340,7 +340,7 @@ internal fun IslandStateStyleGroup(
                     },
                     selectedIndex = IslandProgressStyle.entries.indexOf(style.progressStyle),
                     onSelect = {
-                        onStyle(style.copy(progressStyle = IslandProgressStyle.entries[it]))
+                        onStyle { it.copy(progressStyle = IslandProgressStyle.entries[it) })
                     },
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                 )
@@ -348,7 +348,7 @@ internal fun IslandStateStyleGroup(
             SettingsSubRow(
                 title = stringResource(R.string.dynamic_island_show_transport),
                 checked = style.showTransport,
-                onCheckedChange = { onStyle(style.copy(showTransport = it)) },
+                onCheckedChange = { onStyle { it.copy(showTransport = i) }) },
             )
         }
         RowDivider()
@@ -362,7 +362,7 @@ internal fun IslandStateStyleGroup(
             value = "${style.animationDurationMs} ms",
             sliderValue = style.animationDurationMs.toFloat(),
             onSliderValue = {
-                onStyle(style.copy(animationDurationMs = it.roundToInt()))
+                onStyle { it.copy(animationDurationMs = it.roundToInt() })
             },
             valueRange = DynamicIslandPreferences.MIN_ANIMATION_DURATION_MS.toFloat()..
                 DynamicIslandPreferences.MAX_ANIMATION_DURATION_MS.toFloat(),
@@ -373,7 +373,7 @@ internal fun IslandStateStyleGroup(
             title = stringResource(R.string.dynamic_island_animation_elasticity),
             value = "${(style.animationElasticity * 100).roundToInt()}%",
             sliderValue = style.animationElasticity,
-            onSliderValue = { onStyle(style.copy(animationElasticity = it)) },
+            onSliderValue = { onStyle { it.copy(animationElasticity = i) }) },
             valueRange = 0f..1f,
             steps = 19,
         )

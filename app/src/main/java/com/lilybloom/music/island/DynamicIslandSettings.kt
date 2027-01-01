@@ -374,8 +374,10 @@ internal fun DynamicIslandSettingsSection() {
             subtitle = stringResource(R.string.dynamic_island_mini_subtitle),
             style = settings.mini,
             isMini = true,
-            onStyle = { style ->
-                DynamicIslandPreferences.update(context) { it.copy(mini = style) }
+            onStyle = { transform ->
+                DynamicIslandPreferences.update(context) {
+                    it.copy(mini = transform(it.mini))
+                }
             },
             onReset = {
                 DynamicIslandPreferences.update(context) {
@@ -388,8 +390,10 @@ internal fun DynamicIslandSettingsSection() {
             subtitle = stringResource(R.string.dynamic_island_expanded_subtitle),
             style = settings.expanded,
             isMini = false,
-            onStyle = { style ->
-                DynamicIslandPreferences.update(context) { it.copy(expanded = style) }
+            onStyle = { transform ->
+                DynamicIslandPreferences.update(context) {
+                    it.copy(expanded = transform(it.expanded))
+                }
             },
             onReset = {
                 DynamicIslandPreferences.update(context) {
