@@ -127,19 +127,23 @@ internal fun LyricVideoPainter.buildCodeAtoms():
                 segment.text, start, maxOf(end, start + 1L),
             )
         }
-        val scaffoldChars = scaffoldRows.flatMap { it.segments }.sumOf {
+        // The opening of this line is everything typed before its first
+        // lyric word: the scaffold rows and the prefix on the lyric row.
+        // A long instrumental gap is typing time for that whole opening,
+        // landing exactly as the lyric starts, instead of the caret
+        // idling at the previous line's end and the opening appearing
+        // under the lyric all at once.
+        val openingSegments = scaffoldRows.flatMap { it.segments } + prefix
+        val openingTotalChars = openingSegments.sumOf {
             it.text.length + if (it.spaceBefore) 1 else 0
         }
         val previousEnd = timed.getOrNull(lineIndex - 1)
             ?.lastOrNull()?.endMs ?: lineStart
-        // A long instrumental gap is typing time: the scaffold is typed
-        // across the whole gap and lands exactly as the lyric starts,
-        // instead of the caret idling at the previous line's end.
         val gapMs = lineStart - previousEnd
-        val scaffoldWindowStart = if (gapMs > 1_200L) {
+        val openingWindowStart = if (gapMs > 1_200L) {
             val duration = minOf(
                 gapMs,
-                scaffoldChars * CODE_OPENING_MS_PER_CHAR,
+                openingTotalChars * CODE_OPENING_MS_PER_CHAR,
             ).coerceAtLeast(650L)
             lineStart - duration
         } else {
@@ -147,17 +151,17 @@ internal fun LyricVideoPainter.buildCodeAtoms():
                 previousEnd, lineStart - 650L,
             ).coerceAtMost(lineStart - 120L)
         }
-        var scaffoldTyped = 0
-        fun scaffoldWord(segment: CodeSegment): TimedWord {
+        var openingTyped = 0
+        fun openingSegmentWord(segment: CodeSegment): TimedWord {
             if (!timedLine) return TimedWord(segment.text, 0L, 0L)
             val chars = segment.text.length +
                 if (segment.spaceBefore) 1 else 0
-            val span = (lineStart - scaffoldWindowStart).coerceAtLeast(1L)
-            val start = scaffoldWindowStart +
-                span * scaffoldTyped / scaffoldChars.coerceAtLeast(1)
-            scaffoldTyped += chars
-            val end = scaffoldWindowStart +
-                span * scaffoldTyped / scaffoldChars.coerceAtLeast(1)
+            val span = (lineStart - openingWindowStart).coerceAtLeast(1L)
+            val start = openingWindowStart +
+                span * openingTyped / openingTotalChars.coerceAtLeast(1)
+            openingTyped += chars
+            val end = openingWindowStart +
+                span * openingTyped / openingTotalChars.coerceAtLeast(1)
             return TimedWord(segment.text, start, maxOf(end, start + 1L))
         }
         scaffoldRows.forEach { row ->
@@ -169,7 +173,7 @@ internal fun LyricVideoPainter.buildCodeAtoms():
                         if (lineIndex == 0) {
                             openingWord(segment)
                         } else {
-                            scaffoldWord(segment)
+                            openingSegmentWord(segment)
                         },
                         lyricWordIndex = -1,
                     )
@@ -183,15 +187,7 @@ internal fun LyricVideoPainter.buildCodeAtoms():
                 if (lineIndex == 0) {
                     openingWord(segment)
                 } else {
-                    val start = if (timedLine) {
-                        lineStart + index * 35L
-                    } else {
-                        0L
-                    }
-                    TimedWord(
-                        segment.text, start,
-                        if (timedLine) start + 140L else 0L,
-                    )
+                    openingSegmentWord(segment)
                 },
                 lyricWordIndex = -1,
             )
