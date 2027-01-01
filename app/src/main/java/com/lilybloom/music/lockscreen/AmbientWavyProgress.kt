@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.ProgressBar
@@ -43,6 +44,13 @@ internal class AmbientWavyProgress(context: Context) :
             field = value
             invalidate()
         }
+
+    /** Called with the 0..1 fraction when a scrub is released. */
+    var onSeekFraction: ((Float) -> Unit)? = null
+
+    /** A finger is dragging the bar; the tick must not overwrite it. */
+    var scrubbing: Boolean = false
+        private set
 
     /** Wave stroke in dp, following the style's progress thickness. */
     var strokeDp: Float = 3.2f
@@ -142,6 +150,44 @@ internal class AmbientWavyProgress(context: Context) :
         }
         paint.color = activeColorArgb
         canvas.drawPath(wavePath, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (onSeekFraction == null || max <= 0) return super.onTouchEvent(event)
+        val fraction = ((event.x - paddingLeft) /
+            (width - paddingLeft - paddingRight).coerceAtLeast(1))
+            .coerceIn(0f, 1f)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                scrubbing = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+                progress = (fraction * max).toInt()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!scrubbing) return false
+                progress = (fraction * max).toInt()
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!scrubbing) return false
+                scrubbing = false
+                progress = (fraction * max).toInt()
+                onSeekFraction?.invoke(fraction)
+                performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                scrubbing = false
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {

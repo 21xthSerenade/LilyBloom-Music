@@ -66,7 +66,7 @@ internal fun AmbientActivity.tickImpl() {
     date.text = AmbientStyleRender.dateText(style, nowDate)
     updateBattery(nowDate)
     val now = SystemClock.elapsedRealtime()
-    progress.progress = displayed.progressAt(now)
+    if (!progress.scrubbing) progress.progress = displayed.progressAt(now)
     elapsed.text = if (displayed.durationMs > 0L) {
         MediaWidgetSnapshot.formatTime(displayed.positionAt(now))
     } else {

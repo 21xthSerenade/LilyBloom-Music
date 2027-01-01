@@ -172,17 +172,8 @@ internal fun AmbientActivity.arrangeProgressRow(ios: Boolean, shown: Boolean) {
     listOf(elapsed, duration, progress).forEach { view ->
         (view.parent as? ViewGroup)?.removeView(view)
     }
-    val progressHeight = dp(
-        if (ios) {
-            18
-        } else {
-            when (style.progressStyle) {
-                AmbientProgressStyle.THIN -> 2
-                AmbientProgressStyle.THICK -> 7
-                else -> 4
-            }
-        },
-    )
+    // Tall enough to grab: the wave draws centred, thickness is strokeDp.
+    val progressHeight = dp(28)
     (progressRow.layoutParams as LinearLayout.LayoutParams).topMargin =
         dp(if (ios) 10 else 18)
     progressRow.visibility = if (shown) View.VISIBLE else View.GONE

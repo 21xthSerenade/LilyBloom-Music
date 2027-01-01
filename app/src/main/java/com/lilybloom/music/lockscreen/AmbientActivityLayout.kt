@@ -91,8 +91,9 @@ internal fun AmbientActivity.buildLayout(): View {
         progressDrawable = getDrawable(R.drawable.widget_progress_ambient)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(4),
+            dp(28),
         )
+        onSeekFraction = { fraction -> transport.seekFraction(fraction) }
     }
     elapsed = timeLabel(Gravity.START)
     duration = timeLabel(Gravity.END)
@@ -321,6 +322,6 @@ internal fun AmbientActivity.transportButton(icon: Int, description: Int, action
         val pad = dp(sizeDp / 4)
         setPadding(pad, pad, pad, pad)
         setOnClickListener {
-            runCatching { MediaWidgetActions.pendingIntent(this@transportButton, action).send() }
+            onTransport(action)
         }
     }

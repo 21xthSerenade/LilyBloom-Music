@@ -42,6 +42,7 @@ class AmbientActivity : Activity() {
 
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     internal val handler = Handler(Looper.getMainLooper())
+    internal val transport = AmbientTransport(this)
 
     internal lateinit var background: ImageView
     internal lateinit var clock: TextView
@@ -268,6 +269,7 @@ class AmbientActivity : Activity() {
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
             )
         }
+        transport.connect()
         setContentView(buildLayout())
         hideSystemBars()
         applyStyle()
@@ -340,6 +342,7 @@ class AmbientActivity : Activity() {
         AmbientPreferences.prefs(this)
             .unregisterOnSharedPreferenceChangeListener(ambientPrefsListener)
         runCatching { unregisterReceiver(unlockReceiver) }
+        transport.release()
         scope.cancel()
         super.onDestroy()
     }
