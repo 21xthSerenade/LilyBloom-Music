@@ -373,57 +373,6 @@ internal fun LyricVideoPainter.drawCodeEditor(
                 fun drawContent() {
                     drawNeighbours()
                     drawBridgePreviousLine()
-                    val flipY = lyricRowTop + lyricRowH + codeSize * 0.16f
-                    val reflectBottom =
-                        min(codeAreaBottom, flipY + lyricRowH * 0.5f)
-                    // The reflection is a faint alpha-0.13 echo; in the preview it cost
-                    // a second full active-line draw every frame.
-                    if (!preview && reflectBottom > flipY + codeSize * 0.2f) {
-                        canvas.save()
-                        canvas.clipRect(
-                            -width * 2f, flipY,
-                            width * 3f, reflectBottom,
-                        )
-                        canvas.translate(0f, 2f * flipY)
-                        canvas.scale(1f, -1f)
-                        drawLineRows(
-                            canvas, active,
-                            codeRows.getOrElse(active) { emptyList() },
-                            codeSize,
-                            centreX = width / 2f, bottomY = activeTop,
-                            positionMs = revealMs, alphaScale = 0.13f,
-                            anchorBottom = false,
-                            colourOverride = Color.WHITE,
-                            leftX = codeLineLeftX(active),
-                            motionOverride = activeMotion,
-                            mono = true,
-                            codeAtoms = codeAtoms.getOrElse(active) {
-                                emptyList()
-                            },
-                            codeBlurRadius = if (preview) {
-                                0f
-                            } else {
-                                codeSize * 0.055f
-                            },
-                            codeCaretOverlay = false,
-                        )
-                        canvas.restore()
-                        shapePaint.style = Paint.Style.FILL
-                        val strips = 3
-                        for (strip in 0 until strips) {
-                            val stripTop = flipY +
-                                (reflectBottom - flipY) * strip / strips
-                            val stripBottom = flipY +
-                                (reflectBottom - flipY) * (strip + 1) / strips
-                            shapePaint.color = ColorUtils.setAlphaComponent(
-                                0xFF0B0F16.toInt(), 60 + strip * 65,
-                            )
-                            canvas.drawRect(
-                                -width * 2f, stripTop,
-                                width * 3f, stripBottom, shapePaint,
-                            )
-                        }
-                    }
                     lineNumbers(canvas, active, activeTop, 255, revealMs)
                     if (revealMs == null || active > 0 ||
                         openingStartMs == null ||
