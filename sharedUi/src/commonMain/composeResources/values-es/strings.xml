@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">Letra no disponible</string>
     <string name="lyrics_offset">Desfase de la letra</string>
-    <string name="lyrics_offset_description">Los valores positivos muestran la letra más tarde</string>
+    <string name="lyrics_offset_description">Los valores positivos muestran la letra antes</string>
     <string name="lyrics_offset_reset">Restablecer</string>
     <string name="lyrics_provider_current">Proveedor actual</string>
     <string name="lyrics_provider_fetching">Obteniendo letra…</string>

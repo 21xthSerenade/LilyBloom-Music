@@ -46,13 +46,16 @@ const val LYRIC_WORD_LEAD_MS = 0L
 /** Extra line lead beyond the word clock, for line selection. */
 const val LYRIC_LINE_LEAD_BEYOND_WORD_MS = LYRIC_LINE_LEAD_MS - LYRIC_WORD_LEAD_MS
 
-/** Position the word sweep and motion staging read. */
+/**
+ * Position the word sweep and motion staging read. The offset follows
+ * the LRC convention: positive shows lyrics sooner, negative later.
+ */
 fun lyricWordPositionMs(positionMs: Long, offsetMs: Int): Long =
-    (positionMs - offsetMs.toLong()).coerceAtLeast(0L)
+    (positionMs + offsetMs.toLong()).coerceAtLeast(0L)
 
-/** Position line selection reads. */
+/** Position line selection reads, same LRC offset convention. */
 fun lyricLinePositionMs(positionMs: Long, offsetMs: Int): Long =
-    (positionMs - offsetMs.toLong()).coerceAtLeast(0L)
+    (positionMs + offsetMs.toLong()).coerceAtLeast(0L)
 
 /** A line takes over at its own start, never early. */
 fun lyricLineLeadMs(previousStartMs: Long?, startMs: Long): Long = 0L

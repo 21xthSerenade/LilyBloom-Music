@@ -264,8 +264,21 @@ internal fun AppSettings.readAll() {
         prefs.getBoolean(KEY_GLASS_STAGE_LIQUID_PANELS, false)
     progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
     lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
-    lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
+    // The offset sign used to run against the LRC convention
+    // (positive delayed); flip the stored value once so the same
+    // slider position keeps the same timing under the new sign.
+    val storedOffsetMs = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
         .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+    lyricsOffsetMs.value = if (prefs.getBoolean(KEY_LYRICS_OFFSET_LRC_SIGN, false)) {
+        storedOffsetMs
+    } else {
+        (-storedOffsetMs).also { flipped ->
+            prefs.edit()
+                .putInt(KEY_LYRICS_OFFSET_MS, flipped)
+                .putBoolean(KEY_LYRICS_OFFSET_LRC_SIGN, true)
+                .apply()
+        }
+    }
     lyricMotionStyle.value =
         LyricMotionStyle.fromName(prefs.getString(KEY_LYRIC_MOTION_STYLE, null))
     lyricCodeTiltPercent.value = prefs.getInt(

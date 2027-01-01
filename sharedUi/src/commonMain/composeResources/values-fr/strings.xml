@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">Paroles non disponibles</string>
     <string name="lyrics_offset">Décalage des paroles</string>
-    <string name="lyrics_offset_description">Les valeurs positives affichent les paroles plus tard</string>
+    <string name="lyrics_offset_description">Les valeurs positives affichent les paroles plus tôt</string>
     <string name="lyrics_offset_reset">Réinitialiser</string>
     <string name="lyrics_provider_current">Source actuelle</string>
     <string name="lyrics_provider_fetching">Récupération des paroles…</string>

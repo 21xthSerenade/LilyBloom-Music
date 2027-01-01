@@ -86,7 +86,7 @@
     </string-array>
     <string name="lyrics_not_available">الكلمات غير متاحة</string>
     <string name="lyrics_offset">إزاحة كلمات الأغنية</string>
-    <string name="lyrics_offset_description">القيم الموجبة تعرض الكلمات لاحقًا</string>
+    <string name="lyrics_offset_description">القيم الموجبة تعرض الكلمات مبكرًا</string>
     <string name="lyrics_offset_reset">إعادة ضبط</string>
     <string name="lyrics_provider_current">المقدم الحالي</string>
     <string name="lyrics_provider_fetching">جارٍ جلب الكلمات…</string>

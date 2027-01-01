@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">Không có lời bài hát</string>
     <string name="lyrics_offset">Độ lệch lời bài hát</string>
-    <string name="lyrics_offset_description">Giá trị dương hiển thị lời bài hát muộn hơn</string>
+    <string name="lyrics_offset_description">Giá trị dương hiển thị lời bài hát sớm hơn</string>
     <string name="lyrics_offset_reset">Đặt lại</string>
     <string name="lyrics_provider_current">Nguồn hiện tại</string>
     <string name="lyrics_provider_fetching">Đang tải lời bài hát…</string>

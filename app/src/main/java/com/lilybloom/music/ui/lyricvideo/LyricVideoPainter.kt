@@ -34,7 +34,7 @@ internal class LyricVideoPainter(
     initialSegments: List<Pair<Long, Long>>,
     /** The studio preview rather than the export: the same painter and the same timing. */
     internal val preview: Boolean = false,
-    /** The video's own lyric offset: positive delays, negative advances. */
+    /** The video's own lyric offset: positive advances, negative delays. */
     lyricsOffsetMs: Int = 0,
 ) : ShareFramePainter {
 

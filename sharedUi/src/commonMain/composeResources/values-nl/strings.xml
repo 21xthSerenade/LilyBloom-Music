@@ -86,7 +86,7 @@
     </string-array>
     <string name="lyrics_not_available">Songtekst niet beschikbaar</string>
     <string name="lyrics_offset">Offset songtekst</string>
-    <string name="lyrics_offset_description">Positieve waarden tonen songtekst later</string>
+    <string name="lyrics_offset_description">Positieve waarden tonen songtekst eerder</string>
     <string name="lyrics_offset_reset">Resetten</string>
     <string name="lyrics_provider_current">Huidige aanbieder</string>
     <string name="lyrics_provider_fetching">Songtekst ophalen…</string>

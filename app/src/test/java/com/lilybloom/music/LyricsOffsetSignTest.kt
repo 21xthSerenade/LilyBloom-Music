@@ -20,25 +20,25 @@ import com.lilybloom.music.ui.player.LyricsShareLine
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** One offset sign everywhere: positive delays, negative advances. */
+/** One offset sign everywhere, LRC convention: positive advances, negative delays. */
 class LyricsOffsetSignTest {
 
-    @Test fun positiveOffsetDelaysEverySurfaceClock() {
-        assertEquals(8_500L, adjustedLyricsPositionMs(10_000L, 1_500))
+    @Test fun positiveOffsetAdvancesEverySurfaceClock() {
+        assertEquals(11_500L, adjustedLyricsPositionMs(10_000L, 1_500))
     }
 
-    @Test fun negativeOffsetAdvancesEverySurfaceClock() {
-        assertEquals(11_500L, adjustedLyricsPositionMs(10_000L, -1_500))
-        assertEquals(0L, adjustedLyricsPositionMs(500L, 1_500))
+    @Test fun negativeOffsetDelaysEverySurfaceClock() {
+        assertEquals(8_500L, adjustedLyricsPositionMs(10_000L, -1_500))
+        assertEquals(0L, adjustedLyricsPositionMs(500L, -1_500))
     }
 
     @Test fun zeroHouseShiftEverywhere() {
         // Source timestamps as-is: only the listener offset moves anything.
         assertEquals(10_000L, lyricLinePositionMs(10_000L, 0))
         assertEquals(10_000L, lyricWordPositionMs(10_000L, 0))
-        assertEquals(8_500L, lyricLinePositionMs(10_000L, 1_500))
-        assertEquals(8_500L, lyricWordPositionMs(10_000L, 1_500))
-        assertEquals(11_500L, lyricWordPositionMs(10_000L, -1_500))
+        assertEquals(11_500L, lyricLinePositionMs(10_000L, 1_500))
+        assertEquals(11_500L, lyricWordPositionMs(10_000L, 1_500))
+        assertEquals(8_500L, lyricWordPositionMs(10_000L, -1_500))
     }
 
     @Test fun lineActivatesAtItsOwnStart() {
@@ -106,8 +106,8 @@ class LyricsOffsetSignTest {
         ),
     )
 
-    @Test fun positiveOffsetDelaysLyricVideoStamps() {
-        val shifted = shiftedLyricsShareLines(passage(), offsetMs = 1_500)
+    @Test fun negativeOffsetDelaysLyricVideoStamps() {
+        val shifted = shiftedLyricsShareLines(passage(), offsetMs = -1_500)
         assertEquals(5_500L, shifted[0].startMs)
         assertEquals(9_500L, shifted[0].endMs)
         assertEquals(5_500L, shifted[0].timing?.timeMs)
@@ -124,8 +124,8 @@ class LyricsOffsetSignTest {
         assertEquals(1, activeLineIndex(shifted, 10_500L))
     }
 
-    @Test fun negativeOffsetAdvancesLyricVideoStamps() {
-        val shifted = shiftedLyricsShareLines(passage(), offsetMs = -1_500)
+    @Test fun positiveOffsetAdvancesLyricVideoStamps() {
+        val shifted = shiftedLyricsShareLines(passage(), offsetMs = 1_500)
         assertEquals(2_500L, shifted[0].startMs)
         assertEquals(7_500L, shifted[1].startMs)
         assertEquals(0, activeLineIndex(shifted, 7_499L))

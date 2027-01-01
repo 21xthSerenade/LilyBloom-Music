@@ -202,6 +202,9 @@ internal const val KEY_LYRICS_BLUR = "lyrics_blur"
 
 internal const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
 
+/** Set once the stored offset has been flipped to the LRC sign. */
+internal const val KEY_LYRICS_OFFSET_LRC_SIGN = "lyrics_offset_lrc_sign"
+
 internal const val KEY_LYRIC_MOTION_STYLE = "lyric_motion_style"
 
 internal const val KEY_LYRIC_CODE_TILT_PERCENT = "lyric_code_tilt_percent"

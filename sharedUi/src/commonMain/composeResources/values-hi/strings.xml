@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">लिरिक्स उपलब्ध नहीं हैं</string>
     <string name="lyrics_offset">बोलों का ऑफ़सेट</string>
-    <string name="lyrics_offset_description">धनात्मक मान बोल बाद में दिखाते हैं</string>
+    <string name="lyrics_offset_description">धनात्मक मान बोल पहले दिखाते हैं</string>
     <string name="lyrics_offset_reset">रीसेट करें</string>
     <string name="lyrics_provider_current">मौजूदा प्रदाता</string>
     <string name="lyrics_provider_fetching">लिरिक्स लाए जा रहे हैं…</string>

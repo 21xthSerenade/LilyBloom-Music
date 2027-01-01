@@ -255,7 +255,7 @@ internal fun glassLyricFrameDelayMs(
 ): Long {
     // Lyric activation back into the playing cut, then wall-clock wait.
     val activationPositionMs = lyricPlayingPositionMs(
-        nextActivationMs + lyricsOffsetMs, mapping,
+        nextActivationMs - lyricsOffsetMs, mapping,
     )
     val waitMs = activationPositionMs - positionMs - windowMs
     if (waitMs <= 0L) return 0L
@@ -340,7 +340,7 @@ internal fun glassLyricSeekFraction(
 ): Float = if (durationMs <= 0L) {
     0f
 } else {
-    (lyricPlayingPositionMs(timeMs + offsetMs, mapping).toFloat() / durationMs)
+    (lyricPlayingPositionMs(timeMs - offsetMs, mapping).toFloat() / durationMs)
         .coerceIn(0f, 1f)
 }
 

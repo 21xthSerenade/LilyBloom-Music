@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">Текст недоступен</string>
     <string name="lyrics_offset">Смещение текста</string>
-    <string name="lyrics_offset_description">Положительные значения показывают текст позже</string>
+    <string name="lyrics_offset_description">Положительные значения показывают текст раньше</string>
     <string name="lyrics_offset_reset">Сбросить</string>
     <string name="lyrics_provider_current">Текущий источник</string>
     <string name="lyrics_provider_fetching">Загрузка текста…</string>

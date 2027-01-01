@@ -84,7 +84,7 @@
     </string-array>
     <string name="lyrics_not_available">가사를 사용할 수 없음</string>
     <string name="lyrics_offset">가사 오프셋</string>
-    <string name="lyrics_offset_description">양수로 설정하면 가사가 더 늦게 표시됩니다</string>
+    <string name="lyrics_offset_description">양수로 설정하면 가사가 더 일찍 표시됩니다</string>
     <string name="lyrics_offset_reset">재설정</string>
     <string name="lyrics_provider_current">현재 제공자</string>
     <string name="lyrics_provider_fetching">가사를 가져오는 중…</string>

@@ -86,7 +86,7 @@
     </string-array>
     <string name="lyrics_not_available">Låttext inte tillgänglig</string>
     <string name="lyrics_offset">Textförskjutning</string>
-    <string name="lyrics_offset_description">Positiva värden visar låttexten senare</string>
+    <string name="lyrics_offset_description">Positiva värden visar låttexten tidigare</string>
     <string name="lyrics_offset_reset">Återställ</string>
     <string name="lyrics_provider_current">Nuvarande leverantör</string>
     <string name="lyrics_provider_fetching">Hämtar låttext…</string>

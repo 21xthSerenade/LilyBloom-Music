@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">暂无歌词</string>
     <string name="lyrics_offset">歌词偏移</string>
-    <string name="lyrics_offset_description">正值会使歌词显示得更晚</string>
+    <string name="lyrics_offset_description">正值会使歌词显示得更早</string>
     <string name="lyrics_offset_reset">重置</string>
     <string name="lyrics_provider_current">当前来源</string>
     <string name="lyrics_provider_fetching">正在获取歌词…</string>
