@@ -1134,6 +1134,8 @@
 
 
     <string name="lyrics_offset">Songtext-Offset</string>
+    <string name="decrease_lyrics_offset">Songtext-Offset verringern</string>
+    <string name="increase_lyrics_offset">Songtext-Offset erhöhen</string>
 
 
 

@@ -1155,6 +1155,8 @@
 
 
     <string name="lyrics_offset">Décalage des paroles</string>
+    <string name="decrease_lyrics_offset">Réduire le décalage des paroles</string>
+    <string name="increase_lyrics_offset">Augmenter le décalage des paroles</string>
 
 
 

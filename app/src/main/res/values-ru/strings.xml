@@ -1190,6 +1190,8 @@
 
 
     <string name="lyrics_offset">Смещение текста</string>
+    <string name="decrease_lyrics_offset">Уменьшить смещение текста</string>
+    <string name="increase_lyrics_offset">Увеличить смещение текста</string>
 
 
 

@@ -1113,6 +1113,8 @@
 
 
     <string name="lyrics_offset">歌詞偏移</string>
+    <string name="decrease_lyrics_offset">減少歌詞偏移</string>
+    <string name="increase_lyrics_offset">增加歌詞偏移</string>
 
 
 

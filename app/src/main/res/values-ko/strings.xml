@@ -46,6 +46,8 @@
     <string name="shuffle">셔플</string>
     <string name="more">더보기</string>
     <string name="lyrics_offset">가사 오프셋</string>
+    <string name="decrease_lyrics_offset">가사 오프셋 줄이기</string>
+    <string name="increase_lyrics_offset">가사 오프셋 늘리기</string>
     <string name="auto_liked">좋아요 표시한 음악</string>
     <string name="auto_login_title">휴대전화에서 YouTube에 로그인하세요</string>
     <string name="auto_login_subtitle">로그인하려면 휴대전화에서 LilyBloom Music를 여세요</string>

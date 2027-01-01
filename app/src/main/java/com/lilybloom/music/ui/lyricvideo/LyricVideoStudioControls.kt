@@ -97,6 +97,7 @@ import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.LiquidBubbleSlider
+import com.lilybloom.music.ui.haptics.Haptics
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
@@ -220,6 +221,7 @@ internal fun formatLyricVideoOffset(offsetMs: Int): String {
  */
 @Composable
 internal fun LyricOffsetSliderRow(
+    haptics: Haptics,
     offsetMs: Int,
     onOffsetChange: (Int) -> Unit,
 ) {
@@ -246,25 +248,54 @@ internal fun LyricOffsetSliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        LiquidBubbleSlider(
-            prismal = true,
-            value = local,
-            onValueChange = { local = it },
-            onValueChangeFinished = {
-                onOffsetChange(
-                    ((local / 100f).roundToInt() * 100).coerceIn(
-                        MIN_LYRIC_VIDEO_OFFSET_MS,
-                        MAX_LYRIC_VIDEO_OFFSET_MS,
-                    ),
-                )
-            },
-            valueRange = MIN_LYRIC_VIDEO_OFFSET_MS.toFloat()..
-                MAX_LYRIC_VIDEO_OFFSET_MS.toFloat(),
-            zeroValue = 0f,
-            bubbleLabel = formatLyricVideoOffset(shownMs),
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StepButton(
+                Icons.Rounded.Remove,
+                stringResource(R.string.decrease_lyrics_offset),
+            ) {
+                haptics.play(Haptic.Tap)
+                val next = (shownMs - 100).coerceAtLeast(
+                    MIN_LYRIC_VIDEO_OFFSET_MS,
+                )
+                local = next.toFloat()
+                onOffsetChange(next)
+            }
+            LiquidBubbleSlider(
+                prismal = true,
+                value = local,
+                onValueChange = { local = it },
+                onValueChangeFinished = {
+                    onOffsetChange(
+                        ((local / 100f).roundToInt() * 100).coerceIn(
+                            MIN_LYRIC_VIDEO_OFFSET_MS,
+                            MAX_LYRIC_VIDEO_OFFSET_MS,
+                        ),
+                    )
+                },
+                valueRange = MIN_LYRIC_VIDEO_OFFSET_MS.toFloat()..
+                    MAX_LYRIC_VIDEO_OFFSET_MS.toFloat(),
+                zeroValue = 0f,
+                bubbleLabel = formatLyricVideoOffset(shownMs),
+                modifier = Modifier.weight(1f),
+            )
+            StepButton(
+                Icons.Rounded.Add,
+                stringResource(R.string.increase_lyrics_offset),
+            ) {
+                haptics.play(Haptic.Tap)
+                val next = (shownMs + 100).coerceAtMost(
+                    MAX_LYRIC_VIDEO_OFFSET_MS,
+                )
+                local = next.toFloat()
+                onOffsetChange(next)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             listOf("-5 s", "0", "+5 s").forEach { tick ->

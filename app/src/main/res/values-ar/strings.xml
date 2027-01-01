@@ -55,6 +55,8 @@
     <string name="shuffle">تشغيل عشوائي</string>
     <string name="more">المزيد</string>
     <string name="lyrics_offset">إزاحة كلمات الأغنية</string>
+    <string name="decrease_lyrics_offset">تقليل إزاحة الكلمات</string>
+    <string name="increase_lyrics_offset">زيادة إزاحة الكلمات</string>
     <string name="automix_overview">نظرة عامة على Automix</string>
     <string name="auto_liked">الأغاني المعجب بها</string>
     <string name="auto_login_title">سجّل الدخول إلى YouTube على هاتفك</string>

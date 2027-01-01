@@ -1123,6 +1123,8 @@
 
 
     <string name="lyrics_offset">Offset dei testi</string>
+    <string name="decrease_lyrics_offset">Riduci l\'offset dei testi</string>
+    <string name="increase_lyrics_offset">Aumenta l\'offset dei testi</string>
 
 
 

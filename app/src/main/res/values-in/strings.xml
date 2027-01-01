@@ -1143,6 +1143,8 @@
 
 
     <string name="lyrics_offset">Offset lirik</string>
+    <string name="decrease_lyrics_offset">Kurangi offset lirik</string>
+    <string name="increase_lyrics_offset">Tambah offset lirik</string>
 
 
 

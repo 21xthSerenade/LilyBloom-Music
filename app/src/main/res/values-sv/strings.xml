@@ -51,6 +51,8 @@
     <string name="shuffle">Blanda</string>
     <string name="more">Mer</string>
     <string name="lyrics_offset">Textförskjutning</string>
+    <string name="decrease_lyrics_offset">Minska textförskjutning</string>
+    <string name="increase_lyrics_offset">Öka textförskjutning</string>
     <string name="auto_liked">Gillade låtar</string>
     <string name="auto_login_title">Logga in på YouTube på din telefon</string>
     <string name="auto_login_subtitle">Öppna LilyBloom Music på din telefon för att logga in</string>

@@ -65,6 +65,7 @@ internal fun LyricVideoLyricsTab(
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
     )
     LyricOffsetSliderRow(
+        haptics = haptics,
         offsetMs = options.lyricsOffsetMs,
         onOffsetChange = { offset ->
             if (offset != options.lyricsOffsetMs) {

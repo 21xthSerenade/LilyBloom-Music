@@ -887,6 +887,8 @@
     <string name="listen_together_top_bar_fallback">สำรอง · %1$s</string>
 
     <string name="lyrics_offset">ค่าชดเชยเนื้อเพลง</string>
+    <string name="decrease_lyrics_offset">ลดค่าชดเชยเนื้อเพลง</string>
+    <string name="increase_lyrics_offset">เพิ่มค่าชดเชยเนื้อเพลง</string>
 
 
 

@@ -1134,6 +1134,8 @@
 
 
     <string name="lyrics_offset">बोलों का ऑफ़सेट</string>
+    <string name="decrease_lyrics_offset">बोलों का ऑफ़सेट घटाएँ</string>
+    <string name="increase_lyrics_offset">बोलों का ऑफ़सेट बढ़ाएँ</string>
 
 
 

@@ -51,6 +51,8 @@
     <string name="shuffle">Shuffelen</string>
     <string name="more">Meer</string>
     <string name="lyrics_offset">Offset songtekst</string>
+    <string name="decrease_lyrics_offset">Offset songtekst verlagen</string>
+    <string name="increase_lyrics_offset">Offset songtekst verhogen</string>
     <string name="automix_overview">Automix-overzicht</string>
     <string name="auto_liked">Nummers die je leuk vindt</string>
     <string name="auto_login_title">Log in op YouTube op je telefoon</string>

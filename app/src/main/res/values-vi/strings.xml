@@ -879,6 +879,8 @@
     <string name="subscriptions">Đã đăng ký</string>
 
     <string name="lyrics_offset">Độ lệch lời bài hát</string>
+    <string name="decrease_lyrics_offset">Giảm độ lệch lời bài hát</string>
+    <string name="increase_lyrics_offset">Tăng độ lệch lời bài hát</string>
 
 
 

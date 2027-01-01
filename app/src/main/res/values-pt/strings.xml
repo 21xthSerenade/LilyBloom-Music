@@ -1159,6 +1159,8 @@
 
 
     <string name="lyrics_offset">Deslocamento da letra</string>
+    <string name="decrease_lyrics_offset">Diminuir deslocamento da letra</string>
+    <string name="increase_lyrics_offset">Aumentar deslocamento da letra</string>
 
 
 

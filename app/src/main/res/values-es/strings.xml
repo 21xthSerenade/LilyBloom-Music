@@ -1126,6 +1126,8 @@
 
 
     <string name="lyrics_offset">Desfase de la letra</string>
+    <string name="decrease_lyrics_offset">Reducir el desfase de la letra</string>
+    <string name="increase_lyrics_offset">Aumentar el desfase de la letra</string>
 
 
 

@@ -1180,6 +1180,8 @@
 
 
     <string name="lyrics_offset">Przesunięcie tekstu</string>
+    <string name="decrease_lyrics_offset">Zmniejsz przesunięcie tekstu</string>
+    <string name="increase_lyrics_offset">Zwiększ przesunięcie tekstu</string>
 
 
 
