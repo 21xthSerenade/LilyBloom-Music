@@ -409,19 +409,33 @@ private fun VolumeRow(routeKey: Any) {
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(12.dp))
-        ThinSlider(
-            value = level,
-            onValueChange = {
-                dragging = true
-                level = it
-                system.set(it)
-            },
-            onValueChangeFinished = { dragging = false },
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
-            activeColor = Color(0xFF34C759),
-            modifier = Modifier.weight(1f),
-        )
+        val volumeRenderer = LocalVolumeGlassSliderRenderer.current
+        if (volumeRenderer != null) {
+            volumeRenderer(
+                level,
+                { dragging = true; level = it; system.set(it) },
+                { dragging = false },
+                Color.White,
+                Color.White.copy(alpha = 0.26f),
+                false,
+                Modifier.weight(1f),
+            )
+        } else {
+            ThinSlider(
+                value = level,
+                onValueChange = {
+                    dragging = true
+                    level = it
+                    system.set(it)
+                },
+                onValueChangeFinished = { dragging = false },
+                idleHeight = 6.dp,
+                activeHeight = 10.dp,
+                activeColor = Color.White.copy(alpha = 0.92f),
+                showThumb = false,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
