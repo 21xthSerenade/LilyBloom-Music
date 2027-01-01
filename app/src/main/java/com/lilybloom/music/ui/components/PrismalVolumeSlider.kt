@@ -20,7 +20,7 @@ import com.lilybloom.music.ui.player.vibrantChrome
 
 /** Prismal volume slider; the empty track colour-dodges into the artwork. */
 val prismalVolumeSliderRenderer: VolumeGlassSliderRenderer =
-    { value, onValueChange, onValueChangeFinished, accentColor, trackColor, vibrantTrack, modifier ->
+    { value, onValueChange, onValueChangeFinished, accentColor, trackColor, vibrantTrack, modifier, showIdleThumb ->
         val backdrop = com.styropyr0.prismal.sources.emptyGlassSource()
         var localValue by remember { mutableFloatStateOf(value) }
         androidx.compose.runtime.LaunchedEffect(value) {
@@ -42,6 +42,7 @@ val prismalVolumeSliderRenderer: VolumeGlassSliderRenderer =
                 valueRange = 0f..1f,
                 visibilityThreshold = 0.001f,
                 chromaticAberration = 1.5f,
+                showIdleThumb = showIdleThumb,
                 onValueChangeFinished = onValueChangeFinished,
                 backdrop = backdrop,
                 accentColor = accentColor,
