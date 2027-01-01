@@ -147,6 +147,10 @@ function applyTheme(mode, save = true) {
   document.querySelectorAll('[data-theme-option]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.themeOption === mode));
   });
+  document.querySelectorAll('[data-eclipse-toggle]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(theme === 'dark'));
+    button.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  });
   if (save) { try { localStorage.setItem('lilybloom-theme', mode); } catch {} }
 }
 
@@ -156,6 +160,10 @@ applyLanguage(root.dataset.languageMode || 'auto', false);
 document.querySelectorAll('[data-theme-option]').forEach((button) => {
   button.addEventListener('click', () => applyTheme(button.dataset.themeOption));
 });
+document.querySelectorAll('[data-eclipse-toggle]').forEach((button) => {
+  button.addEventListener('click', () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+});
+
 document.querySelectorAll('[data-language-select]').forEach((select) => {
   select.addEventListener('change', () => applyLanguage(select.value));
 });

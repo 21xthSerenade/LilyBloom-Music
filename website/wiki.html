@@ -59,11 +59,9 @@
             <option value="ja">日本語</option>
           </select>
         </label>
-        <div class="segmented theme-control" role="group" aria-label="Theme">
-          <button type="button" data-theme-option="system" data-ui="system">System</button>
-          <button type="button" data-theme-option="light" data-ui="light">Light</button>
-          <button type="button" data-theme-option="dark" data-ui="dark">Dark</button>
-        </div>
+        <button class="eclipse-toggle" type="button" data-eclipse-toggle aria-label="Switch to dark theme" aria-pressed="false" title="Theme">
+          <span class="eclipse-track" aria-hidden="true"><span class="eclipse-stars"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="eclipse-sun"></span><span class="eclipse-moon"></span></span>
+        </button>
         <a class="button button-secondary button-small" href="/" data-ui="home">Home</a>
         <a class="button button-primary button-small" href="/#download" data-ui="download">Download</a>
       </div>
@@ -104,6 +102,11 @@
     </div>
 
     <footer class="wiki-footer">
+      <div class="segmented footer-theme" role="group" aria-label="Theme">
+          <button type="button" data-theme-option="system" data-ui="system">System</button>
+          <button type="button" data-theme-option="light" data-ui="light">Light</button>
+          <button type="button" data-theme-option="dark" data-ui="dark">Dark</button>
+        </div>
       <span>LilyBloom Music · Your sound in bloom.</span>
       <div>
         <a href="/">Home</a>
