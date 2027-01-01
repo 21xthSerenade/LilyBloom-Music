@@ -84,7 +84,7 @@ internal fun AmbientActivity.applyStyle() {
     val progressShown = style.showProgress &&
         style.progressStyle != AmbientProgressStyle.HIDDEN
     arrangeProgressRow(ios, progressShown)
-    progress.wavyEnabled = ios
+    progress.wavyEnabled = true
     progress.activeColorArgb = style.accentColorArgb
     progress.inactiveColorArgb = withAlpha(text, 0.32f)
     progress.strokeDp = when (style.progressStyle) {

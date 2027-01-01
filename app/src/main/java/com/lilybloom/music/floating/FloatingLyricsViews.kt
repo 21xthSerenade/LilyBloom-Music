@@ -84,8 +84,19 @@ internal class FloatingSeekView(context: Context) : View(context) {
         canvas.drawLine(left, centreY, right, centreY, paint)
         val centreX = SliderGeometry.centre(width.toFloat(), fraction, knob)
         if (fraction > 0f) {
+            // Wavy like the player scrubber, same wavelength and amplitude
+            // as the ambient progress bar.
             paint.color = progressColor
-            canvas.drawLine(left, centreY, centreX, centreY, paint)
+            val wavelength = 34f * density
+            val amplitude = 2.4f * density
+            val path = android.graphics.Path()
+            var x = left
+            path.moveTo(x, centreY + amplitude * kotlin.math.sin((x - left) / wavelength * 6.2831855f))
+            while (x < centreX) {
+                x = (x + 6f).coerceAtMost(centreX)
+                path.lineTo(x, centreY + amplitude * kotlin.math.sin((x - left) / wavelength * 6.2831855f))
+            }
+            canvas.drawPath(path, paint)
         }
         val lightTheme = (0.2126f * Color.red(thumbColor) + 0.7152f * Color.green(thumbColor) +
             0.0722f * Color.blue(thumbColor)) / 255f < 0.5f

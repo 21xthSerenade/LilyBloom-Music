@@ -271,7 +271,7 @@ internal fun AmbientCustomizeView.renderPreview() {
             val bar = AmbientWavyProgress(context).apply {
                 max = 1000
                 progress = 450
-                wavyEnabled = ios
+                wavyEnabled = true
                 waveActive = false
                 amplitudeScale = 0.45f
                 activeColorArgb = s.accentColorArgb
