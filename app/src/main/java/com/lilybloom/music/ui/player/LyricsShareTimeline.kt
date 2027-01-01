@@ -35,6 +35,8 @@ internal fun shareTimeline(
     maxMs: Long = MAX_SHARE_MS,
     /** Keep instrumental gaps whole instead of cutting them. */
     keepGapsWhole: Boolean = false,
+    /** Keep the intro before the first line whole; defaults to [keepGapsWhole]. */
+    keepIntroWhole: Boolean = keepGapsWhole,
 ): ShareTimeline? {
     val segments = mutableListOf<Pair<Long, Long>>()
     val windows = mutableListOf<LineWindow>()
@@ -73,7 +75,7 @@ internal fun shareTimeline(
         }
     }
     if (windows.isEmpty()) return null
-    return paddedTimeline(segments, windows, cursor, maxMs, keepGapsWhole)
+    return paddedTimeline(segments, windows, cursor, maxMs, keepGapsWhole, keepIntroWhole)
 }
 
 /** Air around every stretch the timeline cuts. */
@@ -83,6 +85,7 @@ private fun paddedTimeline(
     durationMs: Long,
     maxMs: Long,
     keepGapsWhole: Boolean = false,
+    keepIntroWhole: Boolean = keepGapsWhole,
 ): ShareTimeline {
     val count = segmentsIn.size
     val headPad = LongArray(count)
@@ -98,7 +101,7 @@ private fun paddedTimeline(
     // The intro before the first line is kept whole when gaps are, so
     // the opening plays from second zero instead of jumping in.
     headPad[0] = take(
-        if (keepGapsWhole) {
+        if (keepIntroWhole) {
             segmentsIn[0].first.coerceAtLeast(0L)
         } else {
             minOf(HEAD_PAD_MS, segmentsIn[0].first.coerceAtLeast(0L))

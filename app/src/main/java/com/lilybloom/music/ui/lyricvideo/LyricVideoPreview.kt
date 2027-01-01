@@ -194,7 +194,7 @@ internal fun LyricVideoPreview(
                 val dtMs = if (lastFrame == 0L) {
                     0f
                 } else {
-                    ((frame - lastFrame) / 1_000_000f).coerceIn(0f, 50f)
+                    ((frame - lastFrame) / 1_000_000f).coerceIn(0f, 250f)
                 }
                 lastFrame = frame
                 if (positionState.longValue != lastWrittenMs) {
@@ -252,11 +252,14 @@ internal fun LyricVideoPreview(
                                 val predicted = displayedMs + dtMs
                                 val error = sample - predicted
                                 displayedMs = when {
-                                    error > 240f -> sample.toFloat()
+                                    // Behind the audio by more than a
+                                    // blink: snap, or the typing falls
+                                    // further behind every heavy frame.
+                                    error > 120f -> sample.toFloat()
                                     error < -240f -> displayedMs
                                     else -> maxOf(
                                         displayedMs,
-                                        predicted + error * 0.25f,
+                                        predicted + error * 0.5f,
                                     )
                                 }
                             }

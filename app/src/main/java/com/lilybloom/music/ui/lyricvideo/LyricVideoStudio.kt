@@ -122,13 +122,14 @@ internal fun LyricVideoStudio(
     var exportSheetOpen by exportSheetOpenState
     val timeline = remember(
         chosenLines, options.duration, options.customDurationSeconds,
-        options.lyricsOffsetMs,
+        options.lyricsOffsetMs, selected,
     ) {
         lyricVideoTimeline(
             chosenLines,
             options.targetDurationMs,
             songDurationMs(request.song.durationText),
             options.lyricsOffsetMs,
+            firstLineSelected = 0 in selected,
         )
     }
     val outputDurationMs = timeline?.durationMs ?: options.targetDurationMs ?: 10_000L

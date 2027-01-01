@@ -164,8 +164,16 @@ internal fun lyricVideoTimeline(
     targetDurationMs: Long?,
     songDurationMs: Long? = null,
     lyricsOffsetMs: Int = 0,
+    firstLineSelected: Boolean = true,
 ): ShareTimeline? {
-    val base = shareTimeline(lines, maxMs = Long.MAX_VALUE / 4L, keepGapsWhole = true) ?: return null
+    // The whole intro only plays when the first line is picked; a
+    // mid-song selection jumps straight to its first line instead of
+    // singing from second zero through everything before it.
+    val base = shareTimeline(
+        lines, maxMs = Long.MAX_VALUE / 4L,
+        keepGapsWhole = true,
+        keepIntroWhole = firstLineSelected,
+    ) ?: return null
     // Lyrics delayed by the offset still have to finish inside the
     // video, so the last stretch of track runs on by that much.
     val timeline = if (lyricsOffsetMs < 0 && targetDurationMs == null) {
