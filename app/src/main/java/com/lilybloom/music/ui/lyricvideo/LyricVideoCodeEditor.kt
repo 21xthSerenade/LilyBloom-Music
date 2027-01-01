@@ -163,23 +163,6 @@ internal fun LyricVideoPainter.drawCodeEditor(
                     width * 2f, codeAreaBottom,
                 )
                 shapePaint.style = Paint.Style.FILL
-                if (bandVisible) {
-                    shapePaint.color = 0x59161B22.toInt()
-                    target.drawRect(
-                        panel.left + 2f, lyricRowTop - codeSize * 0.16f,
-                        width * 2f, lyricRowTop + lyricRowH - codeSize * 0.10f,
-                        shapePaint,
-                    )
-                    shapePaint.color = codeTokenColor(
-                        language, CodeTokenKind.FUNCTION,
-                    )
-                    target.drawRect(
-                        panel.left + 2f, lyricRowTop - codeSize * 0.16f,
-                        panel.left + 2f + (unit * 0.004f).coerceAtLeast(2f),
-                        lyricRowTop + lyricRowH - codeSize * 0.10f,
-                        shapePaint,
-                    )
-                }
                 val indentW = codeIndentWidth(codeSize)
                 val guideW = (unit * 0.0016f).coerceAtLeast(1f)
                 shapePaint.color = 0xFF21262D.toInt()
