@@ -39,11 +39,9 @@ internal fun codeOpeningTypingWindow(
 ): Pair<Long, Long>? {
     val gap = firstLyricMs - segmentStartMs
     if (gap < CODE_OPENING_MIN_GAP_MS || openingChars <= 0) return null
-    val duration = minOf(
-        gap,
-        openingChars * CODE_OPENING_MS_PER_CHAR,
-    ).coerceAtLeast(CODE_OPENING_MIN_GAP_MS)
-    return (firstLyricMs - duration) to firstLyricMs
+    // The whole intro is typing time, from its first moment to the
+    // first lyric, so the screen is never idle while music plays.
+    return segmentStartMs to firstLyricMs
 }
 
 /** Shortest silence worth typing the opener into, past the head pad. */

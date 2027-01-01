@@ -140,12 +140,12 @@ internal fun LyricVideoPainter.buildCodeAtoms():
         val previousEnd = timed.getOrNull(lineIndex - 1)
             ?.lastOrNull()?.endMs ?: lineStart
         val gapMs = lineStart - previousEnd
+        // Typing starts the moment the instrumental does and spreads
+        // across the whole gap, so the opening is finished before the
+        // lyric enters and the screen never sits idle mid-gap. A short
+        // gap keeps the old quick window just before the line.
         val openingWindowStart = if (gapMs > 1_200L) {
-            val duration = minOf(
-                gapMs,
-                openingTotalChars * CODE_OPENING_MS_PER_CHAR,
-            ).coerceAtLeast(650L)
-            lineStart - duration
+            previousEnd
         } else {
             maxOf(
                 previousEnd, lineStart - 650L,
