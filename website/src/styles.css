@@ -285,13 +285,13 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .download-layout{display:grid;grid-template-columns:1.25fr .55fr;gap:clamp(2.5rem,7vw,7rem);align-items:start}
 .release-line{display:inline-flex;gap:.5rem;color:var(--faint);font-size:.72rem;margin-left:.4rem}
 .download-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
-.download-card{position:relative;padding:1.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);transition:border-color .3s,box-shadow .3s;will-change:transform}
+.download-card{position:relative;display:flex;flex-direction:column;height:100%;padding:1.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);transition:border-color .3s,box-shadow .3s;will-change:transform}
 .download-card.recommended{border-color:var(--border-strong);box-shadow:var(--shadow)}
 .download-card .mono{font-size:.65rem;color:var(--faint)}
 .download-card h3{font-size:3rem;margin:.4rem 0}
 .download-card p{color:var(--muted);min-height:52px}
 .recommend-badge{position:absolute;right:1rem;top:1rem;background:var(--inverse);color:var(--inverse-text);border-radius:999px;padding:.35rem .65rem;font-size:.72rem;font-weight:700}
-.file-meta{display:flex;gap:.8rem;color:var(--faint);font-size:.65rem;margin:1.2rem 0}
+.file-meta{display:flex;gap:.8rem;color:var(--faint);font-size:.65rem;margin:auto 0 1.2rem;padding-top:1.2rem}
 .other-builds{margin-top:1rem;border:1px solid var(--border);border-radius:24px;background:var(--surface);overflow:hidden}
 .other-builds>button{width:100%;min-height:64px;border:0;background:transparent;padding:1rem 1.25rem;display:flex;justify-content:space-between;align-items:center;font-weight:700}
 .other-panel{border-top:1px solid var(--border)}
