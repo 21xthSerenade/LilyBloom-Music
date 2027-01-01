@@ -188,16 +188,27 @@ addEventListener('scroll', updateChrome, { passive: true });
 addEventListener('resize', updateChrome);
 updateChrome();
 
+function closeMenu() {
+  menuButton.setAttribute('aria-expanded', 'false');
+  mobileMenu.hidden = true;
+}
 menuButton.addEventListener('click', () => {
   const open = menuButton.getAttribute('aria-expanded') !== 'true';
   menuButton.setAttribute('aria-expanded', String(open));
   mobileMenu.hidden = !open;
   if (open && !reduceMotion.matches) animate(mobileMenu, { opacity: [0,1], y: [-10,0] }, { duration: .32, ease: [.22,1,.36,1] });
 });
-mobileMenu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-  menuButton.setAttribute('aria-expanded', 'false');
-  mobileMenu.hidden = true;
-}));
+mobileMenu.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
+document.addEventListener('pointerdown', (event) => {
+  if (mobileMenu.hidden) return;
+  if (!mobileMenu.contains(event.target) && !menuButton.contains(event.target)) closeMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !mobileMenu.hidden) {
+    closeMenu();
+    menuButton.focus();
+  }
+});
 
 /* FAQ + other builds: Motion micro-interactions */
 document.querySelectorAll('.faq-item').forEach((item) => {
