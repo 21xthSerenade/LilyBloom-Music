@@ -45,9 +45,9 @@ internal fun NowPlayingPortrait(state: NowPlayingPortraitState, dockHost: Modifi
                 NowPlayingPortraitTopStrip(state, topScrimBrush)
                 NowPlayingPortraitBody(state)
             }
-            // The star pill belongs to the artwork stage; playlist and
-            // full lyrics panels cover that stage, so it steps aside.
-            if (!lyricsOpen && !queueOpenState.value) {
+            // The pill stays over full lyrics for share picking; only
+            // the queue panel covers it.
+            if (!queueOpenState.value) {
                 NowPlayingPortraitActionPill(state)
             }
         }
