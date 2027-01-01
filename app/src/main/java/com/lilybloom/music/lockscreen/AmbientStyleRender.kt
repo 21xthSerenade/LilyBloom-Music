@@ -137,7 +137,7 @@ object AmbientStyleRender {
         style: AmbientStyle,
         isPlaying: Boolean,
         visible: Boolean,
-    ): Boolean = isIos(style) && isPlaying && visible && style.extrasAllowed()
+    ): Boolean = isPlaying && visible && style.extrasAllowed()
 
     /** Sine offset of the wavy played stretch at [xPx]. */
     fun waveOffsetY(
