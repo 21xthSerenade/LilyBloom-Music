@@ -110,7 +110,7 @@ internal fun lyricVideoTimeline(
     targetDurationMs: Long?,
     songDurationMs: Long? = null,
 ): ShareTimeline? {
-    val timeline = shareTimeline(lines, maxMs = Long.MAX_VALUE / 4L) ?: return null
+    val timeline = shareTimeline(lines, maxMs = Long.MAX_VALUE / 4L, keepGapsWhole = true) ?: return null
     if (targetDurationMs == null || targetDurationMs == timeline.durationMs) return timeline
     if (targetDurationMs < timeline.durationMs) {
         val segments = mutableListOf<Pair<Long, Long>>()

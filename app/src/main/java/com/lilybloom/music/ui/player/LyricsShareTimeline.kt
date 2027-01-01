@@ -33,6 +33,8 @@ internal fun shareTimeline(
     lines: List<LyricsShareLine>,
     /** The safety stop; the lyric video studio lifts it, its length is chosen. */
     maxMs: Long = MAX_SHARE_MS,
+    /** Keep instrumental gaps whole instead of cutting them. */
+    keepGapsWhole: Boolean = false,
 ): ShareTimeline? {
     val segments = mutableListOf<Pair<Long, Long>>()
     val windows = mutableListOf<LineWindow>()
@@ -71,7 +73,7 @@ internal fun shareTimeline(
         }
     }
     if (windows.isEmpty()) return null
-    return paddedTimeline(segments, windows, cursor, maxMs)
+    return paddedTimeline(segments, windows, cursor, maxMs, keepGapsWhole)
 }
 
 /** Air around every stretch the timeline cuts. */
@@ -80,6 +82,7 @@ private fun paddedTimeline(
     windowsIn: List<LineWindow>,
     durationMs: Long,
     maxMs: Long,
+    keepGapsWhole: Boolean = false,
 ): ShareTimeline {
     val count = segmentsIn.size
     val headPad = LongArray(count)
@@ -95,7 +98,7 @@ private fun paddedTimeline(
     headPad[0] = take(minOf(HEAD_PAD_MS, segmentsIn[0].first.coerceAtLeast(0L)))
     for (i in 0 until count - 1) {
         val gap = segmentsIn[i + 1].first - segmentsIn[i].second
-        if (gap <= HEAD_PAD_MS + TAIL_PAD_MS && gap <= budget) {
+        if ((keepGapsWhole || gap <= HEAD_PAD_MS + TAIL_PAD_MS) && gap <= budget) {
             mergeGap[i] = gap
             budget -= gap
         } else {
