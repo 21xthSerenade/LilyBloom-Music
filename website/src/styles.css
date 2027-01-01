@@ -550,3 +550,5 @@ html[data-theme="dark"] .screenshot-dark{display:block}
 .support-links strong{font-size:1.15rem;letter-spacing:-.02em;margin-top:auto}
 .support-links b{align-self:flex-end}
 @media(max-width:760px){.support-links{grid-template-columns:1fr}}
+
+.wide-shot{margin:auto 0 0;padding-top:1.6rem}.wide-shot img{width:100%;height:auto;display:block;border-radius:18px;border:1px solid var(--border)}
