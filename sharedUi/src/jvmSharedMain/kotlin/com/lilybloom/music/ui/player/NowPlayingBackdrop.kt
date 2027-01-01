@@ -231,7 +231,7 @@ internal const val QUEUE_CARRY_FRACTION = 0.3f
 /** How fast a release has to be moving, in pixels a second. */
 internal const val QUEUE_FLICK_VELOCITY = 450f
 /** The handle strip above the artwork, which always hands drags to the sheet. */
-internal val DISMISS_STRIP_HEIGHT = 44.dp
+internal val DISMISS_STRIP_HEIGHT = 32.dp
 /** The breathing room above the sleeve, needed twice: once to apply, once to measure past. */
 internal val ART_BOX_TOP_PAD = 8.dp
 /** How far below the sleeve's top edge the video/audio pill floats. */

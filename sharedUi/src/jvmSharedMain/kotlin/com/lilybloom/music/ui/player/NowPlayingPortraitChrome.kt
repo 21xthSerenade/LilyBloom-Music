@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +56,9 @@ internal fun NowPlayingPortraitTopStrip(state: NowPlayingPortraitState, topScrim
                 .zIndex(1f)
                 .fillMaxWidth()
                 .height(topStrip)
+                // The two-line caption is taller than the strip; let it
+                // overflow downward over the artwork instead of clipping.
+                .wrapContentHeight(unbounded = true, align = Alignment.Top)
                 .drawBehind {
                     val above = statusBarTop.toPx()
                     translate(top = -above) {
