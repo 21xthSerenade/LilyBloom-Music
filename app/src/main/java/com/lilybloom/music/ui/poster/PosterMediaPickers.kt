@@ -90,7 +90,31 @@ internal fun rememberPosterMediaPickers(
                 cutoutFailed = true
                 return@launch
             }
-            val cut = cutOutPerson(loaded)
+            // The downloaded ormbg/MI-GAN pair first: ML Kit subject
+            // segmentation fails on plenty of phones and the flood-fill
+            // fallback then mangles any photo with a busy background.
+            val ormbgReady = OrmbgSegmenter.isModelReady(context)
+            val subject = if (ormbgReady && !OrmbgSegmenter.isSessionDisabled()) {
+                runCatching { OrmbgSegmenter.segment(context, loaded) }
+                    .getOrNull()
+            } else {
+                null
+            }
+            val cleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? =
+                if (subject != null && MiGanInpainter.isModelReady(context) &&
+                    !MiGanInpainter.isSessionDisabled()
+                ) {
+                    { photo, separated ->
+                        MiGanInpainter.inpaint(
+                            context, photo, separated, alphaSource = "ormbg",
+                        )
+                    }
+                } else {
+                    null
+                }
+            val cut = cutOutPerson(
+                loaded, cleaner, precomputedSubject = subject,
+            )
             if (token != mediaToken) return@launch
             person = cut?.person
             subjectBounds = cut?.bounds
