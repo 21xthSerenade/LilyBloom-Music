@@ -161,7 +161,7 @@ internal fun FloatingLyricsEngine.buildPlayerPanel(palette: FloatingPalette): Li
 
     seekView = FloatingSeekView(context).apply {
         trackColor = ColorUtils.setAlphaComponent(palette.onBackground, 64)
-        progressColor = 0xFF34C759.toInt()
+        progressColor = palette.onBackground
         thumbColor = palette.onBackground
         contentDescription = context.getString(R.string.floating_seek)
         layoutParams = LinearLayout.LayoutParams(

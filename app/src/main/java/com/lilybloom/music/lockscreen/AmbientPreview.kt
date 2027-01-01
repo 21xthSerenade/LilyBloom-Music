@@ -355,7 +355,8 @@ internal fun AmbientPreview(style: AmbientStyle) {
                     style.progressStyle != AmbientProgressStyle.HIDDEN
                 ) {
                     Spacer(Modifier.height(if (ios) 8.dp else 12.dp))
-                    if (ios) {
+                    // Wavy seek everywhere, template or custom.
+                    if (true) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,

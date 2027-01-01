@@ -28,82 +28,53 @@ internal class FloatingResizeHandleView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val density = resources.displayMetrics.density
-        paint.style = Paint.Style.FILL
-        paint.color = if (dragging) activeDotColor else dotColor
-        val step = 8f * density
-        val dotRadius = 1.8f * density
-        val right = width / 2f + step
-        val bottom = height / 2f + step
-        for (row in 0..2) {
-            for (column in 0..(2 - row)) {
-                canvas.drawCircle(
-                    right - column * step,
-                    bottom - row * step,
-                    dotRadius,
-                    paint,
-                )
-            }
-        }
-    }
-}
-
-/** The popup's seek bar: a hairline track, a filled run and a thumb. */
-internal class FloatingSeekView(context: Context) : View(context) {
-
-    var fraction: Float = 0f
-        set(value) {
-            val kept = value.coerceIn(0f, 1f)
-            if (field != kept) {
-                field = kept
-                invalidate()
-            }
-        }
-
-    var trackColor: Int = Color.GRAY
-    var progressColor: Int = Color.WHITE
-    var thumbColor: Int = Color.WHITE
-    /** Fraction under the finger, and whether the finger has lifted. */
-    var onScrub: ((Float, Boolean) -> Unit)? = null
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        strokeCap = Paint.Cap.ROUND
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
+        // The player wavy scrubber, drawn the same way: a travelling sine
+        // wave on the played stretch, a straight inactive line after it,
+        // and a vertical divider pill at the playhead. No knob.
         val density = resources.displayMetrics.density
         val centreY = height / 2f
-        val knob = SliderGeometry.KNOB_DIAMETER_DP * density
-        val left = SliderGeometry.trackStart(knob)
-        val right = SliderGeometry.trackEnd(width.toFloat(), knob)
+        val stroke = 3.2f * density
+        val left = stroke / 2f
+        val right = width - stroke / 2f
         if (right <= left) return
+        val fillEnd = left + (right - left) * fraction
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 4f * density
-        paint.color = trackColor
-        canvas.drawLine(left, centreY, right, centreY, paint)
-        val centreX = SliderGeometry.centre(width.toFloat(), fraction, knob)
+        paint.strokeWidth = stroke
+        if (fillEnd < right) {
+            paint.color = trackColor
+            canvas.drawLine(maxOf(left, fillEnd), centreY, right, centreY, paint)
+        }
         if (fraction > 0f) {
-            // Wavy like the player scrubber, same wavelength and amplitude
-            // as the ambient progress bar.
             paint.color = progressColor
             val wavelength = 34f * density
             val amplitude = 2.4f * density
             val path = android.graphics.Path()
             var x = left
-            path.moveTo(x, centreY + amplitude * kotlin.math.sin((x - left) / wavelength * 6.2831855f))
-            while (x < centreX) {
-                x = (x + 6f).coerceAtMost(centreX)
-                path.lineTo(x, centreY + amplitude * kotlin.math.sin((x - left) / wavelength * 6.2831855f))
+            path.moveTo(x, centreY + amplitude * kotlin.math.sin(x / wavelength * 6.2831855f))
+            while (x < fillEnd) {
+                x = (x + 6f).coerceAtMost(fillEnd)
+                path.lineTo(x, centreY + amplitude * kotlin.math.sin(x / wavelength * 6.2831855f))
             }
             canvas.drawPath(path, paint)
         }
-        val lightTheme = (0.2126f * Color.red(thumbColor) + 0.7152f * Color.green(thumbColor) +
-            0.0722f * Color.blue(thumbColor)) / 255f < 0.5f
-        drawPlainSliderKnobView(
-            canvas, paint, centreX, centreY,
-            knob / 2f, lightTheme, density,
+        val divider = SliderGeometry.wavyDivider(
+            fillEnd = fillEnd,
+            width = width.toFloat(),
+            height = height.toFloat(),
+            dividerWidth = SliderGeometry.WAVY_DIVIDER_WIDTH_DP * density,
+            maxDividerHeight = SliderGeometry.WAVY_DIVIDER_MAX_HEIGHT_DP * density,
         )
+        paint.style = Paint.Style.FILL
+        paint.color = progressColor
+        canvas.drawRoundRect(
+            android.graphics.RectF(
+                divider.left, divider.top,
+                divider.left + divider.width,
+                divider.top + divider.height,
+            ),
+            divider.cornerRadius, divider.cornerRadius, paint,
+        )
+        paint.style = Paint.Style.STROKE
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
