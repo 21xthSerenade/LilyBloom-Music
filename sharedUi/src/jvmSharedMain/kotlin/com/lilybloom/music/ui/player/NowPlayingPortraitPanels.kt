@@ -42,7 +42,19 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.lilybloom.music.ui.components.ExplicitBadge
+import com.lilybloom.music.ui.components.menuAnchor
+import com.lilybloom.music.ui.haptics.Haptic
+import com.lilybloom.music.ui.haptics.rememberHaptics
+import lilybloom.shared.generated.resources.Res
+import lilybloom.shared.generated.resources.more
+import org.jetbrains.compose.resources.stringResource
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 
@@ -98,7 +110,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                 Modifier
                     .weight(1f)
                     .offset { IntOffset(0, (4.dp * (1f - p())).roundToPx()) }
-                    .padding(end = 72.dp)
+                    .padding(end = 12.dp)
                     .graphicsLayer {
                         val scale = 1f - 0.2f * p()
                         scaleX = scale
@@ -153,6 +165,44 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                             CompactStreamStatsLine(song)
                         }
                     }
+                }
+            }
+            // The menu lives beside the title now: bold vertical dots at
+            // the far end, centred on the title and artist lines, within
+            // thumb reach instead of the far top corner.
+            val menuHaptics = rememberHaptics()
+            val menuLabel = stringResource(Res.string.more)
+            Canvas(
+                modifier = Modifier
+                    .size(44.dp)
+                    .menuAnchor()
+                    .semantics { contentDescription = menuLabel }
+                    .combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            menuHaptics.play(Haptic.Tap)
+                            onOpenMenu()
+                        },
+                        onLongClick = {
+                            menuHaptics.play(Haptic.Tap)
+                            onOpenMenu()
+                        },
+                    ),
+            ) {
+                val dotRadius = 3.2.dp.toPx()
+                val gap = 10.dp.toPx()
+                val centreX = size.width - dotRadius - 2.dp.toPx()
+                val centreY = size.height / 2f
+                for (i in -1..1) {
+                    drawCircle(
+                        color = Color.White,
+                        radius = dotRadius,
+                        center = androidx.compose.ui.geometry.Offset(
+                            centreX,
+                            centreY + i * gap,
+                        ),
+                    )
                 }
             }
         }

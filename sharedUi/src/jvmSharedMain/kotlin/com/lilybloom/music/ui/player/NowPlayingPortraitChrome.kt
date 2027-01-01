@@ -138,11 +138,17 @@ internal fun BoxScope.NowPlayingPortraitActionPill(state: NowPlayingPortraitStat
                             tint = pillInk,
                             modifier = Modifier.size(34.dp),
                         )
+                    }
+                    if (showRevertCue || (lyricsOpen && collapseDone && lyricsShareEnabled &&
+                            !lyrics.isNullOrEmpty() && (!lyricsControlsOpen || lyricPicker.picking))
+                    ) {
                         Spacer(Modifier.width(8.dp))
                     }
                     val lyricsShareGlyphVisible = lyricsOpen && collapseDone && lyricsShareEnabled &&
                         !lyrics.isNullOrEmpty() && (!lyricsControlsOpen || lyricPicker.picking)
-                    CircleGlyph(
+                    // The menu moved beside the title; this glyph now only
+                    // carries share picking and the revert cue.
+                    if (showRevertCue || lyricsShareGlyphVisible) CircleGlyph(
                         icon = when {
                             showRevertCue -> Icons.AutoMirrored.Rounded.Undo
                             lyricsShareGlyphVisible && lyricPicker.picking -> Icons.Rounded.Close
