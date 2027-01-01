@@ -10,7 +10,7 @@ internal const val FALLBACK_HEIGHT_DP = 110
 internal const val LARGE_HEIGHT_DP = 250
 
 /** Which of the five widget designs an instance draws. */
-internal enum class WidgetVariant { LYRIC, SQUARE, WIDE, CIRCLE, VERTICAL }
+enum class WidgetVariant { LYRIC, SQUARE, WIDE, CIRCLE, VERTICAL }
 
 /** The large lyric entry in the picker. */
 class MediaWidgetLyric : MediaWidget() {
