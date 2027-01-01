@@ -29,10 +29,10 @@ class PosterFinal16GifTest {
 
     @Test
     fun budgetIsHardAndScalesSublinearly() {
-        assertEquals(16_000_000L, posterGifBudgetBytes(10))
-        assertTrue(posterGifBudgetBytes(5) in 11_000_000L..12_000_000L)
-        assertEquals(24_000_000L, posterGifBudgetBytes(60))
-        assertEquals(24_000_000L, posterGifBudgetBytes(600))
+        assertEquals(24_000_000L, posterGifBudgetBytes(10))
+        assertTrue(posterGifBudgetBytes(5) in 16_000_000L..18_000_000L)
+        assertEquals(36_000_000L, posterGifBudgetBytes(60))
+        assertEquals(36_000_000L, posterGifBudgetBytes(600))
         val budgets = listOf(1, 3, 5, 10, 15, 20, 30, 60).map {
             posterGifBudgetBytes(it)
         }

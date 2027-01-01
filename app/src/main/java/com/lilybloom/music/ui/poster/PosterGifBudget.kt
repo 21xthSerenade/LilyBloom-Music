@@ -9,8 +9,8 @@ import kotlin.math.sqrt
 
 internal fun posterGifBudgetBytes(durationSeconds: Int): Long {
     val seconds = durationSeconds.coerceAtLeast(1).toDouble()
-    return (16_000_000.0 * sqrt(seconds / 10.0)).roundToLong()
-        .coerceIn(5_000_000L, 24_000_000L)
+    return (24_000_000.0 * sqrt(seconds / 10.0)).roundToLong()
+        .coerceIn(8_000_000L, 36_000_000L)
 }
 
 /** One rung of the GIF plan ladder: the frame's short side, its frame rate. */
@@ -25,7 +25,9 @@ internal data class PosterGifPlan(
 /** The ladder, richest first. */
 private val POSTER_GIF_PLANS = listOf(
     PosterGifPlan(720, 12, 255, 14, 6),
+    PosterGifPlan(720, 10, 255, 12, 7),
     PosterGifPlan(640, 12, 255, 14, 6),
+    PosterGifPlan(640, 10, 255, 12, 7),
     PosterGifPlan(540, 12, 255, 14, 6),
     PosterGifPlan(480, 12, 255, 12, 7),
     PosterGifPlan(480, 10, 255, 10, 8),
