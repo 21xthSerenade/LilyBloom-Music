@@ -127,6 +127,7 @@ internal fun FloatingLyricsEngine.refresh() {
     } else {
         lyricClockPositionMs(sampledMs, mediaId)
     }
+    seekView?.wavePlaying = playing
     if (!scrubbing) {
         seekView?.let { seek ->
             val raw = if (durationMs > 0L) {

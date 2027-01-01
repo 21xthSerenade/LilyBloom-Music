@@ -197,7 +197,7 @@ internal fun FloatingLyricsEngine.applyPopupBackground() {
     remainingView?.setTextColor(palette.muted)
     seekView?.apply {
         trackColor = ColorUtils.setAlphaComponent(palette.onBackground, 64)
-        progressColor = 0xFF34C759.toInt()
+        progressColor = palette.onBackground
         thumbColor = palette.onBackground
         invalidate()
     }

@@ -60,6 +60,17 @@ internal class FloatingSeekView(context: Context) : View(context) {
             }
         }
 
+    /** Wave travels while the song plays, rests while paused. */
+    var wavePlaying: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                if (value) postInvalidateOnAnimation()
+            }
+        }
+    private var wavePhase: Float = 0f
+    private var lastWaveFrameMs: Long = 0L
+
     var trackColor: Int = Color.GRAY
     var progressColor: Int = Color.WHITE
     var thumbColor: Int = Color.WHITE
@@ -91,13 +102,13 @@ internal class FloatingSeekView(context: Context) : View(context) {
         if (fraction > 0f) {
             paint.color = progressColor
             val wavelength = 34f * density
-            val amplitude = 2.4f * density
+            val amplitude = 2.4f * density * if (wavePlaying) 1f else 0.45f
             val path = android.graphics.Path()
             var x = left
-            path.moveTo(x, centreY + amplitude * kotlin.math.sin(x / wavelength * 6.2831855f))
+            path.moveTo(x, centreY + amplitude * kotlin.math.sin((x / wavelength - wavePhase) * 6.2831855f))
             while (x < fillEnd) {
                 x = (x + 6f).coerceAtMost(fillEnd)
-                path.lineTo(x, centreY + amplitude * kotlin.math.sin(x / wavelength * 6.2831855f))
+                path.lineTo(x, centreY + amplitude * kotlin.math.sin((x / wavelength - wavePhase) * 6.2831855f))
             }
             canvas.drawPath(path, paint)
         }
@@ -119,6 +130,16 @@ internal class FloatingSeekView(context: Context) : View(context) {
             divider.cornerRadius, divider.cornerRadius, paint,
         )
         paint.style = Paint.Style.STROKE
+        if (wavePlaying) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (lastWaveFrameMs != 0L) {
+                wavePhase += (now - lastWaveFrameMs) / 1000f
+            }
+            lastWaveFrameMs = now
+            postInvalidateOnAnimation()
+        } else {
+            lastWaveFrameMs = 0L
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
