@@ -195,7 +195,10 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
     NowPlayingScreen(
         song = displayedSong,
         playedBy = playedBy,
-        accountName = account?.name,
+        // The custom profile name wins over the YouTube account name.
+        accountName = ListenTogether.nicknameFlow.collectAsStateWithLifecycle().value
+            .ifBlank { account?.name.orEmpty() }
+            .takeIf { it.isNotBlank() },
         windowWidth = windowWidth,
         windowHeight = windowHeight,
         menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
