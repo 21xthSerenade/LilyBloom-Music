@@ -419,6 +419,7 @@ private fun VolumeRow(routeKey: Any) {
                 Color.White.copy(alpha = 0.26f),
                 false,
                 Modifier.weight(1f),
+                true,
             )
         } else {
             ThinSlider(

@@ -14,7 +14,7 @@ typealias VolumeGlassSliderRenderer = @Composable (
     trackColor: Color,
     vibrantTrack: Boolean,
     modifier: Modifier,
-    showIdleThumb: Boolean = true,
+    showIdleThumb: Boolean,
 ) -> Unit
 
 val LocalVolumeGlassSliderRenderer =

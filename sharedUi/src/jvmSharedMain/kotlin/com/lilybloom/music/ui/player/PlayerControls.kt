@@ -206,7 +206,7 @@ internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
                 ink?.inactive?.copy(alpha = 0.30f) ?: Color.White.copy(alpha = 0.26f),
                 ink != null,
                 Modifier.weight(1f),
-                showIdleThumb = false,
+                false,
             )
         } else {
             ThinSlider(
