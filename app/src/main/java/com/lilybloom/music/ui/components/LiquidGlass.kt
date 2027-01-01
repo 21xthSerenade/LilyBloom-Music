@@ -40,7 +40,7 @@ private const val VIBRANCY = 1f
 private const val BLUR_RADIUS_DP = 8f
 
 /** Dialog, menu and popup blur: enough that text behind stops showing through. */
-private const val READING_BLUR_RADIUS_DP = 20f
+private const val READING_BLUR_RADIUS_DP = 16f
 private const val LENS_HEIGHT = 0.5f
 private const val LENS_AMOUNT = 0.5f
 private const val LENS_MAX_DP = 48f
