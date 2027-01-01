@@ -96,7 +96,7 @@ internal fun NowPlayingPortraitTopStrip(state: NowPlayingPortraitState, topScrim
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(start = PLAYER_GUTTER - 8.dp)
-                            .offset(y = (-3).dp)
+                            .offset(y = (-6).dp)
                             .graphicsLayer { alpha = (1f - p()) * spotifyChromeAlpha },
                     )
                 }

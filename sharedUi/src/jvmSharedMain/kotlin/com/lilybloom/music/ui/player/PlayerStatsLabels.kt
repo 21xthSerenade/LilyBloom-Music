@@ -135,6 +135,10 @@ internal fun PlaybackOriginCaption(
                 lineHeight = 18.sp,
                 fontWeight = FontWeight.Bold,
                 shadow = shadow,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.None,
+                ),
             ),
             color = ink,
             maxLines = 1,
