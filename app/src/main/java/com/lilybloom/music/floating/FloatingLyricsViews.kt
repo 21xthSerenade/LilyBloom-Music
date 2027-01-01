@@ -28,6 +28,50 @@ internal class FloatingResizeHandleView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        paint.style = Paint.Style.FILL
+        paint.color = if (dragging) activeDotColor else dotColor
+        val step = 8f * density
+        val dotRadius = 1.8f * density
+        val right = width / 2f + step
+        val bottom = height / 2f + step
+        for (row in 0..2) {
+            for (column in 0..(2 - row)) {
+                canvas.drawCircle(
+                    right - column * step,
+                    bottom - row * step,
+                    dotRadius,
+                    paint,
+                )
+            }
+        }
+    }
+}
+
+/** The popup's seek bar: a hairline track, a filled run and a thumb. */
+internal class FloatingSeekView(context: Context) : View(context) {
+
+    var fraction: Float = 0f
+        set(value) {
+            val kept = value.coerceIn(0f, 1f)
+            if (field != kept) {
+                field = kept
+                invalidate()
+            }
+        }
+
+    var trackColor: Int = Color.GRAY
+    var progressColor: Int = Color.WHITE
+    var thumbColor: Int = Color.WHITE
+    /** Fraction under the finger, and whether the finger has lifted. */
+    var onScrub: ((Float, Boolean) -> Unit)? = null
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
         // The player wavy scrubber, drawn the same way: a travelling sine
         // wave on the played stretch, a straight inactive line after it,
         // and a vertical divider pill at the playhead. No knob.
