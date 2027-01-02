@@ -25,6 +25,10 @@ import com.google.android.gms.wearable.ChannelClient
 import com.lilybloom.music.playback.AudioRouting
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.lilybloom.music.wear.WearProtocol as P
 
 /** Commands from the watch. */
@@ -57,6 +61,26 @@ class WearCommandService : WearableListenerService() {
             }
             P.CMD_OUTPUTS -> {
                 WearBridge.publishOutputs(this)
+                return
+            }
+            P.CMD_PARTY_LEAVE -> {
+                if (ListenTogether.state.value.inParty) {
+                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        runCatching { ListenTogether.leaveParty() }
+                            .onFailure { Log.w("LilyBloomWear", "party leave failed", it) }
+                    }
+                }
+                return
+            }
+            P.CMD_PARTY_VOTE_SKIP -> {
+                if (ListenTogether.state.value.inParty) ListenTogether.voteSkip()
+                return
+            }
+            P.CMD_PARTY_REACT -> {
+                // Only the watch's presets reach the room chat, nothing free-form.
+                if (ListenTogether.state.value.inParty && arg in PARTY_REACTIONS) {
+                    ListenTogether.sendChat(arg)
+                }
                 return
             }
             P.CMD_SELECT_OUTPUT -> {
@@ -168,6 +192,11 @@ class WearCommandService : WearableListenerService() {
         WearBridge.serveStream(this, channel) {
             Controllers.use(applicationContext, onMissing = {}) {}
         }
+    }
+
+    private companion object {
+        /** The watch's preset reactions; the phone refuses anything else. */
+        val PARTY_REACTIONS = setOf("❤️", "🔥", "👏")
     }
 
     private fun MediaController.prepareIfIdle() {

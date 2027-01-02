@@ -65,6 +65,10 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) :
     private val _outputs = MutableStateFlow<List<PhoneOutput>?>(null)
     val outputs: StateFlow<List<PhoneOutput>?> = _outputs.asStateFlow()
 
+    /** The phone's Listen Together room and sung lyric line. */
+    private val _party = MutableStateFlow<PartyState?>(null)
+    val party: StateFlow<PartyState?> = _party.asStateFlow()
+
     /** Whether this watch is the phone's speaker. */
     private val _watchSpeaker = MutableStateFlow(false)
     val watchSpeaker: StateFlow<Boolean> = _watchSpeaker.asStateFlow()
@@ -188,6 +192,13 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) :
 
     fun requestOutputs() = send(P.CMD_OUTPUTS)
 
+    fun partyLeave() = send(P.CMD_PARTY_LEAVE)
+
+    fun partyVoteSkip() = send(P.CMD_PARTY_VOTE_SKIP)
+
+    /** One preset reaction, sent by the phone as a short chat message. */
+    fun partyReact(emoji: String) = send(P.CMD_PARTY_REACT, emoji)
+
     /** Play through one of the phone's outputs — the phone takes the music back if the watch. */
     fun playOnPhone(output: PhoneOutput) {
         _watchSpeaker.value = false
@@ -219,6 +230,7 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) :
                 P.PATH_NOW_PLAYING -> applyNowPlaying(map)
                 P.PATH_QUEUE -> applyQueue(map)
                 P.PATH_OUTPUTS -> applyOutputs(map)
+                P.PATH_PARTY -> _party.value = PartyState.from(map)
             }
         }
     }
@@ -251,6 +263,11 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) :
         val maps = items.map { DataMapItem.fromDataItem(it).dataMap }
         items.release()
         maps.lastOrNull()?.let(::applyNowPlaying)
+        val partyUri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(P.PATH_PARTY).build()
+        val partyItems = runCatching { dataClient.getDataItems(partyUri).await() }.getOrNull() ?: return
+        val partyMaps = partyItems.map { DataMapItem.fromDataItem(it).dataMap }
+        partyItems.release()
+        partyMaps.lastOrNull()?.let { _party.value = PartyState.from(it) }
     }
 
     private suspend fun connect() {

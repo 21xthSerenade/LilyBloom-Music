@@ -40,4 +40,16 @@
     <string name="update_channel">업데이트</string>
     <string name="update_ready">LilyBloom Music 업데이트 준비 완료</string>
     <string name="update_tap">탭하여 휴대폰에서 업데이트를 설치하세요.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">파티에 없음</string>
+    <string name="party_members">%1$d명 듣는 중</string>
+    <string name="party_members_of">%2$d명 중 %1$d명 듣는 중</string>
+    <string name="party_host">호스트</string>
+    <string name="party_cohost">공동 호스트</string>
+    <string name="party_host_only">호스트가 제어</string>
+    <string name="party_vote_skip">건너뛰기 투표</string>
+    <string name="party_vote_skip_count">건너뛰기 투표 · %1$d</string>
+    <string name="party_leave">파티 나가기</string>
+    <string name="party_leave_confirm">나가려면 다시 탭</string>
+    <string name="party_react">반응</string>
 </resources>

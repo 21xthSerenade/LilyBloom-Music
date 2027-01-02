@@ -44,6 +44,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
+import com.lilybloom.music.data.listentogether.ListenTogether
+import com.lilybloom.music.data.lyrics.EmbeddedLyrics
+import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricsRepository
+import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
+import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.wear.WearProtocol as P
 
 
@@ -60,6 +66,12 @@ object WearBridge {
 
     /** Rows of Up Next sent at all. */
     private const val QUEUE_AHEAD = 40
+
+    /** How often the sung line is re-read while a watch is reachable. */
+    private const val LYRIC_TICK_MS = 1_000L
+
+    /** One line, short: the party item stays a few hundred bytes. */
+    private const val LYRIC_MAX_CHARS = 120
 
     private class Playing(
         val snapshot: MediaWidgetSnapshot,
@@ -117,6 +129,7 @@ object WearBridge {
     internal fun onWatchSeen(context: Context) {
         watchReachable = true
         ensureListening(context.applicationContext)
+        ensurePartyWatching(context.applicationContext)
     }
 
     /** Answers a watch app that just opened. */
@@ -138,7 +151,8 @@ object WearBridge {
                 )
             }
         }
-        scope.launch { flush(app) }
+        ensurePartyWatching(app)
+        scope.launch { flush(app); publishParty(app, force = true) }
     }
 
     /** The phone's own media volume, a few steps at a time, as the crown turns. */
@@ -308,6 +322,116 @@ object WearBridge {
         serveStreamImpl(context, channel, ensureService)
 
     internal const val STREAM_BUFFER = 32 * 1024
+
+    // ---- Party + lyrics ----
+
+    @Volatile private var partyWatching = false
+    @Volatile private var lyricForMediaId: String? = null
+    @Volatile private var lyricLines: List<LyricLine>? = null
+    @Volatile private var lyricPair: Pair<String, String> = "" to ""
+    @Volatile private var lastPartyPayload: String? = null
+
+    /** Follows the room and the sung line while a watch is around; both are tiny strings. */
+    private fun ensurePartyWatching(app: Context) {
+        synchronized(lock) {
+            if (partyWatching) return
+            partyWatching = true
+        }
+        scope.launch {
+            ListenTogether.state.collect { publishParty(app) }
+        }
+        scope.launch {
+            while (true) {
+                delay(LYRIC_TICK_MS)
+                if (watchReachable != true) continue
+                refreshLyricPair(app)
+            }
+        }
+    }
+
+    private suspend fun refreshLyricPair(app: Context) {
+        val now = last ?: return
+        val mediaId = now.snapshot.mediaId ?: run {
+            if (lyricPair != ("" to "")) { lyricPair = "" to ""; publishParty(app) }
+            return
+        }
+        if (lyricForMediaId != mediaId) {
+            lyricForMediaId = mediaId
+            lyricLines = null
+            lyricPair = "" to ""
+            val snapshot = now.snapshot
+            lyricLines = runCatching {
+                val embedded = snapshot.localUri?.let { EmbeddedLyrics.forUri(app, it) }
+                when {
+                    embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
+                    !AppSettings.syncedLyrics.value -> embedded
+                    snapshot.lyricsDurationMs <= 0L -> embedded
+                    else -> LyricsRepository.lyrics(
+                        videoId = mediaId,
+                        title = snapshot.title,
+                        artist = snapshot.artist,
+                        durationMs = snapshot.lyricsDurationMs,
+                        album = snapshot.albumName,
+                        sources = AppSettings.lyricsSources.value,
+                        order = AppSettings.lyricsSourceOrder.value,
+                        prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+                    )?.lines ?: embedded
+                }
+            }.getOrNull()
+            if (lyricForMediaId != mediaId) return
+        }
+        val lines = lyricLines
+        val pair = if (lines.isNullOrEmpty() || lines.none { it.timeMs > 0L }) {
+            // The snapshot's own line still serves when no synced document was found.
+            now.snapshot.lyricLine.take(LYRIC_MAX_CHARS) to ""
+        } else {
+            val position = if (now.advancing) {
+                now.positionMs +
+                    ((System.currentTimeMillis() - now.positionAt).coerceAtLeast(0L) * now.speed).toLong()
+            } else {
+                now.positionMs
+            }
+            val at = lyricWordPositionMs(position, AppSettings.lyricsOffsetMs.value)
+            val index = lyricActiveLineIndex(lines, at, { it.timeMs }, { it.text.isNotBlank() })
+            if (index < 0) {
+                "" to lines.firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+            } else {
+                lines[index].text to
+                    lines.drop(index + 1).firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+            }
+        }.let { it.first.take(LYRIC_MAX_CHARS) to it.second.take(LYRIC_MAX_CHARS) }
+        if (pair != lyricPair) {
+            lyricPair = pair
+            publishParty(app)
+        }
+    }
+
+    private fun publishParty(app: Context, force: Boolean = false) {
+        if (watchReachable != true && !force) return
+        val party = ListenTogether.state.value
+        val payload = listOf(
+            party.code.orEmpty(), party.members.size, party.maxMembers,
+            party.you?.isHost == true, party.you?.isCoHost == true,
+            party.hostOnlyControl, party.playback.skipVotes,
+            lyricPair.first, lyricPair.second,
+        ).joinToString("|")
+        if (!force && payload == lastPartyPayload) return
+        lastPartyPayload = payload
+        val request = PutDataMapRequest.create(P.PATH_PARTY)
+        request.dataMap.apply {
+            putString(P.KEY_PARTY_CODE, party.code.orEmpty())
+            putInt(P.KEY_PARTY_MEMBERS, party.members.size)
+            putInt(P.KEY_PARTY_MAX_MEMBERS, party.maxMembers)
+            putBoolean(P.KEY_PARTY_IS_HOST, party.you?.isHost == true)
+            putBoolean(P.KEY_PARTY_IS_COHOST, party.you?.isCoHost == true)
+            putBoolean(P.KEY_PARTY_HOST_ONLY, party.hostOnlyControl)
+            putInt(P.KEY_PARTY_SKIP_VOTES, party.playback.skipVotes)
+            putString(P.KEY_LYRIC_LINE, lyricPair.first)
+            putString(P.KEY_LYRIC_NEXT, lyricPair.second)
+            putLong(P.KEY_POSITION_AT, System.currentTimeMillis())
+        }
+        put(app, request)
+    }
 
     // ---- Internals ----
 

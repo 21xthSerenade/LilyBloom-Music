@@ -33,7 +33,10 @@ import com.lilybloom.music.ui.tv.components.TvChrome
 import com.lilybloom.music.ui.tv.screens.TvDetailScreen
 import com.lilybloom.music.ui.tv.screens.TvExploreScreen
 import com.lilybloom.music.ui.tv.screens.TvHomeScreen
+import com.lilybloom.music.ui.tv.screens.TvGuessScreen
 import com.lilybloom.music.ui.tv.screens.TvLibraryScreen
+import com.lilybloom.music.ui.tv.screens.TvPartyScreen
+import com.lilybloom.music.ui.tv.screens.TvReplayScreen
 import com.lilybloom.music.ui.tv.screens.TvSearchScreen
 import com.lilybloom.music.ui.tv.screens.TvSettingsScreen
 import kotlinx.coroutines.delay
@@ -89,6 +92,18 @@ internal fun TvMainShell(
             chrome.contentScrolled = false
             destination = next
         }
+    }
+    // An invite link that opened the app lands on its tab, where the screen
+    // itself consumes the pending invite.
+    val pendingPartyInvite by com.lilybloom.music.data.listentogether.JamInviteLink.pending
+        .collectAsState()
+    val pendingGuessInvite by com.lilybloom.music.data.songguess.SongGuessInvite.pending
+        .collectAsState()
+    LaunchedEffect(pendingPartyInvite) {
+        if (pendingPartyInvite != null) select(TvDestination.PARTY)
+    }
+    LaunchedEffect(pendingGuessInvite) {
+        if (pendingGuessInvite != null) select(TvDestination.GUESS)
     }
     val openDetail: TvOpenDetail = { browseId, title, subtitle, thumb, type ->
         returnFocus.add(chrome.lastFocused)
@@ -199,6 +214,14 @@ internal fun TvMainShell(
                                 onNavigateToNowPlaying = openNowPlaying,
                                 onOpenAccount = onOpenAccount,
                             )
+                            TvDestination.PARTY -> TvPartyScreen(
+                                viewModel = viewModel,
+                                onOpenNowPlaying = openNowPlaying,
+                            )
+                            TvDestination.GUESS -> TvGuessScreen(
+                                viewModel = viewModel,
+                            )
+                            TvDestination.REPLAY -> TvReplayScreen()
                             TvDestination.SEARCH -> TvSearchScreen(
                                 viewModel = viewModel,
                                 mediaController = mediaController,

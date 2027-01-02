@@ -40,4 +40,16 @@
     <string name="update_channel">Güncellemeler</string>
     <string name="update_ready">LilyBloom Music güncellemesi hazır</string>
     <string name="update_tap">Güncellemeyi telefonunuzdan yüklemek için dokunun.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">Partide değilsin</string>
+    <string name="party_members">%1$d kişi dinliyor</string>
+    <string name="party_members_of">%2$d kişiden %1$d kişi dinliyor</string>
+    <string name="party_host">Ev sahibi</string>
+    <string name="party_cohost">Ortak ev sahibi</string>
+    <string name="party_host_only">Ev sahibi kontrol ediyor</string>
+    <string name="party_vote_skip">Atlama oyu</string>
+    <string name="party_vote_skip_count">Atlama oyu · %1$d</string>
+    <string name="party_leave">Partiden ayrıl</string>
+    <string name="party_leave_confirm">Ayrılmak için tekrar dokun</string>
+    <string name="party_react">Tepki ver</string>
 </resources>

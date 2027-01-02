@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,6 +100,9 @@ internal fun TvTransport(
     onOpenUpNext: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleLyrics: () -> Unit,
+    subMode: String? = null,
+    subLoading: Boolean = false,
+    onToggleSub: (String) -> Unit = {},
     onToggleUpNext: () -> Unit,
     onMore: () -> Unit,
     upNext: @Composable () -> Unit,
@@ -139,6 +144,20 @@ internal fun TvTransport(
                     active = lyricsOn,
                     enabled = lyricsAvailable,
                     onClick = onToggleLyrics,
+                )
+                TvTransportButton(
+                    icon = Icons.Rounded.Language,
+                    contentDescription = "Romanization",
+                    active = subMode == "roman",
+                    enabled = lyricsAvailable && !subLoading,
+                    onClick = { onToggleSub("roman") },
+                )
+                TvTransportButton(
+                    icon = Icons.Rounded.Translate,
+                    contentDescription = "Translation",
+                    active = subMode == "translate",
+                    enabled = lyricsAvailable && !subLoading,
+                    onClick = { onToggleSub("translate") },
                 )
                 TvTransportButton(
                     icon = LilyBloomIcons.Queue,

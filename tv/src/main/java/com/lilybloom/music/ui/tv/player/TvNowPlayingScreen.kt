@@ -117,6 +117,61 @@ fun TvNowPlayingScreen(
     val hasLyrics = !lyrics.isNullOrEmpty()
     val showLyrics = hasLyrics && !lyricsHidden
 
+    // Romanization / translation under the sung line, same engine as the
+    // phone player and the party room; the sub-line keeps the original
+    // line's timestamp, so nothing shifts.
+    var subLines by remember(song.videoId) {
+        mutableStateOf<List<com.lilybloom.music.data.lyrics.LyricLine>?>(null)
+    }
+    var subMode by remember(song.videoId) { mutableStateOf<String?>(null) }
+    var subLoading by remember(song.videoId) { mutableStateOf(false) }
+    var subJob by remember(song.videoId) { mutableStateOf<Job?>(null) }
+    val toggleSub: (String) -> Unit = { mode ->
+        val source = lyrics.orEmpty()
+        if (source.isNotEmpty()) {
+            if (subMode == mode) {
+                subJob?.cancel()
+                subMode = null
+                subLines = null
+                subLoading = false
+            } else {
+                subMode = mode
+                subLines = null
+                subLoading = true
+                subJob?.cancel()
+                val videoId = song.videoId
+                subJob = scope.launch {
+                    val configured = androidx.appcompat.app.AppCompatDelegate
+                        .getApplicationLocales()
+                        .get(0)?.toLanguageTag()?.takeIf { it.isNotBlank() }
+                        ?: java.util.Locale.getDefault().toLanguageTag()
+                    val target = AppSettings.translationLanguage.value.ifBlank {
+                        if (com.lilybloom.music.data.LocaleTags.isChineseTag(configured)) {
+                            com.lilybloom.music.data.LocaleTags.translationWireTarget(configured)
+                        } else {
+                            java.util.Locale.forLanguageTag(configured).language.ifBlank { "en" }
+                        }
+                    }
+                    val result = when (mode) {
+                        "roman" -> (com.lilybloom.music.data.lyrics.LyricsTranslation
+                            .romanize(videoId, source, target)
+                            as? com.lilybloom.music.data.lyrics.LyricsTranslation
+                                .RomanizationResult.Romanized)?.lines
+                        else -> (com.lilybloom.music.data.lyrics.LyricsTranslation
+                            .translate(videoId, source, target)
+                            as? com.lilybloom.music.data.lyrics.LyricsTranslation
+                                .Result.Translated)?.lines
+                    }
+                    if (subMode == mode) {
+                        subLines = result
+                        subLoading = false
+                        if (result == null) subMode = null
+                    }
+                }
+            }
+        }
+    }
+
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
@@ -239,6 +294,7 @@ fun TvNowPlayingScreen(
             isPlaying = isPlaying,
             position = position,
             lyrics = lyrics.orEmpty(),
+            subLines = subLines,
             showLyrics = showLyrics,
             lyricsLoading = !lyricsChecked && lyrics == null && !lyricsHidden,
             controlsVisible = controlsVisible,
@@ -271,6 +327,9 @@ fun TvNowPlayingScreen(
                 onOpenUpNext = { upNextOpen = true },
                 onToggleLike = { viewModel.toggleLike(song.videoId) },
                 onToggleLyrics = { lyricsHidden = !lyricsHidden },
+                subMode = subMode,
+                subLoading = subLoading,
+                onToggleSub = toggleSub,
                 onToggleUpNext = { upNextOpen = !upNextOpen },
                 onMore = { sheet = PlayerSheet.Menu },
                 upNext = {

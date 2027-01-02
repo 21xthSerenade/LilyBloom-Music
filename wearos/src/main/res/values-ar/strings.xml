@@ -40,4 +40,16 @@
     <string name="update_channel">التحديثات</string>
     <string name="update_ready">تحديث LilyBloom Music جاهز</string>
     <string name="update_tap">انقر لتثبيت التحديث من هاتفك.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">لست في حفلة</string>
+    <string name="party_members">%1$d يستمعون</string>
+    <string name="party_members_of">%1$d من %2$d يستمعون</string>
+    <string name="party_host">المضيف</string>
+    <string name="party_cohost">مضيف مشارك</string>
+    <string name="party_host_only">المضيف يتحكم</string>
+    <string name="party_vote_skip">تصويت للتخطي</string>
+    <string name="party_vote_skip_count">تصويت للتخطي · %1$d</string>
+    <string name="party_leave">مغادرة الحفلة</string>
+    <string name="party_leave_confirm">اضغط مرة أخرى للمغادرة</string>
+    <string name="party_react">تفاعل</string>
 </resources>

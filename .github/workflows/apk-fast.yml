@@ -42,11 +42,17 @@ jobs:
       - name: Assemble arm64 release APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleProdRelease -x lintVitalProdRelease --stacktrace
+          ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease -x lintVitalProdRelease --stacktrace
           mkdir -p out
           APK=$(find app/build/outputs/apk -name '*arm64-v8a*.apk' | head -n 1)
           test -n "$APK"
           cp "$APK" "out/LilyBloom-Music-${GITHUB_SHA::9}-arm64.apk"
+          TVAPK=$(find tv/build/outputs/apk -name '*universal*.apk' | head -n 1)
+          test -n "$TVAPK"
+          cp "$TVAPK" "out/LilyBloom-TV-${GITHUB_SHA::9}.apk"
+          WEARAPK=$(find wearos/build/outputs/apk -name '*.apk' | head -n 1)
+          test -n "$WEARAPK"
+          cp "$WEARAPK" "out/LilyBloom-Wear-${GITHUB_SHA::9}.apk"
           ls -lh out/
       - uses: actions/upload-artifact@v7
         with:

@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -45,6 +43,7 @@ private const val PLAYER = "player"
 private const val QUEUE = "queue"
 private const val MORE = "more"
 private const val OUTPUT = "output"
+private const val PARTY = "party"
 
 /** Player at the root; Up Next and More swipe away back to it, as every watch app does. */
 @Composable
@@ -62,6 +61,7 @@ fun WearApp(link: PhoneLink) {
                     link = link,
                     openQueue = { nav.navigate(QUEUE) },
                     openMore = { nav.navigate(MORE) },
+                    openParty = { nav.navigate(PARTY) },
                 )
             }
             composable(QUEUE) {
@@ -79,6 +79,15 @@ fun WearApp(link: PhoneLink) {
             composable(MORE) {
                 MoreScreen(np = np, link = link, onOpenOutput = { nav.navigate(OUTPUT) })
             }
+            composable(PARTY) {
+                val party by link.party.collectAsStateWithLifecycle()
+                PartyScreen(
+                    party = party,
+                    colors = np?.colors.orEmpty(),
+                    link = link,
+                    onLeft = { nav.popBackStack(PLAYER, inclusive = false) },
+                )
+            }
             composable(OUTPUT) {
                 OutputScreen(link = link, onDone = { nav.popBackStack(PLAYER, inclusive = false) })
             }
@@ -89,12 +98,18 @@ fun WearApp(link: PhoneLink) {
 }
 
 @Composable
-private fun PlayerRoute(link: PhoneLink, openQueue: () -> Unit, openMore: () -> Unit) {
+private fun PlayerRoute(
+    link: PhoneLink,
+    openQueue: () -> Unit,
+    openMore: () -> Unit,
+    openParty: () -> Unit,
+) {
     val state by link.link.collectAsStateWithLifecycle()
     val heard by link.heard.collectAsStateWithLifecycle()
     val np by link.nowPlaying.collectAsStateWithLifecycle()
     val artwork by link.artwork.collectAsStateWithLifecycle()
     val volume by link.volume.collectAsStateWithLifecycle()
+    val party by link.party.collectAsStateWithLifecycle()
     val actions = remember(link) {
         PlayerActions(
             togglePlay = link::togglePlay,
@@ -105,6 +120,7 @@ private fun PlayerRoute(link: PhoneLink, openQueue: () -> Unit, openMore: () -> 
             seekTo = link::seekTo,
             openQueue = openQueue,
             openMore = openMore,
+            openParty = openParty,
         )
     }
 
@@ -112,7 +128,9 @@ private fun PlayerRoute(link: PhoneLink, openQueue: () -> Unit, openMore: () -> 
         val playing = np
         when {
             state == Link.NoPhone -> NoPhone(onRetry = link::retry)
-            playing != null -> NowPlayingScreen(np = playing, artwork = artwork, volume = volume, actions = actions)
+            playing != null -> NowPlayingScreen(
+                np = playing, artwork = artwork, volume = volume, actions = actions, party = party,
+            )
             !heard -> Connecting()
             else -> NothingPlaying(onResume = link::togglePlay)
         }
@@ -192,11 +210,10 @@ private fun Pill(text: String, onClick: () -> Unit) {
                 scaleX = if (pressed) 0.95f else 1f
                 scaleY = if (pressed) 0.95f else 1f
             }
-            .clip(CircleShape)
-            .background(Color.White)
+            .glassSurface()
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 9.dp),
     ) {
-        Text(text, style = WearType.button, color = Color.Black)
+        Text(text, style = WearType.button, color = Color.White)
     }
 }

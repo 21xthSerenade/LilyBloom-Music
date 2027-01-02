@@ -34,6 +34,12 @@ val listenTogetherServer: String = (
         ?: "https://lilybloom-party.21xthserenade.workers.dev"
     ).trim().trimEnd('/')
 
+val songGuessServer: String = (
+    localProps.getProperty("SONG_GUESS_SERVER")
+        ?: System.getenv("SONG_GUESS_SERVER")
+        ?: "https://lilybloom-guess.21xthserenade.workers.dev"
+    ).trim().trimEnd('/')
+
 val betaSuffix = ""
 
 android {
@@ -52,8 +58,8 @@ android {
         applicationId = "com.lilybloom.music.tv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "1.10.1"
+        versionCode = rootProject.extra["lilybloomVersionCode"] as Int
+        versionName = rootProject.extra["lilybloomVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -63,6 +69,11 @@ android {
             "String",
             "LISTEN_TOGETHER_SERVER",
             "\"${listenTogetherServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField(
+            "String",
+            "SONG_GUESS_SERVER",
+            "\"${songGuessServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
         buildConfigField("String", "ADDON_AUTH_URL", "\"\"")
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"LilyBloomTV-\"")
@@ -248,15 +259,20 @@ dependencies {
     implementation("com.halilibo.compose-richtext:richtext-ui-material3:0.20.0")
     implementation("com.halilibo.compose-richtext:richtext-commonmark:0.20.0")
 
-    implementation("io.ktor:ktor-client-core:3.5.2")
-    implementation("io.ktor:ktor-client-okhttp:3.5.2")
-    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("io.ktor:ktor-client-core:3.6.2")
+    implementation("io.ktor:ktor-client-okhttp:3.6.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
-    implementation("io.ktor:ktor-client-websockets:3.5.2")
+    implementation("io.ktor:ktor-client-websockets:3.6.2")
 
-    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.13.2")
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.14.0")
+    implementation("com.github.21xthSerenade.PrismalAGSL:Prismal:v1.0.23")
+    implementation("com.google.android.gms:play-services-litert:17.0.0")
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
 
     implementation(files(newPipeExtractorStripped))
     implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")

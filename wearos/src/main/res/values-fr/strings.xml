@@ -40,4 +40,16 @@
     <string name="update_channel">Mises à jour</string>
     <string name="update_ready">Mise à jour LilyBloom Music prête</string>
     <string name="update_tap">Touchez pour installer la mise à jour depuis votre téléphone.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">Pas dans une fête</string>
+    <string name="party_members">%1$d à l'écoute</string>
+    <string name="party_members_of">%1$d sur %2$d à l'écoute</string>
+    <string name="party_host">Hôte</string>
+    <string name="party_cohost">Cohôte</string>
+    <string name="party_host_only">L'hôte contrôle</string>
+    <string name="party_vote_skip">Voter passer</string>
+    <string name="party_vote_skip_count">Voter passer · %1$d</string>
+    <string name="party_leave">Quitter la fête</string>
+    <string name="party_leave_confirm">Touchez encore pour quitter</string>
+    <string name="party_react">Réagir</string>
 </resources>

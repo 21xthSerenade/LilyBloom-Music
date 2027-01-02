@@ -39,6 +39,7 @@ import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.material3.Text
 import com.lilybloom.music.wear.R
 import com.lilybloom.music.wear.data.NowPlaying
+import com.lilybloom.music.wear.data.PartyState
 import com.lilybloom.music.wear.data.Volume
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -53,6 +54,7 @@ class PlayerActions(
     val seekTo: (Long) -> Unit,
     val openQueue: () -> Unit,
     val openMore: () -> Unit,
+    val openParty: () -> Unit = {},
 )
 
 /** The phone's player, on a round screen. */
@@ -62,6 +64,7 @@ fun NowPlayingScreen(
     artwork: ImageBitmap?,
     volume: Volume?,
     actions: PlayerActions,
+    party: PartyState? = null,
 ) {
     val view = LocalView.current
     val latestHapticsEnabled by rememberUpdatedState(np.hapticFeedback)
@@ -128,7 +131,7 @@ fun NowPlayingScreen(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(h * 0.15f))
+            Spacer(Modifier.height(h * if (party?.inParty == true) 0.09f else 0.15f))
             key(np.mediaId) {
                 Text(
                     text = np.title,
@@ -150,6 +153,14 @@ fun NowPlayingScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = w * 0.64f),
             )
+
+            if (party != null && party.inParty) {
+                Spacer(Modifier.height(h * 0.015f))
+                GlassPill(
+                    text = stringResource(R.string.party_chip, party.code.orEmpty(), party.members),
+                    onClick = actions.openParty,
+                )
+            }
 
             Spacer(Modifier.height(h * 0.035f))
 
@@ -191,7 +202,31 @@ fun NowPlayingScreen(
                 )
             }
 
-            Spacer(Modifier.height(h * 0.04f))
+            Spacer(Modifier.height(h * 0.025f))
+
+            if (party != null && party.lyricLine.isNotBlank()) {
+                Text(
+                    text = party.lyricLine,
+                    style = WearType.rowSub,
+                    color = Color.White.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = w * 0.78f),
+                )
+                if (party.lyricNext.isNotBlank()) {
+                    Text(
+                        text = party.lyricNext,
+                        style = WearType.caption,
+                        color = Color.White.copy(alpha = 0.45f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(max = w * 0.7f),
+                    )
+                }
+                Spacer(Modifier.height(h * 0.015f))
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(w * 0.045f)) {
                 val chip = w * 0.155f

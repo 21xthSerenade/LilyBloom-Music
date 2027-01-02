@@ -89,6 +89,7 @@ internal fun TvNowPlayingStage(
     isPlaying: Boolean,
     position: PlaybackPosition,
     lyrics: List<LyricLine>,
+    subLines: List<LyricLine>? = null,
     showLyrics: Boolean,
     lyricsLoading: Boolean,
     controlsVisible: Boolean,
@@ -208,6 +209,7 @@ internal fun TvNowPlayingStage(
                 CompositionLocalProvider(LocalDensity provides lyricDensity) {
                     SyncedLyricsPanel(
                         lines = lyrics,
+                        subLines = subLines,
                         trackKey = song.videoId,
                         position = position,
                         looking = lyricsLoading,

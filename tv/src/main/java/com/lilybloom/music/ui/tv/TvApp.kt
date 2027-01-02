@@ -45,6 +45,9 @@ enum class TvDestination(val label: String) {
     HOME("Home"),
     EXPLORE("Explore"),
     LIBRARY("Library"),
+    PARTY("Party"),
+    GUESS("Guess"),
+    REPLAY("Replay"),
     SEARCH("Search"),
     SETTINGS("Settings"),
 }

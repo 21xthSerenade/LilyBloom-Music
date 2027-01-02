@@ -103,7 +103,14 @@ internal fun TvTopBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(TvDestination.HOME, TvDestination.EXPLORE, TvDestination.LIBRARY).forEach { tab ->
+            listOf(
+                TvDestination.HOME,
+                TvDestination.EXPLORE,
+                TvDestination.LIBRARY,
+                TvDestination.PARTY,
+                TvDestination.GUESS,
+                TvDestination.REPLAY,
+            ).forEach { tab ->
                 val interaction = remember { MutableInteractionSource() }
                 val focused by interaction.collectIsFocusedAsState()
                 LaunchedEffect(focused) {

@@ -40,4 +40,16 @@
     <string name="update_channel">Updates</string>
     <string name="update_ready">LilyBloom Music-update klaar</string>
     <string name="update_tap">Tik om de update vanaf je telefoon te installeren.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">Niet in een party</string>
+    <string name="party_members">%1$d luisteren</string>
+    <string name="party_members_of">%1$d van %2$d luisteren</string>
+    <string name="party_host">Host</string>
+    <string name="party_cohost">Co-host</string>
+    <string name="party_host_only">Host bestuurt</string>
+    <string name="party_vote_skip">Stem skip</string>
+    <string name="party_vote_skip_count">Stem skip · %1$d</string>
+    <string name="party_leave">Party verlaten</string>
+    <string name="party_leave_confirm">Tik opnieuw om te verlaten</string>
+    <string name="party_react">Reageer</string>
 </resources>

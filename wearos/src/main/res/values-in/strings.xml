@@ -40,4 +40,16 @@
     <string name="update_channel">Pembaruan</string>
     <string name="update_ready">Pembaruan LilyBloom Music siap</string>
     <string name="update_tap">Ketuk untuk menginstal pembaruan dari ponsel Anda.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">Tidak di party</string>
+    <string name="party_members">%1$d mendengarkan</string>
+    <string name="party_members_of">%1$d dari %2$d mendengarkan</string>
+    <string name="party_host">Host</string>
+    <string name="party_cohost">Co-host</string>
+    <string name="party_host_only">Host yang mengatur</string>
+    <string name="party_vote_skip">Vote skip</string>
+    <string name="party_vote_skip_count">Vote skip · %1$d</string>
+    <string name="party_leave">Keluar party</string>
+    <string name="party_leave_confirm">Ketuk lagi untuk keluar</string>
+    <string name="party_react">Reaksi</string>
 </resources>
