@@ -240,7 +240,7 @@ class LyricVideoOptionsTest {
         // later lines moves both ends, and picking none is no timeline
         // at all, which is what keeps an empty selection silent.
         val later = passage().drop(1)
-        val timeline = lyricVideoTimeline(later, targetDurationMs = null)
+        val timeline = lyricVideoTimeline(later, targetDurationMs = null, firstLineSelected = false)
         assertEquals(3_850L, timeline?.segments?.first()?.first)
         assertEquals(12_300L, timeline?.segments?.last()?.second)
         assertEquals(8_450L, timeline?.durationMs)

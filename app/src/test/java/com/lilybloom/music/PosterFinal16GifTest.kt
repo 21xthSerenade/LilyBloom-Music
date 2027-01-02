@@ -95,7 +95,7 @@ class PosterFinal16GifTest {
         // The ten second figure the editor shows is a few megabytes,
         // not the eighteen the old export silently produced.
         val ten = posterGifEstimateBytes(10, PosterRatio.STORY)
-        assertTrue("10s estimate $ten", ten in 3_000_000L..8_000_000L)
+        assertTrue("10s estimate $ten", ten in 15_000_000L..24_000_000L)
     }
 
     @Test

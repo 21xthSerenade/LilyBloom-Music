@@ -69,8 +69,8 @@ class DepthPipelineTest {
     fun `motion needs models or a cutout only for the photo source`() {
         // Cover: no models needed.
         assertTrue(glassStageMotionEnabled(true, false, false, false))
-        // Photo without models and without a cached cutout: held.
-        assertFalse(glassStageMotionEnabled(true, true, false, false))
+        // Photo without models still moves as a single-plane gyro window.
+        assertTrue(glassStageMotionEnabled(true, true, false, false))
         // Photo with models, or with a cached cutout: allowed.
         assertTrue(glassStageMotionEnabled(true, true, true, false))
         assertTrue(glassStageMotionEnabled(true, true, false, true))

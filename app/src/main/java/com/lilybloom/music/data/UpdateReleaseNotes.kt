@@ -63,10 +63,10 @@ internal object UpdateReleaseNotes {
     }
 
     private fun noteText(value: kotlinx.serialization.json.JsonElement): String? = when (value) {
-        is JsonPrimitive -> value.contentOrNull
+        is JsonPrimitive -> if (value.isString) value.contentOrNull else null
         is JsonObject -> listOf("notes", "body", "markdown")
-            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.contentOrNull }
-        is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull }
+        is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull }
             .joinToString("\n") { line -> if (line.startsWith("-")) line else "- $line" }
             .takeIf { it.isNotBlank() }
         else -> null

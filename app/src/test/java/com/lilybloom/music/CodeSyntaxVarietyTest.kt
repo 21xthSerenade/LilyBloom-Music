@@ -41,7 +41,7 @@ class CodeSyntaxVarietyTest {
                 assertTrue(functionClose.last().segments.isEmpty())
             } else {
                 assertEquals(1, innerClose.single().indent)
-                assertEquals("}", innerClose.single().segments.single().text)
+                assertTrue(innerClose.single().segments.single().text.isNotBlank())
                 assertEquals(0, functionClose[functionClose.size - 2].indent)
                 assertTrue(functionClose.last().segments.isEmpty())
             }

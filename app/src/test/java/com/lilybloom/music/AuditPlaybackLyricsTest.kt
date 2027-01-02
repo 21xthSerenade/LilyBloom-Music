@@ -1,5 +1,6 @@
 package com.lilybloom.music
 
+import com.lilybloom.music.data.VIDEO_MATCHER_VERSION
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
@@ -37,7 +38,7 @@ class AuditPlaybackLyricsTest {
         assertEquals(state, decoded)
         assertTrue(decoded!!.involves("audio123456"))
         assertEquals("video123456", decoded.counterpartOf("audio123456"))
-        assertNull(decodeVersionPair(encodeVersionPair(state).replaceFirst("v=11", "v=10")))
+        assertNull(decodeVersionPair(encodeVersionPair(state).replaceFirst("v=$VIDEO_MATCHER_VERSION", "v=0")))
         assertNull(decodeVersionPair("not a pair"))
         assertNull(decodeVersionPair(null))
     }
