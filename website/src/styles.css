@@ -565,3 +565,14 @@ body::before{content:"";position:fixed;inset:-12vmax;z-index:-1;pointer-events:n
  var(--bg);filter:saturate(1.05)}
 .hero{background:radial-gradient(circle at 50% 28%,color-mix(in srgb,var(--text) 5%,transparent),transparent 34rem)}
 .trust,.showcase,.open-source,.faq-section{background:color-mix(in srgb,var(--bg-soft) 68%,transparent)}
+
+/* 22 languages: script font stacks, RTL, and non-Latin heading treatment */
+html[data-language="ar"] body{font-family:"Noto Sans Arabic","Segoe UI",system-ui,sans-serif}
+html[data-language="hi"] body{font-family:"Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif}
+html[data-language="th"] body{font-family:"Noto Sans Thai","Leelawadee UI",system-ui,sans-serif;line-height:1.75}
+html[data-language="ko"] body{font-family:"Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+html[data-language="zh"] body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+html[data-language="zh-Hant"] body,html[data-language="zh-HK"] body,html[data-language="zh-TW"] body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+html[data-language="ar"] h1 em,html[data-language="ar"] h2 em,html[data-language="hi"] h1 em,html[data-language="hi"] h2 em,html[data-language="th"] h1 em,html[data-language="th"] h2 em,html[data-language="ko"] h1 em,html[data-language="ko"] h2 em,html[data-language^="zh"] h1 em,html[data-language^="zh"] h2 em{font-family:inherit;font-style:normal;letter-spacing:0}
+html[dir="rtl"] .select-control select{padding:.35rem .75rem .35rem 1.8rem}
+html[dir="rtl"] body{text-align:right}

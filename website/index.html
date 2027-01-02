@@ -19,16 +19,29 @@
         languageMode = localStorage.getItem('lilybloom-language') || 'auto';
       } catch {}
       if (!['system','light','dark'].includes(themeMode)) themeMode = 'system';
-      if (!['auto','id','en','ja'].includes(languageMode)) languageMode = 'auto';
+      const supported = ['en','ar','de','es','fr','hi','id','it','ja','ko','nl','pl','pt','ru','sv','th','tr','vi','zh','zh-Hant','zh-HK','zh-TW'];
+      if (languageMode !== 'auto' && !supported.includes(languageMode)) languageMode = 'auto';
       const systemDark = matchMedia('(prefers-color-scheme: dark)').matches;
       const theme = themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
+      const match = (tag) => {
+        const value = String(tag || '').toLowerCase().replace(/_/g, '-');
+        if (value === 'in' || value.startsWith('in-')) return 'id';
+        if (value.startsWith('zh')) {
+          if (value.includes('hk') || value.includes('mo')) return 'zh-HK';
+          if (value.includes('tw')) return 'zh-TW';
+          if (value.includes('hant')) return 'zh-Hant';
+          return 'zh';
+        }
+        const base = value.split('-')[0];
+        return supported.includes(base) ? base : null;
+      };
       const preferred = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
       let language = languageMode;
       if (languageMode === 'auto') {
         language = 'en';
         for (const item of preferred) {
-          const code = String(item).toLowerCase().split('-')[0];
-          if (['id','en','ja'].includes(code)) { language = code; break; }
+          const code = match(item);
+          if (code) { language = code; break; }
         }
       }
       root.dataset.themeMode = themeMode;
@@ -36,6 +49,7 @@
       root.dataset.languageMode = languageMode;
       root.dataset.language = language;
       root.lang = language;
+      root.dir = language === 'ar' ? 'rtl' : 'ltr';
       root.style.colorScheme = theme;
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#000000' : '#f7f7f5');
     })();
@@ -60,12 +74,7 @@
       <div class="nav-actions">
         <label class="select-control">
           <span class="sr-only" data-i18n="language.label">Language</span>
-          <select data-language-select aria-label="Language">
-            <option value="auto">Auto</option>
-            <option value="id">ID</option>
-            <option value="en">EN</option>
-            <option value="ja">日本語</option>
-          </select>
+          <select data-language-select aria-label="Language"><option value="auto">Auto</option></select>
         </label>
         <div class="segmented theme-control" role="group" aria-label="Theme">
           <button type="button" data-theme-option="system" data-i18n="theme.system">System</button>
@@ -92,9 +101,7 @@
       <div class="mobile-controls">
         <label class="select-control wide">
           <span data-i18n="language.label">Language</span>
-          <select data-language-select aria-label="Language">
-            <option value="auto">Auto</option><option value="id">Indonesia</option><option value="en">English</option><option value="ja">日本語</option>
-          </select>
+          <select data-language-select aria-label="Language"><option value="auto">Auto</option></select>
         </label>
         <div class="segmented" role="group" aria-label="Theme">
           <button type="button" data-theme-option="system" data-i18n="theme.system">System</button>
