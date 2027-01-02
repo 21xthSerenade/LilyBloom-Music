@@ -552,3 +552,16 @@ html[data-theme="dark"] .screenshot-dark{display:block}
 @media(max-width:760px){.support-links{grid-template-columns:1fr}}
 
 .wide-shot{margin:auto 0 0;padding-top:1.6rem}.wide-shot img{width:100%;height:auto;display:block;border-radius:18px;border:1px solid var(--border)}
+
+/* Identity artwork mesh background */
+:root{--mesh-red:rgba(217,4,41,.16);--mesh-blue:rgba(91,113,134,.20);--mesh-beige:rgba(216,195,165,.34);--mesh-silver:rgba(192,200,210,.30)}
+html[data-theme="dark"]{--mesh-red:rgba(217,4,41,.30);--mesh-blue:rgba(70,96,122,.34);--mesh-beige:rgba(180,150,110,.16);--mesh-silver:rgba(140,155,175,.14)}
+body::before{content:"";position:fixed;inset:-12vmax;z-index:-1;pointer-events:none;background:
+ radial-gradient(58vmax 42vmax at 12% 8%,var(--mesh-red),transparent 62%),
+ radial-gradient(52vmax 40vmax at 88% 14%,var(--mesh-blue),transparent 64%),
+ radial-gradient(46vmax 38vmax at 78% 82%,var(--mesh-beige),transparent 64%),
+ radial-gradient(42vmax 34vmax at 16% 88%,var(--mesh-silver),transparent 64%),
+ radial-gradient(36vmax 28vmax at 52% 48%,var(--mesh-red),transparent 70%),
+ var(--bg);filter:saturate(1.05)}
+.hero{background:radial-gradient(circle at 50% 28%,color-mix(in srgb,var(--text) 5%,transparent),transparent 34rem)}
+.trust,.showcase,.open-source,.faq-section{background:color-mix(in srgb,var(--bg-soft) 68%,transparent)}
