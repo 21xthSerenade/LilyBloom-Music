@@ -325,7 +325,7 @@ internal fun codeScaffoldBefore(
                 LyricCodeLanguage.PERL -> if (block % 2 == 0) {
                     scaffoldRow(0, seg("use", kw, spaceBefore = false), seg("strict", function), seg(";", punct, spaceBefore = false), seg("sub", kw), seg(codeName("verse_", lineIndex), function), seg("{", punct))
                 } else {
-                    scaffoldRow(0, seg("use", kw, spaceBefore = false), seg("warnings", function), seg(";", punct, spaceBefore = false), seg("sub", kw), seg(codeName("chorus_", lineIndex), function), seg("{", punct), seg("my", kw), seg("($heart)", variable), seg("=", punct), seg("@_", variable), seg(";", punct, spaceBefore = false))
+                    scaffoldRow(0, seg("use", kw, spaceBefore = false), seg("warnings", function), seg(";", punct, spaceBefore = false), seg("sub", kw), seg(codeName("chorus_", lineIndex), function), seg("{", punct), seg("my", kw), seg("(\$heart)", variable), seg("=", punct), seg("@_", variable), seg(";", punct, spaceBefore = false))
                 }
                 LyricCodeLanguage.JULIA -> if (block % 2 == 0) {
                     scaffoldRow(0, seg("function", kw, spaceBefore = false), seg(codeName("verse_", lineIndex), function), seg("()", punct, spaceBefore = false))
