@@ -324,14 +324,9 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
 }
 tasks.matching { it.name == "installDevDebug" }.configureEach { finalizedBy(verifyDevInstall) }
 
-val phoneJava = file("../app/src/main/java")
-val tvJava = file("src/main/java")
-val replacedByTv: Set<String> = fileTree(tvJava) { include("**/*.kt") }.files
-    .map { it.relativeTo(tvJava).invariantSeparatorsPath }
-    .filter { File(phoneJava, it).isFile }
-    .toSet()
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    exclude { el ->
-        el.file.startsWith(phoneJava) && el.relativePath.pathString in replacedByTv
-    }
+    exclude(
+        file("../app/src/main/java/com/lilybloom/music/wear/WearBridge.kt"),
+        file("../app/src/main/java/com/lilybloom/music/wear/WatchInstaller.kt"),
+    )
 }
