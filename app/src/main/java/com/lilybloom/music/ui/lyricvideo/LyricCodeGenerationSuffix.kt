@@ -128,6 +128,18 @@ internal fun codeSuffix(
         }
         LyricCodeLanguage.YAML, LyricCodeLanguage.ASSEMBLY ->
             emptyList()
+        LyricCodeLanguage.SCALA -> when (shape) {
+            0, 2, 3 -> emptyList()
+            else -> close(")")
+        }
+        LyricCodeLanguage.PERL -> when (shape) {
+            0, 4 -> close(";")
+            else -> close(");")
+        }
+        LyricCodeLanguage.JULIA -> when (shape) {
+            0, 3 -> emptyList()
+            else -> close(")")
+        }
     }
 }
 
@@ -296,7 +308,9 @@ internal fun codeTokenColor(language: LyricCodeLanguage, kind: CodeTokenKind): I
         LyricCodeLanguage.HASKELL, LyricCodeLanguage.ELIXIR,
         LyricCodeLanguage.ZIG, LyricCodeLanguage.OBJC,
         LyricCodeLanguage.SCSS, LyricCodeLanguage.GRAPHQL,
-        LyricCodeLanguage.YAML, LyricCodeLanguage.ASSEMBLY ->
+        LyricCodeLanguage.YAML, LyricCodeLanguage.ASSEMBLY,
+        LyricCodeLanguage.SCALA, LyricCodeLanguage.PERL,
+        LyricCodeLanguage.JULIA ->
             when (kind) {
             CodeTokenKind.KEYWORD -> 0xFFC792EA.toInt()
             CodeTokenKind.VARIABLE -> 0xFFD6DEEB.toInt()

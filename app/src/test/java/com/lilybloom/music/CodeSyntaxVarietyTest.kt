@@ -1,6 +1,8 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.lyricvideo.LyricCodeLanguage
+import com.lilybloom.music.ui.lyricvideo.codeGhostHintAlpha
+import com.lilybloom.music.ui.lyricvideo.codeGhostHintText
 import com.lilybloom.music.ui.lyricvideo.codeIdentifier
 import com.lilybloom.music.ui.lyricvideo.codeIndentLevel
 import com.lilybloom.music.ui.lyricvideo.codeInstrumentalTypingWindow
@@ -8,6 +10,7 @@ import com.lilybloom.music.ui.lyricvideo.codeOpeningTypingWindow
 import com.lilybloom.music.ui.lyricvideo.codePrefix
 import com.lilybloom.music.ui.lyricvideo.codeScaffoldAfter
 import com.lilybloom.music.ui.lyricvideo.codeScaffoldBefore
+import com.lilybloom.music.ui.lyricvideo.codeSquiggleWordIndex
 import com.lilybloom.music.ui.lyricvideo.codeSuffix
 import com.lilybloom.music.ui.lyricvideo.codeTypescriptName
 import com.lilybloom.music.ui.lyricvideo.codeTypescriptWordText
@@ -144,6 +147,114 @@ class CodeSyntaxVarietyTest {
             null,
             codeInstrumentalTypingWindow(6_000L, 14_000L, bridgeChars = 0),
         )
+    }
+
+    @Test fun thirtyLanguagesOnOffer() {
+        assertEquals(30, LyricCodeLanguage.entries.size)
+    }
+
+    @Test fun scalaPerlAndJuliaWriteTheirOwnSyntax() {
+        fun scaffold(language: LyricCodeLanguage, line: Int): String =
+            codeScaffoldBefore(language, line, "cause").single()
+                .segments.joinToString(" ") { it.text }
+        fun statement(language: LyricCodeLanguage, line: Int): String =
+            codePrefix(language, line, "cause")
+                .joinToString(" ") { it.text } + " | " +
+                codeSuffix(language, line).joinToString(" ") { it.text }
+
+        assertTrue(scaffold(LyricCodeLanguage.SCALA, 0).contains("object"))
+        assertTrue(scaffold(LyricCodeLanguage.SCALA, 0).contains("Lyrics"))
+        assertTrue(scaffold(LyricCodeLanguage.SCALA, 2).contains("def"))
+        assertTrue(statement(LyricCodeLanguage.SCALA, 0).contains("val"))
+        assertTrue(statement(LyricCodeLanguage.SCALA, 2).contains("+="))
+        assertEquals(
+            "}",
+            codeScaffoldAfter(LyricCodeLanguage.SCALA, 5, totalLines = 12)
+                .first().segments.single().text,
+        )
+
+        assertTrue(scaffold(LyricCodeLanguage.PERL, 0).contains("use"))
+        assertTrue(scaffold(LyricCodeLanguage.PERL, 0).contains("strict"))
+        assertTrue(scaffold(LyricCodeLanguage.PERL, 0).contains("sub"))
+        assertTrue(statement(LyricCodeLanguage.PERL, 0).contains("my"))
+        assertTrue(statement(LyricCodeLanguage.PERL, 0).contains("$" + "cause"))
+        assertTrue(statement(LyricCodeLanguage.PERL, 2).contains("push"))
+        assertTrue(statement(LyricCodeLanguage.PERL, 2).contains("@verses"))
+        assertEquals(
+            "}",
+            codeScaffoldAfter(LyricCodeLanguage.PERL, 5, totalLines = 12)
+                .first().segments.single().text,
+        )
+
+        assertTrue(
+            scaffold(LyricCodeLanguage.JULIA, 0).contains("function"),
+        )
+        assertTrue(scaffold(LyricCodeLanguage.JULIA, 2).contains("if"))
+        assertTrue(statement(LyricCodeLanguage.JULIA, 2).contains("push!"))
+        assertTrue(statement(LyricCodeLanguage.JULIA, 3).contains("::"))
+        assertEquals(
+            "end",
+            codeScaffoldAfter(LyricCodeLanguage.JULIA, 5, totalLines = 12)
+                .first().segments.single().text,
+        )
+        assertEquals(
+            "end",
+            codeScaffoldAfter(LyricCodeLanguage.JULIA, 4, totalLines = 12)
+                .single().segments.single().text,
+        )
+    }
+
+    @Test fun ghostHintSuggestsNextWordInTheLanguageComment() {
+        assertEquals(
+            "// next: cause",
+            codeGhostHintText(LyricCodeLanguage.SCALA, "cause,"),
+        )
+        assertEquals(
+            "# next: cause",
+            codeGhostHintText(LyricCodeLanguage.PERL, "cause"),
+        )
+        assertEquals(
+            "# next: cause",
+            codeGhostHintText(LyricCodeLanguage.JULIA, "cause"),
+        )
+        assertEquals(
+            "/* next: cause */",
+            codeGhostHintText(LyricCodeLanguage.CSS, "cause"),
+        )
+        assertEquals(
+            "<!-- next: cause -->",
+            codeGhostHintText(LyricCodeLanguage.HTML, "cause"),
+        )
+        assertEquals(
+            "// next",
+            codeGhostHintText(LyricCodeLanguage.JAVASCRIPT, null),
+        )
+        for (language in LyricCodeLanguage.entries) {
+            assertTrue(
+                "$language ghost hint",
+                codeGhostHintText(language, "cause").isNotBlank(),
+            )
+        }
+    }
+
+    @Test fun ghostHintWaitsForTheLineToFinishTyping() {
+        assertEquals(0f, codeGhostHintAlpha(900f, 1_000L), 0.001f)
+        assertEquals(0f, codeGhostHintAlpha(1_000f, 1_000L), 0.001f)
+        assertTrue(codeGhostHintAlpha(1_125f, 1_000L) in 0.4f..0.6f)
+        assertEquals(1f, codeGhostHintAlpha(2_000f, 1_000L), 0.001f)
+        assertEquals(1f, codeGhostHintAlpha(null, 1_000L), 0.001f)
+        assertEquals(0f, codeGhostHintAlpha(2_000f, null), 0.001f)
+    }
+
+    @Test fun squiggleFlagsTheLongestWord() {
+        assertEquals(
+            2,
+            codeSquiggleWordIndex(
+                listOf("\"if", "you", "remember", "me\""),
+            ),
+        )
+        assertEquals(0, codeSquiggleWordIndex(listOf("cause", "again")))
+        assertEquals(-1, codeSquiggleWordIndex(emptyList()))
     }
 
     @Test fun identifiersBorrowTheLyric() {

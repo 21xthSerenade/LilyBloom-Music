@@ -396,7 +396,12 @@ internal fun LyricVideoPainter.drawCodeEditor(
                     }
                     drawActiveLine()
                     if (!instrumentalBridge) {
-                        drawCodeWavyUnderline(canvas, active, activeTop)
+                        drawCodeSquiggle(
+                            canvas, active, activeTop, revealMs,
+                        )
+                        drawCodeGhostHint(
+                            canvas, active, activeTop, revealMs,
+                        )
                         drawCodeAutocomplete(canvas, active, revealMs)
                     }
                 }

@@ -55,6 +55,9 @@ internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
     GRAPHQL("GraphQL", "lyrics.graphql"),
     YAML("YAML", "lyrics.yaml"),
     ASSEMBLY("Assembly", "lyrics.asm"),
+    SCALA("Scala", "Lyrics.scala"),
+    PERL("Perl", "lyrics.pl"),
+    JULIA("Julia", "lyrics.jl"),
 }
 
 

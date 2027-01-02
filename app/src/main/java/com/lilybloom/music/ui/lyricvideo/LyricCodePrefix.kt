@@ -365,5 +365,29 @@ internal fun codePrefix(
             4 -> listOf(seg("mov", kw, spaceBefore = false), seg("rdx,", variable), seg("len", variable))
             else -> listOf(seg("jmp", kw, spaceBefore = false), seg("sing", function))
         }
+        LyricCodeLanguage.SCALA -> when (shape) {
+            0 -> listOf(seg("val", kw, spaceBefore = false), seg(ident, variable), seg("=", punct))
+            1 -> listOf(seg("emit", function, spaceBefore = false), seg("(", punct, spaceBefore = false))
+            2 -> listOf(seg("verses", variable, spaceBefore = false), seg("+=", punct))
+            3 -> listOf(seg("val", kw, spaceBefore = false), seg(codeName("lyric", lineIndex), variable), seg(":", punct, spaceBefore = false), seg("String", type), seg("=", punct))
+            4 -> listOf(seg("println", function, spaceBefore = false), seg("(", punct, spaceBefore = false))
+            else -> listOf(seg("heart", variable, spaceBefore = false), seg(".", punct, spaceBefore = false), seg("sing", function, spaceBefore = false), seg("(", punct, spaceBefore = false))
+        }
+        LyricCodeLanguage.PERL -> when (shape) {
+            0 -> listOf(seg("my", kw, spaceBefore = false), seg("$" + ident, variable), seg("=", punct))
+            1 -> listOf(seg("emit", function, spaceBefore = false), seg("(", punct, spaceBefore = false))
+            2 -> listOf(seg("push", function, spaceBefore = false), seg("(", punct, spaceBefore = false), seg("@verses", variable, spaceBefore = false), seg(",", punct, spaceBefore = false))
+            3 -> listOf(seg("my", kw, spaceBefore = false), seg("$" + codeName("lyric_", lineIndex), variable), seg("=", punct), seg("sing", function), seg("(", punct, spaceBefore = false))
+            4 -> listOf(seg("print", function, spaceBefore = false))
+            else -> listOf(seg("return", kw, spaceBefore = false), seg("sing", function), seg("(", punct, spaceBefore = false))
+        }
+        LyricCodeLanguage.JULIA -> when (shape) {
+            0 -> listOf(seg(ident, variable, spaceBefore = false), seg("=", punct))
+            1 -> listOf(seg("emit", function, spaceBefore = false), seg("(", punct, spaceBefore = false))
+            2 -> listOf(seg("push!", function, spaceBefore = false), seg("(", punct, spaceBefore = false), seg("verses", variable, spaceBefore = false), seg(",", punct, spaceBefore = false))
+            3 -> listOf(seg(codeName("lyric_", lineIndex), variable, spaceBefore = false), seg("::", punct, spaceBefore = false), seg("String", type, spaceBefore = false), seg("=", punct))
+            4 -> listOf(seg("println", function, spaceBefore = false), seg("(", punct, spaceBefore = false))
+            else -> listOf(seg("return", kw, spaceBefore = false), seg("sing", function), seg("(", punct, spaceBefore = false))
+        }
     }
 }

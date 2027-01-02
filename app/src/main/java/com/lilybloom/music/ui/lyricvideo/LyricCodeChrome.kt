@@ -161,53 +161,146 @@ internal fun LyricVideoPainter.drawCodeStatusPosition(
     plainPaint.typeface = face
 }
 
-/** The editor's red wavy underline under the sung line's lyric string. */
-internal fun LyricVideoPainter.drawCodeWavyUnderline(canvas: Canvas, active: Int, activeTop: Float) {
+/** The ghost hint's face: the editor's monospace, slanted. */
+private val codeGhostTypeface: Typeface by lazy {
+    Typeface.create(Typeface.MONOSPACE, Typeface.ITALIC)
+}
+
+/**
+ * The editor's error squiggle: a red wavy underline under the active
+ * line's flagged word (see [codeSquiggleWordIndex]), drawn once that
+ * word starts typing and clipped to the caret while it types.
+ */
+internal fun LyricVideoPainter.drawCodeSquiggle(
+    canvas: Canvas,
+    active: Int,
+    activeTop: Float,
+    positionMs: Float?,
+) {
+    if (!CODE_SQUIGGLE_ENABLED) return
     val rows = codeRows.getOrElse(active) { emptyList() }
     val atoms = codeAtoms.getOrElse(active) { emptyList() }
     if (rows.isEmpty() || atoms.isEmpty()) return
-    val leftX = codeLineLeftX(active)
-    val lineHeight = codeSize * LINE_HEIGHT
+    val lyricAtomIndices = atoms.indices.filter {
+        atoms[it].lyricWordIndex >= 0
+    }
+    val flagged = codeSquiggleWordIndex(
+        lyricAtomIndices.map { atoms[it].segment.text },
+    )
+    if (flagged < 0) return
+    val atomIndex = lyricAtomIndices[flagged]
+    val atom = atoms[atomIndex]
+    if (positionMs != null && positionMs < atom.word.startMs) return
+    var rowIndex = -1
+    var position = -1
+    rows.forEachIndexed { index, row ->
+        val at = row.words.indexOf(atomIndex)
+        if (at >= 0) {
+            rowIndex = index
+            position = at
+        }
+    }
+    if (rowIndex < 0) return
+    val row = rows[rowIndex]
+    val text = atom.segment.text
+    val charWidth = if (text.isEmpty()) {
+        0f
+    } else {
+        row.widths[position] / text.length
+    }
+    // The squiggle sits under the word itself, not the string quotes
+    // or connectors the generated syntax wraps it in.
+    val leading = text.takeWhile { !it.isLetterOrDigit() }.length
+    val trailing = text.takeLastWhile { !it.isLetterOrDigit() }.length
+    val startX = codeLineLeftX(active) + row.offsets[position] +
+        leading * charWidth
+    var endX = codeLineLeftX(active) + row.offsets[position] +
+        row.widths[position] - trailing * charWidth
+    if (rowIndex == codeCaretRowIndex && !codeCaretX.isNaN()) {
+        endX = min(endX, codeCaretX)
+    }
+    if (endX - startX < codeSize * 0.3f) return
+    val baseline = activeTop + codeSize +
+        rowIndex * codeSize * LINE_HEIGHT
+    val waveY = baseline + codeSize * 0.20f
+    val amplitude = codeSize * 0.045f
+    val halfWave = codeSize * 0.17f
     shapePaint.style = Paint.Style.STROKE
     shapePaint.strokeWidth = (codeSize * 0.05f).coerceAtLeast(1.5f)
     shapePaint.strokeCap = Paint.Cap.ROUND
-    shapePaint.color = ColorUtils.setAlphaComponent(0xFFE5534B.toInt(), 225)
-    rows.forEachIndexed { rowIndex, row ->
-        if (codeCaretRowIndex >= 0 && rowIndex > codeCaretRowIndex) {
-            return@forEachIndexed
-        }
-        var startX = Float.NaN
-        var endX = Float.NaN
-        row.words.forEachIndexed { position, wordIndex ->
-            val atom = atoms.getOrNull(wordIndex) ?: return@forEachIndexed
-            if (atom.lyricWordIndex < 0) return@forEachIndexed
-            val x = leftX + row.offsets[position]
-            if (startX.isNaN()) startX = x
-            endX = x + row.widths[position]
-        }
-        if (startX.isNaN()) return@forEachIndexed
-        if (rowIndex == codeCaretRowIndex && !codeCaretX.isNaN()) {
-            endX = min(endX, codeCaretX)
-        }
-        if (endX - startX < codeSize * 0.3f) return@forEachIndexed
-        val baseline = activeTop + codeSize + rowIndex * lineHeight
-        val waveY = baseline + codeSize * 0.20f
-        val amplitude = codeSize * 0.045f
-        val halfWave = codeSize * 0.17f
-        scratchPath.reset()
-        scratchPath.moveTo(startX, waveY)
-        var x = startX
-        var up = true
-        while (x < endX) {
-            val nextX = min(endX, x + halfWave)
-            scratchPath.lineTo(nextX, waveY + if (up) -amplitude else amplitude)
-            x = nextX
-            up = !up
-        }
-        canvas.drawPath(scratchPath, shapePaint)
+    shapePaint.color = ColorUtils.setAlphaComponent(
+        0xFFE5534B.toInt(), CODE_SQUIGGLE_ALPHA,
+    )
+    scratchPath.reset()
+    scratchPath.moveTo(startX, waveY)
+    var x = startX
+    var up = true
+    while (x < endX) {
+        val nextX = min(endX, x + halfWave)
+        scratchPath.quadTo(
+            (x + nextX) / 2f,
+            waveY + if (up) -amplitude * 2f else amplitude * 2f,
+            nextX, waveY,
+        )
+        x = nextX
+        up = !up
     }
+    canvas.drawPath(scratchPath, shapePaint)
     shapePaint.strokeCap = Paint.Cap.BUTT
     shapePaint.style = Paint.Style.FILL
+}
+
+/**
+ * The ghost hint after the active lyric line: once the line is fully
+ * typed, a faint italic comment suggesting the next line's first
+ * word, the way an editor completes inline. It never shows while
+ * the line is still typing, and it gives up when the typed line
+ * already fills the panel.
+ */
+internal fun LyricVideoPainter.drawCodeGhostHint(
+    canvas: Canvas,
+    active: Int,
+    activeTop: Float,
+    positionMs: Float?,
+) {
+    if (!CODE_GHOST_HINT_ENABLED) return
+    val rows = codeRows.getOrElse(active) { emptyList() }
+    val atoms = codeAtoms.getOrElse(active) { emptyList() }
+    val lyricAtoms = atoms.filter { it.lyricWordIndex >= 0 }
+    if (rows.isEmpty() || lyricAtoms.isEmpty()) return
+    val fade = codeGhostHintAlpha(
+        positionMs, lyricAtoms.maxOf { it.word.endMs },
+    )
+    if (fade <= 0f) return
+    val lyricRowIndex = codeLyricRowIndex.getOrElse(active) { 0 }
+    val row = rows.getOrNull(lyricRowIndex) ?: return
+    var x = codeLineLeftX(active) + row.width + codeSize * 0.55f
+    if (lyricRowIndex == codeCaretRowIndex && !codeCaretX.isNaN()) {
+        // Clear of the block caret standing at the line's end.
+        x = maxOf(x, codeCaretX + codeSize * 0.75f)
+    }
+    val available = codePanelRect.right - codePad - x
+    if (available < codeSize * 2.2f) return
+    val text = codeGhostHintText(
+        options.codeLanguage,
+        timed.getOrNull(active + 1)?.firstOrNull()?.text,
+    )
+    plainPaint.typeface = codeGhostTypeface
+    plainPaint.isFakeBoldText = false
+    plainPaint.textAlign = Paint.Align.LEFT
+    plainPaint.textSize = codeSize
+    val shown = ellipsisedCached(text, plainPaint, available)
+    if (shown.isNotBlank()) {
+        plainPaint.color = ColorUtils.setAlphaComponent(
+            0xFF8B949E.toInt(),
+            (CODE_GHOST_HINT_MAX_ALPHA * fade).roundToInt(),
+        )
+        val baseline = activeTop + codeSize +
+            lyricRowIndex * codeSize * LINE_HEIGHT
+        canvas.drawText(shown, x, baseline, plainPaint)
+    }
+    plainPaint.alpha = 255
+    plainPaint.typeface = face
 }
 
 /** The autocomplete popup hanging from the caret. */
