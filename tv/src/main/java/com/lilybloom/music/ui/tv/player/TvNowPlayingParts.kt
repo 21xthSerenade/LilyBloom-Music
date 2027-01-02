@@ -47,7 +47,7 @@ import com.lilybloom.music.data.canvas.CanvasSource
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.data.settings.TvPlayerStyle
 import com.lilybloom.music.ui.player.ArtworkMeshBackdrop
 import com.lilybloom.music.ui.player.CanvasArtworkPlayer
@@ -87,7 +87,7 @@ fun TvPlayerBackground(
 internal fun TvNowPlayingStage(
     song: Song,
     isPlaying: Boolean,
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     lyrics: List<LyricLine>,
     subLines: List<LyricLine>? = null,
     showLyrics: Boolean,

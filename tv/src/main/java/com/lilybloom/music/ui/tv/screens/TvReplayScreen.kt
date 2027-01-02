@@ -298,7 +298,7 @@ fun TvReplayScreen(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(
-                                                        (12 + 138 * ms / peak).dp,
+                                                        (12 + 138 * ms / peak).toInt().dp,
                                                     )
                                                     .clip(RoundedCornerShape(4.dp))
                                                     .background(

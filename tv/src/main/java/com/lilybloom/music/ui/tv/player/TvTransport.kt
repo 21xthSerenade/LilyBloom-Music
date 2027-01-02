@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.lilybloom.music.data.NerdStats
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.sharedui.resources.Res
 import com.lilybloom.music.sharedui.resources.ic_dolby_atmos
 import com.lilybloom.music.ui.icons.LilyBloomIcons
@@ -87,7 +87,7 @@ internal fun TvTransport(
     song: Song,
     isPlaying: Boolean,
     isLoading: Boolean,
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     durationMs: Long,
     scrubTarget: Long?,
     isLiked: Boolean,
@@ -239,7 +239,7 @@ internal fun TvTransportButton(
 /** The playhead. */
 @Composable
 private fun TvScrubber(
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     durationMs: Long,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -310,7 +310,7 @@ private fun TvScrubber(
     }
 }
 
-private fun livePosition(position: PlaybackPosition, isPlaying: Boolean, frameNanos: Long, durationMs: Long): Long {
+private fun livePosition(position: ReadOnlyPlaybackPosition, isPlaying: Boolean, frameNanos: Long, durationMs: Long): Long {
     val read = position.positionMs
     if (!isPlaying || !position.advancing || position.sampledAtNanos == 0L || frameNanos == 0L) return read
     val carried = (frameNanos - position.sampledAtNanos) / 1_000_000L
@@ -320,7 +320,7 @@ private fun livePosition(position: PlaybackPosition, isPlaying: Boolean, frameNa
 /** Elapsed on the left, remaining on the right. */
 @Composable
 private fun TvScrubTimes(
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     durationMs: Long,
     scrubTarget: Long?,
     isLoading: Boolean,
