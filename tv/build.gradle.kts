@@ -91,7 +91,7 @@ android {
     sourceSets {
         getByName("main") {
             java.setSrcDirs(listOf("src/main/java", "../app/src/main/java"))
-            kotlin.setSrcDirs(listOf("src/main/java", "../app/src/main/java"))
+            kotlin.setSrcDirs(listOf("src/main/java", "../app/src/main/java", "../wearos/protocol"))
             res.srcDir("../app/src/main/res")
             assets.srcDir("../app/src/main/assets")
             jniLibs.srcDir("../app/src/main/jniLibs")
@@ -271,6 +271,8 @@ dependencies {
     implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.14.0")
     implementation("com.github.21xthSerenade.PrismalAGSL:Prismal:v1.0.23")
     implementation("com.google.android.gms:play-services-litert:17.0.0")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
     implementation("org.conscrypt:conscrypt-android:2.5.3")
