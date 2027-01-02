@@ -341,34 +341,10 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         private val USER_AGENT = "LilyBloomMusic/v${com.lilybloom.music.BuildConfig.VERSION_NAME}"
 
-        /**
-         * What [probeSearch] asks for. Deliberately an ordinary word rather
-         * than a nonsense string: an addon is entitled to return nothing for a
-         * query nobody could match, and a probe that reliably comes back empty
-         * proves less than one that usually comes back full.
-         */
+        /** What [probeSearch] asks for. */
         private const val PROBE_QUERY = "music"
 
-        /**
-         * The shared transport, with a ceiling on the whole call.
-         *
-         * Derived from [Http.transportClient] rather than [Http.client]: an
-         * addon server must never receive the saved WebDAV credential, even
-         * when its hostname happens to match the configured WebDAV server.
-         * The transport still shares the connection pool, dispatcher and DNS
-         * with the rest of the app. What is added is [OkHttpClient.Builder.callTimeout]:
-         * the base client bounds each *read*, which a server dribbling a byte
-         * at a time never trips, and an addon doing that would otherwise hold
-         * a source-resolution slot indefinitely. The spec asks addons to
-         * answer search in under five seconds and streams in under three; the
-         * ceiling is wider than that because a TorBox-backed addon cold-caching
-         * a long FLAC spends twenty to thirty seconds before it can answer at
-         * all — thirty-two was the worst a real Nebula addon took, and 35 s
-         * left no room once the call itself is added to the wait. The read
-         * timeout is lifted above the ceiling for the same reason: that wait
-         * is silence, not a slow trickle, so an inherited read timeout would
-         * fire first and the ceiling here would never be reached.
-         */
+        /** The shared transport, with a ceiling on the whole call. */
         internal val client: OkHttpClient by lazy {
             Http.transportClient.newBuilder()
                 .followRedirects(false)
@@ -393,21 +369,10 @@ internal fun addonAuthStillAllowed(currentUrl: String, nextUrl: String): Boolean
         current.port == next.port
 }
 
-/**
- * Something about this addon or its URL that trying again will not fix — a
- * document that is not a manifest, an addon that cannot stream, a token that
- * is no longer accepted. Surfaced as
- * [SourceHealth.Rejected][com.lilybloom.music.data.sources.SourceHealth.Rejected],
- * with a line fit to show a user.
- */
+/** Something about this addon or its URL that trying again will not fix — a document that is not a manifest, an addon that cannot stream. */
 class AddonException(message: String) : Exception(message)
 
-/**
- * The addon is momentarily not answering — down, overloaded, rate limiting.
- * Worth keeping switched on and worth asking again on the next track, which is
- * the whole distinction
- * [SourceHealth][com.lilybloom.music.data.sources.SourceHealth] draws.
- */
+/** The addon is momentarily not answering — down, overloaded, rate limiting. */
 class AddonUnavailable(message: String) : Exception(message)
 
 /** The addon answered, and does not have what was asked for. A miss, not a fault. */

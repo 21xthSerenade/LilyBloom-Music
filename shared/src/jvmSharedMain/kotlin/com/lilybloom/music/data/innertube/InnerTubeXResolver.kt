@@ -136,8 +136,7 @@ object InnerTubeXResolver {
 
     private val http = HttpClient(OkHttp) {
         engine {
-            preconfigured = Http.client
-            config { dispatcher(Http.isolatedDispatcher("innertubex")) }
+            preconfigured = Http.client.newBuilder().addInterceptor(PlayabilityLog.interceptor).build()
         }
         install(ContentNegotiation) {
             json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true })
@@ -202,21 +201,7 @@ object InnerTubeXResolver {
         requireM4a: Boolean = false,
         uploaded: Boolean = false,
         premium: Boolean = false,
-    ): Extracted? = withIpv4Fallback(videoId) {
-        extractOnce(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
-    }
-
-    /** One bounded retry over IPv4 when the resolve itself is refused at the connection. */
-    private suspend fun <T> withIpv4Fallback(videoId: String, ask: suspend () -> T): T =
-        try {
-            ask()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!Http.isConnectionRefused(e) || !Http.noteConnectionRefused()) throw e
-            TrackLog.w(TAG, "stream resolve refused for $videoId; retrying over IPv4", about = videoId)
-            ask()
-        }
+    ): Extracted? = extractOnce(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
 
     private suspend fun extractOnce(
         videoId: String,
@@ -283,43 +268,31 @@ object InnerTubeXResolver {
         maxHeight: Int,
         skipClients: Set<String> = emptySet(),
         ageRestricted: Boolean = false,
-    ): VideoStream? = withIpv4Fallback(videoId) {
-        extractVideoOnce(videoId, maxHeight, skipClients, ageRestricted)
-    }
+        client: String? = null,
+    ): VideoStream? = extractVideoOnce(videoId, maxHeight, skipClients, ageRestricted, client)
 
     private suspend fun extractVideoOnce(
         videoId: String,
         maxHeight: Int,
         skipClients: Set<String>,
         ageRestricted: Boolean,
+        client: String?,
     ): VideoStream? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
-        suspend fun ask(allowHls: Boolean) = extractor.extract(
+        val stream = extractor.extract(
             videoId = videoId,
             hints = ContentHints(
                 isAgeRestricted = true.takeIf { ageRestricted },
                 wantVideo = true,
                 maxVideoHeight = maxHeight,
-            ).withStreamCapabilities(
-                allowHls = allowHls,
-                allowSabr = false,
-                allowBoundedRange = true,
-                allowProgressive = true,
-            ),
+                playbackClientOverrideId = client,
+            ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
-        )
-        val stream = try {
-            ask(allowHls = false)?.takeIf { it.videoUrl != null } ?: ask(allowHls = true)
-        } catch (e: StreamResolveException) {
-            if (e.reason == StreamResolveException.Reason.NETWORK) throw e
-            TrackLog.w(TAG, "video: progressive ask failed (${e.reason}); retrying allowing HLS", about = videoId)
-            scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
-            ask(allowHls = true)
-        } ?: return null
+        ) ?: return null
         val url = stream.videoUrl?.takeUnless(StreamResolver::isLiveUrl) ?: return null
         val width = stream.videoWidth ?: 0
         val height = stream.videoHeight ?: 0
@@ -386,7 +359,9 @@ object InnerTubeXResolver {
     }
 
     private const val PLAYER_CONFIG_URL =
-        "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
+        "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
+    /** Anonymous visionOS client, named for picture fallback. */
+    const val VISIONOS_CLIENT = "VISIONOS_0_1"
     private const val LOW_KBPS = 64
     /** Itag 774, Premium's Opus rung. */
     private const val PREMIUM_OPUS_KBPS = 256

@@ -12,7 +12,9 @@ import {
 import * as discord from './discord';
 import { grantedOrigins, lyricsFetch, requestOrigins } from './lyricsFetch';
 import * as spotify from './spotify';
-import { authState, invalidateAccounts, isSessionCookie, selectChannel, setConnected } from './ytAuth';
+import { authState, selectChannel, setConnected } from './ytAuth';
+
+export { createCookieWatcher } from './dispatchCookies';
 import { ytFetch } from './ytFetch';
 
 /** The bridge's method table, apart from how messages arrive. */
@@ -142,32 +144,5 @@ export function createDispatcher(host: DispatchHost): (request: BridgeRequest) =
     } catch (error) {
       return failure(request.id, error);
     }
-  };
-}
-
-/** A sign-in or sign-out elsewhere in the browser. */
-export function createCookieWatcher(broadcast: (event: BridgeEvent) => void): (cookie: Browser.cookies.Cookie) => void {
-  let cookieTimer: ReturnType<typeof setTimeout> | undefined;
-  let spotifyCookieTimer: ReturnType<typeof setTimeout> | undefined;
-  return (cookie) => {
-    if (spotify.isSessionCookie(cookie)) {
-      spotify.invalidateSession();
-      clearTimeout(spotifyCookieTimer);
-      spotifyCookieTimer = setTimeout(() => {
-        spotify
-          .authState()
-          .then((data) => broadcast({ event: 'spotify.authState', data }))
-          .catch((error: unknown) => console.warn('LilyBloom Music: reading the Spotify session failed', error));
-      }, 1000);
-      return;
-    }
-    if (!isSessionCookie(cookie)) return;
-    invalidateAccounts();
-    clearTimeout(cookieTimer);
-    cookieTimer = setTimeout(() => {
-      authState(true)
-        .then((data) => broadcast({ event: 'yt.authState', data }))
-        .catch((error: unknown) => console.warn('LilyBloom Music: reading the YouTube session failed', error));
-    }, 1000);
   };
 }

@@ -6,7 +6,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,14 +15,12 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Constraints
-import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.lilybloom.music.R
 import com.lilybloom.music.data.DebugLog as Log
@@ -277,7 +274,7 @@ object PlaylistSync {
 
     /** Below Android 10 an exported download needs a permission only a window can ask for. */
     private fun storageWritable(context: Context): Boolean =
-        !AppSettings.exportDownloads.value || !DownloadStore.needsLegacyPermission() ||
+        AppSettings.downloadLocation.value != com.lilybloom.music.data.settings.DownloadLocation.MUSIC || !DownloadStore.needsLegacyPermission() ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
             PackageManager.PERMISSION_GRANTED
 
@@ -369,27 +366,4 @@ object PlaylistSync {
     private fun builder(context: Context) = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_notification_logo)
         .setAutoCancel(true)
-}
-
-/** The scheduled half of [PlaylistSync]; every trigger ends up here. */
-class PlaylistSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        if (!AppSettings.syncDownloadedPlaylists.value && !AppSettings.downloadLikedSongs.value) {
-            PlaylistSync.cancel(applicationContext)
-            return Result.success()
-        }
-        PlaylistSync.check(
-            applicationContext,
-            approved = inputData.getBoolean(PlaylistSync.KEY_APPROVED, false),
-            likedOnly = inputData.getBoolean(PlaylistSync.KEY_LIKED_ONLY, false),
-        )
-        return Result.success()
-    }
-}
-
-/** The tap on a "new songs in this playlist" notification. */
-class PlaylistSyncApproval : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        PlaylistSync.checkNow(context, approved = true)
-    }
 }

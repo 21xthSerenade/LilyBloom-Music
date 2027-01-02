@@ -49,7 +49,7 @@ fun Modifier.additiveChrome(enabled: Boolean): Modifier =
     }
 
 /** Colour-dodges content drawn in [VibrantChromeInk], about 2.5x the backdrop. */
-internal fun Modifier.vibrantChrome(enabled: Boolean): Modifier =
+fun Modifier.vibrantChrome(enabled: Boolean): Modifier =
     if (!enabled || !BlendMode.ColorDodge.isSupported()) {
         additiveChrome(enabled)
     } else {

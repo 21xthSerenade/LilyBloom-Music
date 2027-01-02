@@ -1,0 +1,86 @@
+@utility type-* {
+  --tw-sort: font-family;
+  font: --value(--type-*);
+  font: --value([*]) var(--font-family);
+}
+
+@utility glass-material {
+  background-color: var(--glassMaterialBackground);
+  backdrop-filter: var(--glassMaterialBackdropFilter);
+}
+
+@utility glass-pill {
+  background-color: var(--glassMaterialBackground);
+  backdrop-filter: saturate(2.2) blur(16px);
+  box-shadow: 0 10px 40px var(--glassMaterialShadowColor);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 0.5px 0.5px 0 var(--glassMaterialInnerStroke),
+      inset 0.5px -0.5px 0 var(--glassMaterialInnerStroke),
+      inset -0.5px 0.5px 0 var(--glassMaterialInnerStroke),
+      inset -0.5px -0.5px 0 var(--glassMaterialInnerStroke);
+    opacity: var(--glassMaterialInnerStrokeAlpha);
+  }
+}
+
+@utility liquid-glass {
+  background-color: var(--liquidGlassTint);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, #fff 7%, transparent),
+    color-mix(in srgb, #fff 1%, transparent) 45%,
+    transparent
+  );
+  backdrop-filter: blur(4px) saturate(170%) brightness(1.04);
+  box-shadow:
+    inset 0 0.5px 0 color-mix(in srgb, #fff 45%, transparent),
+    inset 0 -0.5px 0 color-mix(in srgb, #000 5%, transparent),
+    0 4px 14px color-mix(in srgb, var(--glassMaterialShadowColor) 55%, transparent);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      120% 70% at 50% -20%,
+      color-mix(in srgb, #fff 14%, transparent),
+      transparent 60%
+    );
+    opacity: 0.45;
+  }
+}
+
+@utility artwork-stroke {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 0.5px 0.5px 0 var(--containerInnerStroke),
+      inset 0.5px -0.5px 0 var(--containerInnerStroke),
+      inset -0.5px 0.5px 0 var(--containerInnerStroke),
+      inset -0.5px -0.5px 0 var(--containerInnerStroke);
+    opacity: var(--containerInnerStrokeAlpha);
+  }
+}
+
+@utility hairline-* {
+  & + &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: --value([length]);
+    right: 0;
+    border-top: 0.5px solid var(--labelDivider);
+  }
+}

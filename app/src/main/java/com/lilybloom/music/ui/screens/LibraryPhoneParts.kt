@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import com.lilybloom.music.ui.components.ReplayCardRowSkeleton
 import com.lilybloom.music.ui.replay.ReplayCardRow
 import com.lilybloom.music.ui.replay.ReplayHeroCard
 import com.lilybloom.music.ui.replay.ReplayStoryPage
+import com.lilybloom.music.ui.components.rememberPlaylistCoverModel
 
 /** The phone's folders, drawn as tiles under the stats: Downloads, Local Music. */
 @Composable
@@ -52,19 +54,24 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
         }
     }
     val cachedCount by produceState<Int?>(initialValue = null) {
-        value = runCatching { AudioCache.cachedSongs().size }.getOrNull()
+        value = runCatching { AudioCache.cachedSongs().size + AudioCache.cachedVideos().size }.getOrNull()
     }
+    val downloadsImage = rememberPlaylistCoverModel("local:downloads", null)
+    val localImage = rememberPlaylistCoverModel("local:all", null)
+    val cacheImage = rememberPlaylistCoverModel(CACHE_FOLDER_BROWSE_ID, null)
+    val historyImage = rememberPlaylistCoverModel(HISTORY_BROWSE_ID, null)
     fun link(
         title: String,
         subtitle: String,
         browseId: String,
         icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud,
         count: Int? = null,
+        image: String? = null,
     ) = LibraryLink(
         item = ShelfItem(
             title = title,
             subtitle = subtitle,
-            thumbnailUrl = null,
+            thumbnailUrl = image,
             videoId = null,
             browseId = browseId,
         ),
@@ -77,18 +84,21 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             stringResource(R.string.downloaded_songs),
             "local:downloads",
             count = downloads.size,
+            image = downloadsImage,
         ),
         link(
             stringResource(R.string.local_music),
             stringResource(R.string.audio_files_on_device),
             "local:all",
             count = localCount,
+            image = localImage,
         ),
         link(
             stringResource(R.string.cached_songs),
             stringResource(R.string.cached_songs_subtitle),
             CACHE_FOLDER_BROWSE_ID,
             count = cachedCount,
+            image = cacheImage,
         ),
         link(
             stringResource(R.string.poster_title),
@@ -103,11 +113,18 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             icon = Icons.Rounded.Movie,
         ),
         link(
+            stringResource(R.string.song_guess_title),
+            stringResource(R.string.song_guess_library_subtitle),
+            SONG_GUESS_BROWSE_ID,
+            icon = Icons.Rounded.SportsEsports,
+        ),
+        link(
             stringResource(R.string.history),
             stringResource(R.string.listening_history),
             HISTORY_BROWSE_ID,
             icon = Icons.Rounded.History,
             count = historyCount,
+            image = historyImage,
         ),
         link(
             stringResource(R.string.webdav),
@@ -147,6 +164,7 @@ fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
     CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
+    HISTORY_BROWSE_ID -> Icons.Rounded.History
     com.lilybloom.music.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
     com.lilybloom.music.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
     else -> null
@@ -163,6 +181,9 @@ const val POSTER_BROWSE_ID = "app:poster"
 
 /** The Library tile that opens the lyric video studio. */
 const val LYRIC_VIDEO_BROWSE_ID = "app:lyric-video"
+
+/** The Library row that opens Guess the Song. */
+const val SONG_GUESS_BROWSE_ID = "app:song-guess"
 
 /** The Cached songs folder's page id — one of the `local:` device folders. */
 const val CACHE_FOLDER_BROWSE_ID = "local:cache"
@@ -185,7 +206,7 @@ fun LibraryReplayEntry(
             memberSince = memberSince,
             onCardClick = onOpenReplay,
             modifier = Modifier.padding(vertical = 6.dp),
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            carousel = true,
         )
     }
 }

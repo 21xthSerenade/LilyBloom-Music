@@ -1,16 +1,18 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.platform.LocalContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.lilybloom.music.data.ArtworkPriority
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -18,6 +20,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +35,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
+import com.lilybloom.music.ui.components.LilyMotion
+import com.lilybloom.music.ui.components.iosPressScale
 import com.lilybloom.music.ui.icons.SfIcons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
@@ -72,14 +77,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import com.lilybloom.music.R
+import com.lilybloom.music.data.LocalProfileAvatarStore
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.theme.stableStatusBarInsets
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import kotlin.math.roundToInt
 
 /** The bar's own height, above whatever inset it is sitting under. */
@@ -128,7 +133,7 @@ fun FrostedTopBar(
     accessory: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurTopBar.collectAsStateWithLifecycle()
     val useFloatingChrome = artworkPageChrome ||
         (LocalLiquidGlassEnabled.current && isGlassSupported())
     val titleAlpha by animateFloatAsState(
@@ -211,7 +216,6 @@ fun FrostedTopBar(
 }
 
 /** Circular floating back affordance, material-matched to the navbar. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun ArtworkPageBackButton(
     onClick: () -> Unit,
@@ -219,7 +223,7 @@ private fun ArtworkPageBackButton(
     modifier: Modifier = Modifier,
 ) {
     val shape = CircleShape
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurTopBar.collectAsStateWithLifecycle()
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val contentColor = if (useLiquidGlass && !reduceDynamicBlur) {
         glassContentColor()
@@ -227,10 +231,14 @@ private fun ArtworkPageBackButton(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val interaction = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     IconButton(
         onClick = onClick,
+        interactionSource = interaction,
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
+            .iosPressScale(interaction, 0.94f, reduceAnimation)
             .then(artworkPageSurface(shape = shape, hazeState = hazeState)),
     ) {
         Icon(
@@ -252,10 +260,7 @@ private fun ArtworkPageActions(
         modifier = modifier
             .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
             .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = LilyMotion.smooth(),
             )
             .artworkActionEdgePadding(),
     ) {
@@ -297,7 +302,7 @@ private fun AccessoryPill(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .height(TOP_CONTROL_SIZE)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .artworkPulse(),
     ) {
         CompositionLocalProvider(LocalSearchFieldOnSurface provides true, content = content)
     }
@@ -318,21 +323,20 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
 }
 
 /** The navbar's exact material choice, reusable by every floating top control. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun artworkPageSurface(
     shape: CornerBasedShape,
     hazeState: HazeState?,
 ): Modifier {
     val container = MaterialTheme.colorScheme.surface
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurTopBar.collectAsStateWithLifecycle()
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
 
     return Modifier
         .clip(shape)
         .then(
             when {
-                useLiquidGlass -> Modifier.liquidGlass(shape)
+                useLiquidGlass -> Modifier.liquidGlass(shape, surface = GlassSurface.TOP_BAR)
                 reduceDynamicBlur || hazeState == null -> Modifier.background(container)
                 else -> Modifier.optimizedHazeEffect(
                     state = hazeState,
@@ -353,9 +357,13 @@ fun TopBarAccountButton(
 ) {
     val translation = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val interaction = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     IconButton(
         onClick = onClick,
+        interactionSource = interaction,
         modifier = modifier
+            .iosPressScale(interaction, 0.94f, reduceAnimation)
             .graphicsLayer { translationY = translation.value }
             .pointerInput(onSwipeProfile) {
                 if (onSwipeProfile == null) return@pointerInput
@@ -366,29 +374,52 @@ fun TopBarAccountButton(
                         if (kotlin.math.abs(drag) < 28f) return@detectVerticalDragGestures
                         if (!onSwipeProfile.invoke(drag > 0f)) scope.launch {
                             translation.snapTo(if (drag > 0f) 9f else -9f)
-                            translation.animateTo(0f, spring())
+                            translation.animateTo(0f, LilyMotion.snappy())
                         }
                     },
                 )
             },
     ) {
-        val photo = account?.thumbnailUrl
+        val context = LocalContext.current
+        val localAvatarVersion by LocalProfileAvatarStore.version.collectAsStateWithLifecycle()
+        val photo = remember(localAvatarVersion, account?.thumbnailUrl) {
+            LocalProfileAvatarStore.model(context) ?: account?.thumbnailUrl
+        }
         if (photo != null) {
-            AsyncImage(
-                model = photo.artworkAt(AVATAR_ART_PX),
-                contentDescription = stringResource(R.string.switch_account),
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
                     .clip(CircleShape)
+                    .artworkPulse()
                     .thumbnailBorder(CircleShape),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                val avatarRequest = remember(photo) {
+                    ImageRequest.Builder(context)
+                        .data(if (photo.startsWith("file://")) photo else photo.artworkAt(AVATAR_ART_PX))
+                        .crossfade(0)
+                        .apply { extras.set(ArtworkPriority.KEY, ArtworkPriority.CHROME) }
+                        .build()
+                }
+                AsyncImage(
+                    model = avatarRequest,
+                    contentDescription = stringResource(R.string.switch_account),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(AVATAR_SIZE),
+                )
+            }
         } else {
             Box(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .artworkPulse()
                     .thumbnailBorder(CircleShape),
                 contentAlignment = Alignment.Center,
             ) {

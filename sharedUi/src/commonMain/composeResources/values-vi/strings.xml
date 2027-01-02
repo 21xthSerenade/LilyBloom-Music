@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">Không có lời bài hát</string>
     <string name="lyrics_offset">Độ lệch lời bài hát</string>
-    <string name="lyrics_offset_description">Giá trị dương hiển thị lời bài hát muộn hơn</string>
+    <string name="lyrics_offset_description">Giá trị dương hiển thị lời bài hát sớm hơn</string>
     <string name="lyrics_offset_reset">Đặt lại</string>
     <string name="lyrics_provider_current">Nguồn hiện tại</string>
     <string name="lyrics_provider_fetching">Đang tải lời bài hát…</string>
@@ -144,9 +144,6 @@
     <string name="this_phone">Điện thoại này</string>
     <string name="albums">Album</string>
     <string name="artists">Nghệ sĩ</string>
-    <string name="card_plays_format">%1$s lượt phát</string>
-    <string name="card_songs_format">%1$s bài hát</string>
-    <string name="card_views_format">%1$s lượt xem</string>
     <string name="clear_search">Xóa tìm kiếm</string>
     <string name="downloaded">Đã tải</string>
     <string name="explore">Khám phá</string>
@@ -177,6 +174,7 @@
     <string name="shelf_charts">Bảng xếp hạng</string>
     <string name="shelf_concerts">Buổi hòa nhạc</string>
     <string name="shelf_featured_playlists_for_you">Danh sách phát đề xuất cho bạn</string>
+    <string name="home_featured">Nổi bật</string>
     <string name="shelf_for_you">Dành cho bạn</string>
     <string name="shelf_forgotten_favorites">Giai điệu quen thuộc</string>
     <string name="shelf_from_the_community">Từ cộng đồng</string>
@@ -354,4 +352,65 @@
     <string name="lyric_motion_beat_shake">Rung theo nhịp</string>
     <string name="lyric_motion_split_letters">Chia chữ</string>
     <string name="lyric_motion_code_editor">Trình chỉnh sửa mã</string>
+    <string name="lyric_motion_save">Lưu</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">Pop Indonesia</string>
+    <string name="category_recap">Tổng kết</string>
+    <string name="category_gaming">Trò chơi</string>
+    <string name="category_party">Tiệc tùng</string>
+    <string name="category_blues">Blues</string>
+    <string name="category_dangdut">Dangdut</string>
+    <string name="category_decades">Thập niên</string>
+    <string name="category_indonesian_rock">Rock Indonesia</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">Pop</string>
+    <string name="category_reggae_caribbean">Reggae &amp; Caribe</string>
+    <string name="category_thai">Nhạc Thái</string>
+    <string name="category_country_americana">Country &amp; Americana</string>
+    <string name="shelf_forever_favorites">Yêu thích mãi mãi!</string>
+    <string name="search_videos">Video</string>
+    <plurals name="card_song_count">
+        <item quantity="other">%1$s bài hát</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="other">%1$s lượt phát</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="other">%1$s lượt xem</item>
+    </plurals>
+    <string name="speed_dial_tile_description">Quay số nhanh: %1$s</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">Trộn hoặc chồng một bài hát vào bài tiếp theo</string>
+    <string name="sound_lyric_offset">Âm thanh &amp; độ lệch lời</string>
+    <string name="sound_bit_perfect_continue">Tiếp tục</string>
+    <string name="sound_bit_perfect_message">Hiệu ứng âm thanh không thể chạy trên đầu ra bit-perfect. Bit-perfect sẽ tạm dừng khi hiệu ứng bật và tự động trở lại khi mọi thứ về nguyên bản. Cài đặt bit-perfect của bạn sẽ không thay đổi.</string>
+    <string name="sound_bit_perfect_title">Tạm dừng bit-perfect?</string>
+    <string name="sound_effects_active">Hiệu ứng âm thanh đang bật</string>
+    <string name="sound_effects_active_party">Hiệu ứng âm thanh tạm dừng trong Nghe cùng nhau</string>
+    <string name="sound_effects_bit_perfect_paused">Hiệu ứng âm thanh đang bật · bit-perfect tạm dừng</string>
+    <string name="sound_effects_reset">Đặt lại âm thanh</string>
+    <string name="sound_equalizer">Bộ chỉnh âm</string>
+    <string name="sound_octave">Quãng tám</string>
+    <string name="sound_octave_higher">Cao hơn</string>
+    <string name="sound_octave_lower">Thấp hơn</string>
+    <string name="sound_octave_original">Nguyên bản</string>
+    <string name="sound_pitch">Cao độ</string>
+    <string name="sound_room">Phòng</string>
+    <string name="sound_room_aula">Aula</string>
+    <string name="sound_room_bilik">Bilik</string>
+    <string name="sound_room_hening">Hening</string>
+    <string name="sound_room_kamar">Kamar</string>
+    <string name="sound_room_langit">Langit</string>
+    <string name="sound_speed">Tốc độ</string>
+    <string name="sound_style">Kiểu âm thanh</string>
+    <string name="sound_style_acoustic">Mộc</string>
+    <string name="sound_style_bass">Bass</string>
+    <string name="sound_style_bright">Sáng</string>
+    <string name="sound_style_original">Nguyên bản</string>
+    <string name="sound_style_vocal">Giọng hát</string>
+    <string name="sound_style_warm">Ấm</string>
+    <string name="shelf_new_albums_singles">Album &amp; đĩa đơn mới</string>
 </resources>

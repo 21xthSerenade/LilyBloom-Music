@@ -252,90 +252,21 @@ object AudioOutputStatus {
         current.value = evaluateActualPath(baseSnapshot)
     }
 
-    fun publishNegotiation(result: OutputNegotiationResult) {
-        val baseSnapshot = current.value.copy(
-            negotiationResult = result,
-            routeKind = result.route.kind,
-            requestedTransportType = result.output.transport,
-            transportType = result.output.transport,
-            directPlaybackSupported = result.route.directSupport.isDirectSupported,
-            directPlaybackSelected = result.output.isDirect,
-            directPlaybackDetail = result.route.directSupport.description,
-            directSupport = result.route.directSupport,
-            deviceName = if (result.route.deviceName.isNotBlank()) result.route.deviceName else current.value.deviceName,
-            isUsb = result.route.kind == AudioRouting.Kind.USB,
-            sampleRatesHz = if (result.route.advertisedSampleRates.isNotEmpty()) {
-                result.route.advertisedSampleRates.toIntArray()
-            } else {
-                current.value.sampleRatesHz
-            },
-            encodings = if (result.route.advertisedEncodings.isNotEmpty()) {
-                result.route.advertisedEncodings.toIntArray()
-            } else {
-                current.value.encodings
-            },
-            bluetoothProfile = if (result.route.kind == AudioRouting.Kind.BLUETOOTH) current.value.bluetoothProfile else null,
-            bluetoothTelemetry = if (result.route.kind == AudioRouting.Kind.BLUETOOTH) result.route.bluetoothTelemetry else null,
-            fallbackReason = result.output.fallbackReason,
-            fallbackDetail = result.output.fallbackDetail,
-            systemMixerRateHz = result.output.systemMixerRateHz,
-        )
-        current.value = evaluateActualPath(baseSnapshot)
-    }
+    fun publishNegotiation(result: OutputNegotiationResult) = publishNegotiationImpl(result)
 
-    /** Resets track-specific statistics upon transition to a new track so the previous track's. */
-    fun onTrackTransition() {
-        current.value = current.value.copy(
-            decoderName = null,
-            decoderOutputEncoding = null,
-            outputExact = false,
-            outputExactDetail = null,
-            loudnessGainDb = null,
-            loudnessLufs = null,
-        )
-    }
+    fun onTrackTransition() = onTrackTransitionImpl()
 
-    fun publishDecoder(decoderName: String?) {
-        current.value = current.value.copy(decoderName = decoderName)
-    }
+    fun publishDecoder(decoderName: String?) = publishDecoderImpl(decoderName)
 
-    fun publishDsp(
-        decoderOutputEncoding: String?,
-        dspFormat: String = "Float32",
-        dspAvailable: Boolean = true,
-    ) {
-        current.value = current.value.copy(
-            decoderOutputEncoding = decoderOutputEncoding,
-            dspFormat = dspFormat,
-            dspAvailable = dspAvailable,
-        )
-    }
+    fun publishDsp(decoderOutputEncoding: String?, dspFormat: String = "Float32", dspAvailable: Boolean = true) =
+        publishDspImpl(decoderOutputEncoding, dspFormat, dspAvailable)
 
-    /** Whether the output encoding carries the decoder's samples intact. */
-    fun publishOutputExactness(exact: Boolean, detail: String?) {
-        current.value = current.value.copy(
-            outputExact = exact,
-            outputExactDetail = detail,
-        )
-    }
-
+    fun publishOutputExactness(exact: Boolean, detail: String?) = publishOutputExactnessImpl(exact, detail)
     /** What loudness normalization is doing to the playing track. */
-    fun publishLoudness(gainDb: Float?, lufs: Float?) {
-        val snapshot = current.value
-        if (snapshot.loudnessGainDb == gainDb && snapshot.loudnessLufs == lufs) return
-        current.value = snapshot.copy(loudnessGainDb = gainDb, loudnessLufs = lufs)
-    }
+    fun publishLoudness(gainDb: Float?, lufs: Float?) = publishLoudnessImpl(gainDb, lufs)
 
-    fun publishAudioTrack(encoding: Int, sampleRateHz: Int, bufferSize: Int? = null) {
-        val isFloat = encoding == AudioFormat.ENCODING_PCM_FLOAT
-        val baseSnapshot = current.value.copy(
-            actualEncoding = encoding,
-            actualSampleRateHz = sampleRateHz,
-            bufferSize = bufferSize ?: current.value.bufferSize,
-            floatFallback = current.value.requestedPcmMode == OutputPcmMode.FLOAT_32 && !isFloat,
-        )
-        current.value = evaluateActualPath(baseSnapshot)
-    }
+    fun publishAudioTrack(encoding: Int, sampleRateHz: Int, bufferSize: Int? = null) =
+        publishAudioTrackImpl(encoding, sampleRateHz, bufferSize)
 
     /** Authoritative runtime verification of whether the active AudioTrack path is genuinely. */
     internal fun evaluateActualPath(snapshot: Snapshot): Snapshot {

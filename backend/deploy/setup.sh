@@ -31,6 +31,11 @@ chown lilybloom:lilybloom /opt/lilybloom-jam/server
 
 echo "== service"
 install -m 644 "$BACKEND_DIR/deploy/lilybloom-jam.service" /etc/systemd/system/lilybloom-jam.service
+install -d /etc/systemd/system/lilybloom-jam.service.d
+cat > /etc/systemd/system/lilybloom-jam.service.d/public-origin.conf <<UNIT
+[Service]
+Environment=JAM_PUBLIC_ORIGIN=https://$DOMAIN
+UNIT
 systemctl daemon-reload
 systemctl enable lilybloom-jam
 systemctl restart lilybloom-jam

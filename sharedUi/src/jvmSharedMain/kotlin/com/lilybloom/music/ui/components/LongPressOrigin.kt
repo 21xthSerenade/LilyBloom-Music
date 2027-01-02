@@ -1,7 +1,11 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -11,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
@@ -25,6 +30,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import kotlin.math.roundToInt
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.ui.player.PlayerSettings
 import kotlinx.coroutines.launch
 
 /** One held row or card: where it sat on screen, and what it looked like. */
@@ -68,7 +75,16 @@ fun Modifier.longPressMenuClickable(
     onLongClick: (() -> Unit)?,
     enabled: Boolean = true,
     liftPadding: PaddingValues = NoLiftPadding,
+    pressedScale: Float = 0.985f,
 ): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.08f else 0f,
+        animationSpec = LilyMotion.press(),
+        label = "held item press",
+    )
     val capture = remember { HoldCapture() }
     val graphicsContext = LocalGraphicsContext.current
     val scope = rememberCoroutineScope()
@@ -95,7 +111,15 @@ fun Modifier.longPressMenuClickable(
     }
     return this
         .onPlaced { capture.coordinates = it }
-        .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = longClick)
+        .iosPressScale(interactionSource, pressedScale, reduceAnimation)
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = pressAlpha))
+        .combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = longClick,
+        )
         .drawWithContent {
             drawContent()
             val request = capture.requests

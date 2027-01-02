@@ -142,9 +142,7 @@ private class HapticDevice private constructor(
     }
 
     private fun compile(beats: List<Beat>): VibrationEffect = when {
-        // [canCompose] already implies API 30 — see the probe. The version check
-        // is repeated because it's the only form lint can follow, and a
-        // suppression here would hide a real mistake later.
+        // [canCompose] already implies API 30 — see the probe.
         canCompose && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
             Primitives.compose(beats)
         canScaleAmplitude -> waveform(beats, coarse = false)

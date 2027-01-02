@@ -3,11 +3,41 @@
 # by name at runtime, where a missing class shows up as a crash on a device
 # rather than as a build error.
 
-# Nothing is renamed. Stack traces stay readable, and every lookup by name —
-# enum names in preferences, Media3 custom commands, library reflection — keeps
-# working without a rule of its own.
--dontobfuscate
--keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
+# Names are obfuscated. Only runtime lookups below keep their names.
+-keepattributes LineNumberTable,Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
+
+# Enum names are stored in preferences and bundles.
+-keepclassmembers enum com.lilybloom.music.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+# Cast finds this class from manifest metadata.
+-keep class com.lilybloom.music.playback.cast.CastOptionsProvider {
+    <init>();
+}
+
+# WorkManager stores worker class names across updates.
+-keep class com.lilybloom.music.data.backup.DriveBackupWorker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.lilybloom.music.data.scrobbling.ScrobbleRetryWorker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.lilybloom.music.download.DownloadRecoveryWorker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.lilybloom.music.download.PlaylistSyncWorker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# Island checks compare these component names as strings.
+-keep class com.lilybloom.music.island.DynamicIslandAccessibilityService {
+    <init>();
+}
+-keep class com.lilybloom.music.island.DynamicIslandNotificationListener {
+    <init>();
+}
 
 # ---- Logging ------------------------------------------------------------------
 # A release build writes nothing to logcat. Every call is removed, ours and every

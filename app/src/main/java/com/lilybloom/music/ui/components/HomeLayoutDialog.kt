@@ -57,12 +57,10 @@ import com.lilybloom.music.data.model.HomeSectionPref
 import com.lilybloom.music.data.model.editableSections
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.player.edgeScrollSpeed
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** The listener's Home order and visibility, in one card: tick a row to keep it on Home. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun HomeLayoutDialog(
     sections: List<HomeSectionPref>,
@@ -70,7 +68,8 @@ fun HomeLayoutDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val saved by AppSettings.homeLayout.collectAsStateWithLifecycle()
     val editable = remember(saved, sections) { saved.editableSections(sections) }
     val shape = RoundedCornerShape(ALERT_CORNER)
@@ -93,13 +92,10 @@ fun HomeLayoutDialog(
                 .fillMaxWidth(0.88f)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

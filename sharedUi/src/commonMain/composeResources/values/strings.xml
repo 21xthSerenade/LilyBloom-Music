@@ -86,7 +86,7 @@
     </string-array>
     <string name="lyrics_not_available">Lyrics not available</string>
     <string name="lyrics_offset">Lyrics offset</string>
-    <string name="lyrics_offset_description">Positive values show lyrics later</string>
+    <string name="lyrics_offset_description">Positive values show lyrics sooner</string>
     <string name="lyrics_offset_reset">Reset</string>
     <string name="lyrics_provider_current">Current provider</string>
     <string name="lyrics_provider_fetching">Fetching lyrics…</string>
@@ -162,9 +162,6 @@
     <string name="this_phone">This phone</string>
     <string name="albums">Albums</string>
     <string name="artists">Artists</string>
-    <string name="card_plays_format">%1$s plays</string>
-    <string name="card_songs_format">%1$s songs</string>
-    <string name="card_views_format">%1$s views</string>
     <string name="clear_search">Clear search</string>
     <string name="downloaded">Downloaded</string>
     <string name="explore">Explore</string>
@@ -201,6 +198,7 @@
     <string name="shelf_charts">Charts</string>
     <string name="shelf_concerts">Concerts</string>
     <string name="shelf_featured_playlists_for_you">Featured playlists for you</string>
+    <string name="home_featured">Featured</string>
     <string name="shelf_for_you">For you</string>
     <string name="shelf_forgotten_favorites">Forgotten favorites</string>
     <string name="shelf_from_the_community">From the community</string>
@@ -354,4 +352,68 @@
     <string name="lyric_motion_beat_shake">Beat shake</string>
     <string name="lyric_motion_split_letters">Split letters</string>
     <string name="lyric_motion_code_editor">Code editor</string>
+    <string name="lyric_motion_save">Save</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">Indonesian pop</string>
+    <string name="category_recap">Recap</string>
+    <string name="category_gaming">Gaming</string>
+    <string name="category_party">Party</string>
+    <string name="category_blues">Blues</string>
+    <string name="category_dangdut">Dangdut</string>
+    <string name="category_decades">Decades</string>
+    <string name="category_indonesian_rock">Indonesian rock</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">Pop</string>
+    <string name="category_reggae_caribbean">Reggae &amp; Caribbean</string>
+    <string name="category_thai">Thai</string>
+    <string name="category_country_americana">Country &amp; Americana</string>
+    <string name="shelf_forever_favorites">Forever favorites!</string>
+    <string name="search_videos">Videos</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s song</item>
+        <item quantity="other">%1$s songs</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s play</item>
+        <item quantity="other">%1$s plays</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
+    </plurals>
+    <string name="speed_dial_tile_description">Speed dial: %1$s</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix on</string>
+    <string name="queue_mix_off">Mix off</string>
+    <string name="queue_mix_unavailable">Blend or overlap one track into the next</string>
+    <string name="shelf_new_albums_singles">New albums &amp; singles</string>
+    <string name="sound_lyric_offset">Sound &amp; lyric offset</string>
+    <string name="sound_bit_perfect_continue">Continue</string>
+    <string name="sound_bit_perfect_message">Sound effects can\'t run on bit-perfect output. Bit-perfect will pause while effects are on and return automatically when everything is back to original. Your bit-perfect setting won\'t change.</string>
+    <string name="sound_bit_perfect_title">Pause bit-perfect?</string>
+    <string name="sound_effects_active">Sound effects on</string>
+    <string name="sound_effects_active_party">Sound effects paused in Listen Together</string>
+    <string name="sound_effects_bit_perfect_paused">Sound effects on · bit-perfect paused</string>
+    <string name="sound_effects_reset">Reset sound</string>
+    <string name="sound_equalizer">Equalizer</string>
+    <string name="sound_octave">Octave</string>
+    <string name="sound_octave_higher">Higher</string>
+    <string name="sound_octave_lower">Lower</string>
+    <string name="sound_octave_original">Original</string>
+    <string name="sound_pitch">Pitch</string>
+    <string name="sound_room">Room</string>
+    <string name="sound_room_aula">Aula</string>
+    <string name="sound_room_bilik">Bilik</string>
+    <string name="sound_room_hening">Hening</string>
+    <string name="sound_room_kamar">Kamar</string>
+    <string name="sound_room_langit">Langit</string>
+    <string name="sound_speed">Speed</string>
+    <string name="sound_style">Sound style</string>
+    <string name="sound_style_acoustic">Acoustic</string>
+    <string name="sound_style_bass">Bass</string>
+    <string name="sound_style_bright">Bright</string>
+    <string name="sound_style_original">Original</string>
+    <string name="sound_style_vocal">Vocal</string>
+    <string name="sound_style_warm">Warm</string>
 </resources>

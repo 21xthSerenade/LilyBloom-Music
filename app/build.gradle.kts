@@ -4,7 +4,6 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -33,7 +32,13 @@ val lastfmSecret: String = (
 val listenTogetherServer: String = (
     localProps.getProperty("LISTEN_TOGETHER_SERVER")
         ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://lilybloom-listen-together.onrender.com"
+        ?: "https://lilybloom-party.21xthserenade.workers.dev"
+    ).trim().trimEnd('/')
+
+val songGuessServer: String = (
+    localProps.getProperty("SONG_GUESS_SERVER")
+        ?: System.getenv("SONG_GUESS_SERVER")
+        ?: "https://lilybloom-guess.21xthserenade.workers.dev"
     ).trim().trimEnd('/')
 
 val addonAuthServer: String = (
@@ -49,7 +54,11 @@ val betaSuffix = rootProject.extra["lilybloomBetaSuffix"] as String
 
 android {
     namespace = "com.lilybloom.music"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     androidResources {
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.onnx"
@@ -66,7 +75,7 @@ android {
 
         resourceConfigurations += listOf(
             "en", "de", "es", "fr", "hi", "in", "id", "it", "ja", "ko",
-            "pl", "pt", "ru", "sv", "th", "tr", "vi",
+            "pl", "pt", "ru", "sv", "th", "tr", "vi", "ar", "nl",
             "zh", "zh-rHK", "zh-rTW", "b+zh+Hant",
         )
 
@@ -76,6 +85,11 @@ android {
             "String",
             "LISTEN_TOGETHER_SERVER",
             "\"${listenTogetherServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField(
+            "String",
+            "SONG_GUESS_SERVER",
+            "\"${songGuessServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
         buildConfigField(
             "String",
@@ -95,7 +109,7 @@ android {
     }
 
     sourceSets {
-        getByName("main") { java.srcDir("../wearos/protocol") }
+        getByName("main") { kotlin.srcDir("../wearos/protocol") }
     }
 
     externalNativeBuild {
@@ -168,6 +182,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
     testOptions {
         unitTests {
@@ -205,22 +220,22 @@ dependencies {
     implementation(project(":sharedUi"))
 
     // ---- Compose (Material 3) ----
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
-    implementation("androidx.compose.foundation:foundation:1.10.0")
+    implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.navigation:navigation-compose:2.8.5")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
+    implementation("androidx.work:work-runtime-ktx:2.11.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.webkit:webkit:1.14.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
@@ -235,16 +250,18 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
 
-    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
-    implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
-    implementation("io.coil-kt.coil3:coil-svg:3.0.4")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
+    implementation("io.coil-kt.coil3:coil-svg:3.7.0")
     implementation("com.github.cosmictaserdev-creator.Jetpack_SF_Symbols:sfsymbols-android:1.1.1") {
         isTransitive = false
     }
     implementation("androidx.palette:palette-ktx:1.0.0")
 
-    implementation("dev.chrisbanes.haze:haze:1.3.1")
-    implementation("dev.chrisbanes.haze:haze-materials:1.3.1")
+    implementation("dev.chrisbanes.haze:haze:2.3.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
+    implementation("dev.chrisbanes.haze:haze-blur-materials:2.3.0")
+    implementation("com.github.21xthSerenade.PrismalAGSL:Prismal:v1.0.23")
 
     implementation("com.google.zxing:core:3.5.3")
 
@@ -286,6 +303,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("com.google.android.gms:play-services-litert:17.0.0")
+    compileOnly("org.checkerframework:checker-qual:3.49.0")
     implementation("androidx.wear:wear-remote-interactions:1.1.0")
 
     implementation("com.github.MuntashirAkon:libadb-android:3.1.1") {

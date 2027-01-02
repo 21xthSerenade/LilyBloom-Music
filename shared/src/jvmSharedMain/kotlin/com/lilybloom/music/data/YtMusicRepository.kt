@@ -22,48 +22,120 @@ import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.isOwnVideoItem
+import com.lilybloom.music.data.model.ownAudioVersion
+import com.lilybloom.music.data.model.ownVideoVersion
 import com.lilybloom.music.data.model.SongMenu
 import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.model.VersionTimeMap
 import com.lilybloom.music.data.model.WatchTarget
-import com.lilybloom.music.data.sources.TrackMatcher
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.JsonObject
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 /** Suspend API over Innertube. */
 object YtMusicRepository {
 
-    private const val TAG = "LilyBloom Music"
-    private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
-    private val audioVersionCache = ConcurrentHashMap<String, Song>()
-    private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    internal const val TAG = "LilyBloom Music"
+    internal val moodGenreShelfCache = BoundedTtlCache<String, List<HomeShelf>>(64)
+    private val audioVersionCache = BoundedTtlCache<String, Song>(256)
 
-    private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
+    /** Official replacement videos only; search/resolve never widen this. */
+    private val videoVersionCache = BoundedTtlCache<String, CachedVideoVersion>(256)
 
-    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
-    fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
+    /** Original video rows by audio counterpart id, OMV or not. */
+    internal val originalVideoRows = BoundedTtlCache<String, Song>(256)
+
+    /** Negative answers, partitioned by session so a sign-in retries at once. */
+    internal val missingAudioVersions = BoundedTtlCache<String, VersionLookupMiss>(256)
+    internal val missingVideoVersions = BoundedTtlCache<String, VersionLookupMiss>(256)
+
+    internal val versionTimeMaps =
+        BoundedTtlCache<Pair<String, String>, VersionTimeMap>(128)
+
+    /** Original row and counterpart id for a resolved pair; survives Activity recreation. */
+    internal val versionPairs = BoundedTtlCache<String, Pair<Song, String>>(128)
+
+    /** Version lookups in flight, so switch, service and prefetch share one. */
+    private val audioVersionFlight = SingleFlight<String, Song>()
+    private val videoVersionFlight = SingleFlight<String, VideoResolveResult>()
+
+    internal const val VERSION_CACHE_TTL_MS = 12 * 60 * 60_000L
+    internal const val MOOD_CACHE_TTL_MS = 60 * 60_000L
+
+
+    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache.get(positiveVideoKey(videoId))
+    /** The cached official video, only while the matcher that chose it is current. */
+    fun cachedVideoVersion(videoId: String): Song? =
+        videoVersionCache.get(positiveVideoKey(videoId))
+            ?.takeIf {
+                it.matcherVersion == VIDEO_MATCHER_VERSION &&
+                    it.song.isOfficialMusicVideo && !it.song.isOfficialSource
+            }
+            ?.song
+
+    /** Why the cached video was chosen, for selection logs and tests. */
+    fun cachedVideoEvidence(videoId: String): String? =
+        videoVersionCache.get(positiveVideoKey(videoId))
+            ?.takeIf { it.matcherVersion == VIDEO_MATCHER_VERSION }
+            ?.evidence
+
+    /** The video row [audioId] was converted from, even if not OMV. */
+    fun originalVideoRow(audioId: String): Song? =
+        originalVideoRows.get(positiveVideoKey(audioId))?.takeIf { it.isVideo }
+
+    /** True only while a completed lookup's negative answer is still fresh. */
+    fun isVideoVersionMissing(videoId: String): Boolean =
+        missingVideoVersions.get(videoMissKey(videoId)) != null
+
+    /** An explicit Video tap retries fresh; a stale negative verdict never blocks it. */
+    fun clearVideoVersionMissing(videoId: String) {
+        missingVideoVersions.remove(videoMissKey(videoId))
+    }
+
+    /** The pair recorded for either side, as original row to counterpart id. */
+    fun versionPairFor(videoId: String): Pair<Song, String>? = versionPairs.get(positiveVideoKey(videoId))
+
 
     /** Records the audio row chosen for [videoId] by a caller that did not find it through. */
     fun rememberAudioVersion(videoId: String, audio: Song) {
-        audioVersionCache[videoId] = audio
+        missingAudioVersions.remove(missKey(videoId))
+        audioVersionCache.put(positiveVideoKey(videoId), audio, VERSION_CACHE_TTL_MS)
     }
 
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
-        videoVersionCache[audioId] = video
+        if (!video.isVideo || video.videoId == audioId) return
+        missingVideoVersions.remove(videoMissKey(audioId))
+        // Original row round-trips without joining the evidence cache.
+        originalVideoRows.put(positiveVideoKey(audioId), video, VERSION_CACHE_TTL_MS)
+        rememberPair(video, audioId)
+    }
+
+    /** Records a video counterpart found by automatic resolution. */
+    /** Records an automatic pair without making [original] an original row. */
+    fun rememberAutomaticVersionPair(original: Song, counterpartId: String) {
+        rememberPair(original, counterpartId, recordOriginalRow = false)
+    }
+
+    internal fun rememberResolvedVideoVersion(
+        audioId: String,
+        video: Song,
+        evidence: String = "resolved",
+    ) {
+        if (!video.isVideo || video.videoId == audioId) return
+        missingVideoVersions.remove(videoMissKey(audioId))
+        if (!video.isOfficialMusicVideo || video.isOfficialSource) return
+        if (!isCacheableVideoEvidence(evidence)) return
+        videoVersionCache.put(
+            positiveVideoKey(audioId),
+            CachedVideoVersion(video, VIDEO_MATCHER_VERSION, evidence),
+            VERSION_CACHE_TTL_MS,
+        )
+        rememberPair(video, audioId, recordOriginalRow = false)
     }
 
     /** How a position in [fromId] maps into [toId]. */
-    fun versionTimeMap(fromId: String, toId: String): VersionTimeMap? = versionTimeMaps[fromId to toId]
+    fun versionTimeMap(fromId: String, toId: String): VersionTimeMap? =
+        versionTimeMaps.get(fromId to toId)
 
     /** The core personalised feed. */
     suspend fun home(chipParams: String? = null): Result<HomeFeed> =
@@ -98,43 +170,11 @@ object YtMusicRepository {
         )
     }
 
-    /** The lead shelf: the account's listening history, newest first. */
-    private suspend fun recentlyPlayed(): HomeShelf? {
-        val ytSongs = if (Innertube.cookie != null) {
-            runCatching { fetchHistory() }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
 
-        val allSongs = ytSongs.distinctBy { it.videoId }.take(RECENT_LIMIT)
-        if (allSongs.isEmpty()) return null
-        return HomeShelf(
-            title = RECENT_TITLE,
-            items = allSongs.map {
-                ShelfItem(
-                    title = it.title,
-                    subtitle = it.artist,
-                    thumbnailUrl = it.thumbnailUrl,
-                    videoId = it.videoId,
-                    browseId = null,
-                )
-            },
-        )
-    }
-
-    /** The raw fetch behind both [recentlyPlayed] and [history]. */
-    private suspend fun fetchHistory(): List<Song> = historyLock.withLock {
-        val cookie = Innertube.cookie
-        historyMemo?.takeIf { it.cookie == cookie && System.currentTimeMillis() - it.at < HISTORY_SHARE_MS }
-            ?.let { return@withLock it.songs }
-        InnertubeParser.collectSongsDeep(Innertube.browse(HISTORY)).distinctBy { it.videoId }
-            .also { historyMemo = HistoryMemo(cookie, System.currentTimeMillis(), it) }
-    }
-
-    private val historyLock = Mutex()
+    internal val historyLock = Mutex()
 
     /** Two requests for the history this close together are the same request. */
-    private const val HISTORY_SHARE_MS = 5_000L
+    internal const val HISTORY_SHARE_MS = 5_000L
 
     /** The account's listening history, in the order YouTube Music keeps it. */
     suspend fun history(): Result<List<Song>> = call("history") { fetchHistory() }
@@ -158,317 +198,80 @@ object YtMusicRepository {
         historyMemo = null
     }
 
+
     /** Steps 1 and 2 of [quickPicks], off a home feed already fetched. */
-    internal fun quickPicksFromHome(shelves: List<HomeShelf>, excludeSongIds: Set<String>): List<Song> {
-        val qpShelf = shelves.firstOrNull {
-            it.title.contains("quick", ignoreCase = true) ||
-                it.title.contains("pick", ignoreCase = true) ||
-                it.title.contains("mix", ignoreCase = true) ||
-                it.title.contains("recommend", ignoreCase = true)
-        }
-        val qpSongs = qpShelf?.items?.mapNotNull { item ->
-            item.videoId?.takeUnless { it in excludeSongIds }?.let { vid ->
-                Song(
-                    videoId = vid,
-                    title = item.title,
-                    artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                    thumbnailUrl = item.thumbnailUrl,
-                )
-            }
-        }.orEmpty()
-        if (qpSongs.size >= MIN_QUICK_PICKS) return qpSongs
-
-        val candidateShelves = if (shelves.size > 1) {
-            shelves.drop(1).filterNot {
-                it.title.contains("recent", ignoreCase = true) ||
-                    it.title.contains("history", ignoreCase = true) ||
-                    it.title.contains("listen again", ignoreCase = true)
-            }
-        } else shelves
-
-        val homeShelfSongs = qpSongs + candidateShelves.flatMap { shelf ->
-            shelf.items.mapNotNull { item ->
-                item.videoId?.takeUnless { it in excludeSongIds }?.let { vid ->
-                    Song(
-                        videoId = vid,
-                        title = item.title,
-                        artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                        thumbnailUrl = item.thumbnailUrl,
-                    )
-                }
-            }
-        }
-
-        return homeShelfSongs.distinctBy { it.videoId }
-    }
-
-    private const val MIN_QUICK_PICKS = 5
+    internal fun quickPicksFromHome(shelves: List<HomeShelf>, excludeSongIds: Set<String>): List<Song> =
+        quickPicksFromHomeShelves(shelves, excludeSongIds)
 
     /** Recommended discovery tracks for Quick Picks. */
     suspend fun quickPicks(
         excludeSongIds: Set<String> = emptySet(),
         shelves: List<HomeShelf>? = null,
-    ): Result<List<Song>> = call("quickPicks") {
-        val home = shelves ?: runCatching { InnertubeParser.parseHome(Innertube.browse("FEmusic_home")) }.getOrDefault(emptyList())
+    ): Result<List<Song>> = quickPicksImpl(excludeSongIds, shelves)
 
-        val fromHome = quickPicksFromHome(home, excludeSongIds)
-        if (fromHome.size >= MIN_QUICK_PICKS) return@call fromHome
-
-        // 3. Any shelf items on Home that have videoId
-        val allHomeTrackSongs = home.flatMap { shelf ->
-            shelf.items.mapNotNull { item ->
-                item.videoId?.let { vid ->
-                    Song(
-                        videoId = vid,
-                        title = item.title,
-                        artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                        thumbnailUrl = item.thumbnailUrl,
-                    )
-                }
-            }
-        }.distinctBy { it.videoId }
-
-        val uniqueAllHome = (fromHome + allHomeTrackSongs.filterNot { it.videoId in excludeSongIds }).distinctBy { it.videoId }
-        if (uniqueAllHome.size >= MIN_QUICK_PICKS) return@call uniqueAllHome
-
-        // 4. Explore / New releases
-        val explore = runCatching { shelvesOf("FEmusic_new_releases") }.getOrDefault(emptyList())
-        val exploreSongs = explore.flatMap { shelf ->
-            shelf.items.mapNotNull { item ->
-                item.videoId?.takeUnless { it in excludeSongIds }?.let { vid ->
-                    Song(
-                        videoId = vid,
-                        title = item.title,
-                        artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                        thumbnailUrl = item.thumbnailUrl,
-                    )
-                }
-            }
-        }.distinctBy { it.videoId }
-
-        val topped = (uniqueAllHome + exploreSongs).distinctBy { it.videoId }
-        if (topped.isNotEmpty()) return@call topped
-
-        // 5. Fallback if everything was filtered out
-        allHomeTrackSongs.ifEmpty { exploreSongs }
-    }
-
-    private const val HISTORY = "FEmusic_history"
     const val RECENT_TITLE = "Recents"
 
-    /** Enough to scroll through, short of turning the shelf into the history page. */
-    private const val RECENT_LIMIT = 20
 
-    private suspend fun shelvesOf(browseId: String): List<HomeShelf> =
-        InnertubeParser.parseHome(Innertube.browse(browseId))
+    suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = moodAndGenresImpl()
 
-    /** The server-defined mood and genre categories used by Explore. */
-    suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = call("moods-and-genres") {
-        InnertubeParser.parseMoodAndGenres(Innertube.browse("FEmusic_moods_and_genres"))
-    }
-
-    /** The playlist shelves behind one mood/genre category. */
-    suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> {
-        val key = "$browseId:${params.orEmpty()}"
-        moodGenreShelfCache[key]?.let { return Result.success(it) }
-        return call("mood-genre:$browseId") {
-            InnertubeParser.parseHome(Innertube.browse(browseId, params))
-        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.putIfAbsent(key, it) } }
-    }
-
+    suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> =
+        moodGenreShelvesImpl(browseId, params)
     /** A category card borrows the first real cover from the playlists it opens. */
     suspend fun moodGenreArtwork(browseId: String, params: String?): Result<String?> =
-        moodGenreShelves(browseId, params).map { shelves ->
-            shelves.asSequence().flatMap { it.items.asSequence() }
-                .mapNotNull(ShelfItem::thumbnailUrl)
-                .firstOrNull()
-        }
-
+        moodGenreArtworkImpl(browseId, params)
     /** One page of a search response, with the token for its next page if present. */
     data class SearchPage(
         val rows: List<SearchResult>,
         val continuation: String?,
     )
 
-    /** Fetches only the first search page. */
     suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = true): Result<SearchPage> =
-        call("search:${filter.name}") {
-            InnertubeParser.parseSearchPage(
-                Innertube.search(query, filter.params, anonymous),
-                includeVideos = filter == SearchFilter.VIDEOS,
-            ).let { page ->
-                SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
-            }
-        }
+        searchPageImpl(query, filter, anonymous)
 
-    /** Fetches the next page of a search only when the result list needs it. */
-    suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> = call("search:continuation") {
-        InnertubeParser.parseSearchPage(
-            Innertube.searchContinuation(token),
-            includeVideos = filter == SearchFilter.VIDEOS,
-        ).let { page ->
-            SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
-        }
-    }
-
+    suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> =
+        searchContinuationImpl(token, filter)
     /** Compatibility helper for callers that need candidates but not a scrolling result screen. */
-    suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
-        searchPage(query, filter).map { it.rows }
-
-    private fun SearchResult.identityKey(): String = when (this) {
-        is SearchResult.TopTrack -> "v:${song.videoId}"
-        is SearchResult.Track -> "v:${song.videoId}"
-        is SearchResult.Browse -> "b:${item.browseId}"
-    }
+    suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> = searchImpl(query, filter)
 
     /** What YouTube Music would suggest completing [input] to. */
-    suspend fun searchSuggestions(input: String): Result<List<String>> =
-        call("suggest") {
-            InnertubeParser.parseSearchSuggestions(Innertube.searchSuggestions(input))
-        }
-
+    suspend fun searchSuggestions(input: String): Result<List<String>> = searchSuggestionsImpl(input)
     /** Live media results for the typeahead phase: tracks. */
-    suspend fun searchTypeahead(input: String): Result<SearchPage> =
-        call("typeahead:$input") {
-            val cards = InnertubeParser.parseSearchSuggestionEntities(Innertube.searchSuggestions(input))
-                .distinctBy { it.identityKey() }
-            if (cards.isNotEmpty()) return@call SearchPage(cards, continuation = null)
-            InnertubeParser.parseSearchPage(
-                Innertube.searchTypeahead(input),
-                includeVideos = false,
-            ).let { page ->
-                SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
-            }
-        }
+    suspend fun searchTypeahead(input: String): Result<SearchPage> = searchTypeaheadImpl(input)
 
     /** The catalogue (audio-only) release of a music-video upload. */
     suspend fun resolveAudio(song: Song): Song {
+        if (song.isOwnVideoItem()) return song.ownAudioVersion()
         if (!song.isVideo) return song
-        audioVersionCache[song.videoId]?.let { return it }
-        officialVersion(song, wantAudio = true)?.let { audio ->
-            audioVersionCache[song.videoId] = audio
-            return audio
-        }
-        val target = TrackMatcher.targetOf(song)
-        var searchFailed = false
-        for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.SONGS)
-                .onFailure { searchFailed = true }
-                .getOrNull()
-                ?.filterIsInstance<SearchResult.Track>()
-                ?.map { it.song }
-                .orEmpty()
-            TrackMatcher.best(candidates, target)?.let { match ->
-                Log.d(TAG, "audio switch: '${song.title}' -> '${match.title}' ($query)")
-                audioVersionCache[song.videoId] = match
-                return match
-            }
-            TrackMatcher.bestOfficialAudioForVideo(candidates, target)?.let { match ->
-                Log.d(TAG, "audio switch: accepted video/runtime drift '${song.title}' -> '${match.title}' ($query)")
-                audioVersionCache[song.videoId] = match
-                return match
-            }
-        }
-        Log.w(TAG, "audio switch: no official song match for '${song.title}' by '${song.artist}'")
-        if (!searchFailed) audioVersionCache[song.videoId] = song
-        return song
+        cachedAudioVersion(song.videoId)?.let { return it }
+        if (missingAudioVersions.get(missKey(song.videoId)) != null) return song
+        return audioVersionFlight.run(song.videoId) { resolveAudioUncached(song) }
     }
+
 
     /** The inverse of [resolveAudio]: finds the video/music-video version of an audio-only. */
-    suspend fun resolveVideo(song: Song): Song? {
-        if (song.isVideo) return null
-        videoVersionCache[song.videoId]?.let { return it }
-        officialVersion(song, wantAudio = false)?.let { video ->
-            videoVersionCache[song.videoId] = video
-            return video
-        }
-        val target = TrackMatcher.targetOf(song)
-        for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.VIDEOS)
-                .getOrNull()
-                ?.filterIsInstance<SearchResult.Track>()
-                ?.map { it.song }
-                .orEmpty()
-            TrackMatcher.best(candidates, target)?.let { match ->
-                Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
-                videoVersionCache[song.videoId] = match
-                return match
+    suspend fun resolveVideoResult(song: Song): VideoResolveResult {
+        if (song.isOwnVideoItem()) return VideoResolveResult.Found(song.ownVideoVersion())
+        if (song.isVideo) return VideoResolveResult.NotFound
+        // Known original row first; only the search below is OMV-only.
+        originalVideoRow(song.videoId)?.let { return VideoResolveResult.Found(it) }
+        cachedVideoVersion(song.videoId)?.let { return VideoResolveResult.Found(it) }
+        missingVideoVersions.get(videoMissKey(song.videoId))?.let { miss ->
+            return if (miss == VersionLookupMiss.NOT_FOUND) {
+                VideoResolveResult.NotFound
+            } else {
+                VideoResolveResult.Failed(miss)
             }
         }
-        Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
-        return null
+        return videoVersionFlight.run(song.videoId) { resolveVideoUncached(song) }
     }
 
-    /** The other version of [song] as YouTube Music pairs it. */
-    private suspend fun officialVersion(song: Song, wantAudio: Boolean): Song? {
-        if (Innertube.cookie == null) return null
-        val pair = try {
-            InnertubeParser.parseVersionPair(Innertube.next(song.videoId), song.videoId, wantAudio)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "version pair lookup failed for '${song.title}': ${e.message}")
-            null
-        } ?: run {
-            Log.d(TAG, "version pair: YouTube pairs nothing with '${song.title}'")
-            return null
-        }
-        pair.timeMap?.let { map ->
-            versionTimeMaps[song.videoId to pair.song.videoId] = map
-            versionTimeMaps[pair.song.videoId to song.videoId] = map.inverted()
-        }
-        Log.d(
-            TAG,
-            "version pair: '${song.title}' -> '${pair.song.title}' (${pair.song.videoId}), " +
-                "segments=${pair.timeMap?.segments?.size ?: 0}",
-        )
-        return pair.song
-    }
 
-    /** Signed-in profile for the settings header. */
-    suspend fun account(): Result<Account> = call("account") {
-        InnertubeParser.parseAccount(Innertube.accountMenu())
-            ?: error("No account details")
-    }
+    suspend fun account(): Result<Account> = accountImpl()
 
-    /** The channels this login can act as — its own, plus any brand channels. */
-    suspend fun accountChannels(): Result<List<AccountChannel>> = call("channels") {
-        val viaInnertube = runCatching {
-            InnertubeParser.parseAccountChannels(Innertube.accountsList())
-        }.onFailure { Log.w(TAG, "accounts_list unavailable: ${it.message}") }
-            .getOrNull()
-            .orEmpty()
-        if (viaInnertube.isNotEmpty()) return@call viaInnertube
-        InnertubeParser.parseAccountChannels(Innertube.accountSwitcher())
-    }
+    suspend fun accountChannels(): Result<List<AccountChannel>> = accountChannelsImpl()
 
     /** The whole library in one shot — requires a signed-in session. */
-    suspend fun library(): Result<LibraryPage> = call("library") {
-        coroutineScope {
-            val liked = async { browseSongs(LIKED_MUSIC).getOrNull() }
-            val added = async { runCatching { songsPaged(LIBRARY_SONGS) }.getOrDefault(emptyList()) }
-            val shelves = LIBRARY_FEEDS
-                .map { (title, browseId) ->
-                    async {
-                        HomeShelf(title, runCatching { libraryItemsPaged(browseId) }.getOrDefault(emptyList()))
-                    }
-                }
-                .awaitAll()
-                .filter { it.items.isNotEmpty() }
-
-            val likedPage = liked.await()
-            val likedSongs = likedPage?.songs.orEmpty()
-            val likedIds = likedSongs.mapTo(HashSet()) { it.videoId }
-            LikeState.seedLiked(likedIds)
-            LibraryPage(
-                likedSongs = likedSongs,
-                librarySongs = added.await().filterNot { it.videoId in likedIds },
-                shelves = shelves,
-                likedContinuation = likedPage?.continuation,
-            )
-        }
-    }
+    suspend fun library(): Result<LibraryPage> = libraryImpl()
 
     /** Finishes syncing the liked collection into [LikeState]. */
     suspend fun syncLikedMusic(
@@ -536,114 +339,26 @@ object YtMusicRepository {
         else page.copy(owned = InnertubeParser.parsePlaylistOwned(response))
     }
 
-    /** Joins an album's metadata page to its authoritative track listing. */
-    private suspend fun albumPageOf(albumResponse: JsonObject): SongPage {
-        val metadata = pageOf(albumResponse)
-        val playlist = albumPlaylistOf(albumResponse, metadata.songs.size) ?: return metadata
-        return pageOf(playlist).copy(
-            library = metadata.library,
-            header = metadata.header,
-            description = metadata.description,
-        )
-    }
-
-    /** The first response of the playlist backing an album. */
-    private suspend fun albumPlaylistOf(albumResponse: JsonObject, albumRows: Int): JsonObject? {
-        val playlistId = InnertubeParser.parseAlbumPlaylistId(albumResponse) ?: return null
-        val response = try {
-            Innertube.browse("VL${playlistId.removePrefix("VL")}")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "album playlist $playlistId failed, keeping album rows: ${e.message}")
-            return null
-        }
-        val shelf = InnertubeParser.parsePlaylistShelf(response)
-        val rows = (shelf?.songs ?: InnertubeParser.collectSongsDeep(response)).size
-        val more = (shelf?.continuation ?: InnertubeParser.continuationToken(response)) != null
-        if (rows < albumRows && !more) {
-            Log.w(TAG, "album playlist $playlistId has $rows rows vs album's $albumRows, keeping album rows")
-            return null
-        }
-        return response
-    }
 
     /** The page [SongPage.continuation] points at. */
     suspend fun moreSongs(token: String): Result<SongPage> = call("browse:more") {
-        pageOf(Innertube.browseContinuation(token), showByToken[token])
+        pageOf(Innertube.browseContinuation(token), showByToken.get(token))
     }
 
     /** The podcast each continuation token pages through — see [InnertubeParser.podcastShow]. */
-    private val showByToken = ConcurrentHashMap<String, String>()
+    internal val showByToken = BoundedTtlCache<String, String>(128)
 
     /** Whether [browseId] is a playlist the account made. */
     suspend fun playlistOwned(browseId: String): Result<Boolean?> = call("owner:$browseId") {
         InnertubeParser.parsePlaylistOwned(Innertube.browse(browseId))
     }
 
-    /** [show] is the podcast a continuation [response] pages through, if any. */
-    private fun pageOf(response: JsonObject, show: String? = null): SongPage {
-        val library = InnertubeParser.parseLibraryState(response)
-        val header = InnertubeParser.parseBrowseHeader(response)
-        InnertubeParser.parsePlaylistShelf(response)?.let { shelf ->
-            return SongPage(shelf.songs, shelf.continuation, shelf.suggested, library, header = header)
-        }
-        val podcast = InnertubeParser.podcastShow(response) ?: show
-        val continuation = InnertubeParser.continuationToken(response)
-        if (podcast != null && continuation != null) showByToken[continuation] = podcast
-        return SongPage(
-            songs = InnertubeParser.collectSongsDeep(response, podcast).distinctBy { it.videoId },
-            continuation = continuation,
-            library = library,
-            header = header,
-            description = InnertubeParser.parseDescription(response),
-        )
-    }
 
     /** The complete track listing behind an album or playlist browse id. */
     suspend fun allSongs(browseId: String): Result<List<Song>> = call("all:$browseId") {
         songsPaged(browseId).ifEmpty { error("No tracks here") }
     }
 
-    /** Every track behind a browse id, following continuations. */
-    private suspend fun songsPaged(browseId: String): List<Song> {
-        val out = LinkedHashMap<String, Song>()
-        var response = Innertube.browse(browseId)
-        if (browseId.startsWith("MPREb")) {
-            val albumRows = InnertubeParser.collectSongsDeep(response).size
-            albumPlaylistOf(response, albumRows)?.let { response = it }
-        }
-        var page = 1
-        val show = InnertubeParser.podcastShow(response)
-        while (true) {
-            val shelf = InnertubeParser.parsePlaylistShelf(response)
-            (shelf?.songs ?: InnertubeParser.collectSongsDeep(response, show)).forEach { out[it.videoId] = it }
-            val token = shelf?.continuation ?: InnertubeParser.continuationToken(response)
-            if (token == null || page++ >= MAX_PAGES) break
-            response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
-        }
-        return out.values.toList()
-    }
-
-    /** Every saved library card behind a feed browse id, following continuations. */
-    private suspend fun itemsPaged(browseId: String, params: String? = null): List<ShelfItem> {
-        val out = LinkedHashMap<String, ShelfItem>()
-        var response = Innertube.browse(browseId, params)
-        var page = 1
-        while (true) {
-            val parsed = InnertubeParser.parseLibraryItemPage(response)
-            parsed.items.forEach { item ->
-                val key = item.browseId ?: item.videoId ?: "${item.title}\n${item.subtitle}"
-                out.putIfAbsent(key, item)
-            }
-            val token = parsed.continuation ?: break
-            if (page++ >= MAX_PAGES) break
-            response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
-        }
-        return out.values.toList()
-    }
-
-    private suspend fun libraryItemsPaged(browseId: String): List<ShelfItem> = itemsPaged(browseId, null)
 
     const val MAX_PAGES = 10
 
@@ -651,7 +366,7 @@ object YtMusicRepository {
     const val LIKED_MUSIC = "VLLM"
 
     /** Songs explicitly added to the library — distinct from Liked Music. */
-    private const val LIBRARY_SONGS = "FEmusic_liked_videos"
+    internal const val LIBRARY_SONGS = "FEmusic_liked_videos"
 
     /** Saved and own playlists; also what the "add to playlist" picker lists. */
     private const val LIBRARY_PLAYLISTS = "FEmusic_liked_playlists"
@@ -659,7 +374,7 @@ object YtMusicRepository {
     /** What the playlists shelf is called in a [LibraryPage]. */
     const val PLAYLISTS_SHELF = "Playlists"
 
-    private val LIBRARY_FEEDS = listOf(
+    internal val LIBRARY_FEEDS = listOf(
         PLAYLISTS_SHELF to LIBRARY_PLAYLISTS,
         "Albums" to "FEmusic_liked_albums",
         "Artists" to "FEmusic_library_corpus_track_artists",
@@ -764,37 +479,7 @@ object YtMusicRepository {
         call("playlist:delete") { Innertube.deletePlaylist(playlistId) }
 
     /** Artist page. */
-    suspend fun artistPage(browseId: String): Result<ArtistPage> = call("artist:$browseId") {
-        val page = InnertubeParser.parseArtistPage(Innertube.browse(browseId))
-        coroutineScope {
-            val fullSongsDeferred = async {
-                page.moreSongsBrowseId?.let { playlistId ->
-                    runCatching { songsPaged(playlistId) }.getOrNull()
-                }
-            }
-            val shelvesDeferred = page.sections.map { shelf ->
-                async {
-                    val moreBrowseId = shelf.moreBrowseId
-                    if (moreBrowseId != null) {
-                        val fullItems = runCatching {
-                            itemsPaged(moreBrowseId, shelf.moreParams)
-                        }.getOrNull()
-                        if (!fullItems.isNullOrEmpty()) {
-                            shelf.copy(items = fullItems)
-                        } else {
-                            shelf
-                        }
-                    } else {
-                        shelf
-                    }
-                }
-            }
-            val fullSongs = fullSongsDeferred.await()
-            val fullShelves = shelvesDeferred.awaitAll()
-            val resolvedSongs = if (!fullSongs.isNullOrEmpty()) fullSongs else page.songs
-            page.copy(songs = resolvedSongs, sections = fullShelves)
-        }
-    }
+    suspend fun artistPage(browseId: String): Result<ArtistPage> = artistPageImpl(browseId)
 
     /** The artist's landing page alone — one request. */
     suspend fun artistLanding(browseId: String): Result<ArtistPage> = call("artistLanding:$browseId") {
@@ -824,35 +509,7 @@ object YtMusicRepository {
     }
 
     /** [mixedForYou], each card beside its English title. */
-    suspend fun mixedForYouKeyed(): Result<List<KeyedMix>> = call("mixedForYouKeyed") {
-        if (Innertube.cookie == null) return@call emptyList()
-        coroutineScope {
-            val shown = async {
-                InnertubeParser.parseTwoRowItemsDeep(Innertube.browse("FEmusic_mixed_for_you"))
-            }
-            val english = if (Innertube.currentLanguage.startsWith("en")) {
-                null
-            } else {
-                async {
-                    try {
-                        InnertubeParser.parseTwoRowItemsDeep(
-                            Innertube.browse("FEmusic_mixed_for_you", language = "en"),
-                        )
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.w(TAG, "mixedForYou in English failed; sorting by shown titles: ${e.message}")
-                        null
-                    }
-                }
-            }
-            val items = shown.await()
-            val englishTitles = english?.await().orEmpty()
-                .associate { (it.browseId ?: it.title) to it.title }
-            items.map { KeyedMix(it, englishTitles[it.browseId ?: it.title] ?: it.title) }
-                .also { mixes -> Log.d(TAG, "mixedForYou: ${mixes.joinToString { it.englishTitle }}") }
-        }
-    }
+    suspend fun mixedForYouKeyed(): Result<List<KeyedMix>> = mixedForYouKeyedImpl()
 
     /** Listening history for a caller that can live with it being a minute or two old. */
     suspend fun recentHistory(): Result<List<Song>> = call("history:recent") {
@@ -867,26 +524,10 @@ object YtMusicRepository {
         }
     }
 
-    private class HistoryMemo(val cookie: String?, val at: Long, val songs: List<Song>)
 
     @Volatile
-    private var historyMemo: HistoryMemo? = null
+    internal var historyMemo: HistoryMemo? = null
 
     private const val HISTORY_MEMO_MS = 120_000L
 
-    private suspend fun <T> call(label: String, block: suspend () -> T): Result<T> =
-        withContext(Dispatchers.IO) {
-            runCatching { block() }.recoverCatching { failure ->
-                val rejected = failure.message?.contains("401") == true ||
-                    failure.message?.contains("403") == true ||
-                    failure.message?.contains("rejected", true) == true
-                if (!rejected || Innertube.cookie == null) throw failure
-                Log.w(TAG, "$label rejected; refreshing active session context once")
-                Innertube.refreshSessionScope()
-                block()
-            }
-                .onFailure { if (it is CancellationException) throw it }
-                .onSuccess { Log.d(TAG, "$label ok") }
-                .onFailure { Log.w(TAG, "$label failed: ${it.message}") }
-        }
 }

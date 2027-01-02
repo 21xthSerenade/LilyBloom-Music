@@ -60,6 +60,8 @@ fun SearchField(
     modifier: Modifier = Modifier,
     /** Plain surfaceVariant field in the settings cards' own material. */
     neutral: Boolean = false,
+    /** Host material for the neutral field, replacing its plain surface. */
+    neutralSurface: Modifier? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -79,8 +81,15 @@ fun SearchField(
                 } else if (neutral) {
                     Modifier
                         .height(48.dp)
-                        .background(scheme.surfaceVariant, CircleShape)
-                        .border(1.dp, scheme.outline.copy(alpha = 0.35f), CircleShape)
+                        .then(
+                            neutralSurface ?: Modifier
+                                .background(scheme.surfaceVariant, CircleShape)
+                                .border(
+                                    1.dp,
+                                    scheme.outline.copy(alpha = 0.35f),
+                                    CircleShape,
+                                ),
+                        )
                 } else {
                     Modifier
                         .height(56.dp)

@@ -138,6 +138,11 @@ object LastPlayed {
         val source: String? = null,
         val sourceType: String? = null,
         val sourceId: String? = null,
+        val videoOrigin: Boolean = false,
+        val officialVideo: Boolean = false,
+        val thumbnailFromOriginalVideo: Boolean = false,
+        val artistId: String? = null,
+        val albumId: String? = null,
     ) {
         fun toSong(): Song {
             val resolvedTier = when (tier) {
@@ -155,6 +160,11 @@ object LastPlayed {
                 albumName = album,
                 isExplicit = explicit,
                 isVideo = video,
+                isVideoOrigin = videoOrigin || video,
+                artistId = artistId,
+                albumId = albumId,
+                isOfficialMusicVideo = officialVideo,
+                thumbnailFromOriginalVideo = thumbnailFromOriginalVideo,
                 queueTier = resolvedTier,
                 queueEntryId = entryId,
                 radioName = radio,
@@ -187,6 +197,11 @@ object LastPlayed {
                 source = song.playbackSource,
                 sourceType = song.playbackSourceType?.name,
                 sourceId = song.playbackSourceId,
+                videoOrigin = song.isVideoOrigin,
+                officialVideo = song.isOfficialMusicVideo,
+                thumbnailFromOriginalVideo = song.thumbnailFromOriginalVideo,
+                artistId = song.artistId,
+                albumId = song.albumId,
             )
         }
     }

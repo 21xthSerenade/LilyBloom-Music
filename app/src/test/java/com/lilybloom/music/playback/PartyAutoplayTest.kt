@@ -41,12 +41,12 @@ class PartyAutoplayTest {
     }
 
     @Test
-    fun `in a party, the party's setting wins over the phone's`() {
+    fun `in a party, AutoPlay never refills the room queue`() {
         val off = party(listOf(member("a", host = true)), partyAutoplay = false)
         assertFalse(autoplayEnabledFor(off, localPreference = true))
 
         val on = party(listOf(member("a", host = true)), partyAutoplay = true)
-        assertTrue(autoplayEnabledFor(on, localPreference = false))
+        assertFalse(autoplayEnabledFor(on, localPreference = true))
     }
 
     @Test

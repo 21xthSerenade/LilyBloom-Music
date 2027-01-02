@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.components
 
+import com.lilybloom.music.ui.components.iosPressScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,9 +39,8 @@ import com.halilibo.richtext.ui.material3.RichText
 import com.lilybloom.music.R
 import com.lilybloom.music.data.AppUpdateChecker
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** UIAlertController's own metrics: fixed narrow width, 14pt corner, 44pt rows. */
 internal val ALERT_WIDTH = 270.dp
@@ -56,7 +56,6 @@ private val DOWNLOAD_ROW_HEIGHT = 4.dp
 private val NOTES_MAX_HEIGHT = 220.dp
 
 /** Once-per-launch nudge that a newer build is on GitHub Releases. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UpdateAvailableDialog(
     version: String,
@@ -69,7 +68,8 @@ fun UpdateAvailableDialog(
     onOpenReleasePage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
@@ -89,13 +89,10 @@ fun UpdateAvailableDialog(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(
@@ -251,6 +248,7 @@ internal fun AlertAction(
         contentAlignment = Alignment.Center,
     ) {
         Text(
+            modifier = Modifier.iosPressScale(interactionSource, 0.96f),
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 17.sp,

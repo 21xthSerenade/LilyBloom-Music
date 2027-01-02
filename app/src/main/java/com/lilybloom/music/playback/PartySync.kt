@@ -10,65 +10,93 @@ import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.sources.TrackMatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 /** Makes the player obey the party, and the party obey this player. */
 class PartySync(
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
     /** Read fresh every time: the service swaps players at a crossfade. */
-    private val player: () -> Player?,
+    internal val player: () -> Player?,
 ) {
 
     private val jobs = mutableListOf<Job>()
     private var publishJob: Job? = null
-    private var startJob: Job? = null
+    internal var startJob: Job? = null
 
     /** Until when [reconcile] should keep its hands off. */
-    private var reconcileQuietUntilMs = 0L
+    internal var reconcileQuietUntilMs = 0L
 
     /** The party seq at which this device's own controls will have all landed. */
-    private var awaitPlaybackSeq = Long.MAX_VALUE
-    private var awaitQueueSeq = Long.MAX_VALUE
+    internal var awaitPlaybackSeq = Long.MAX_VALUE
+    internal var awaitQueueSeq = Long.MAX_VALUE
 
     /** Tracks last seen playback anchor properties to differentiate playback controls from. */
-    private var lastAnchorMs = 0L
-    private var lastPositionMs = 0L
-    private var lastTrackId: String? = null
-    private var lastIsPlaying = false
+    internal var lastAnchorMs = 0L
+    internal var lastPositionMs = 0L
+    internal var lastTrackId: String? = null
+    internal var lastIsPlaying = false
 
     /** Guards against re-issuing a load for a track already being loaded. */
-    private var loadingVideoId: String? = null
+    internal var loadingVideoId: String? = null
 
     /** The last party control this device has put itself exactly on. */
-    private var alignedSeq = -1L
+    internal var alignedSeq = -1L
 
     /** A resume this device has accepted but not yet performed. */
-    private var deferredPlayPending: Boolean
+    internal var deferredPlayPending: Boolean
         get() = ListenTogether.awaitingStart.value
         set(value) = ListenTogether.setAwaitingStart(value)
 
     /** This device has been silenced by something its user did not ask for. */
     @Volatile
-    private var focusLost = false
+    internal var focusLost = false
 
     /** The user has asked to come back after [focusLost]. */
     @Volatile
-    private var rejoining = false
+    internal var rejoining = false
 
     /** Consecutive over-limit readings. */
-    private var driftStrikes = 0
+    internal var driftStrikes = 0
 
     /** When the player may next be seeked for drift, having just been. */
-    private var driftCooldownUntilMs = 0L
+    internal var driftCooldownUntilMs = 0L
 
     private var lastPartyCode: String? = null
+
+    /** Party seq whose end this device last tried to advance past, and when. */
+    internal var endedSeq = -1L
+    private var endedAttemptAtMs = 0L
+
+    /** True once per retry window, so a lost advance is retried instead of latched. */
+    internal fun claimEndAdvance(seq: Long): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (endedSeq == seq && now - endedAttemptAtMs < END_ADVANCE_RETRY_MS) return false
+        // Cascade breaker: genuine tracks do not end seconds apart.
+        if (endedSeq != seq && now - lastEndAdvanceAtMs < END_ADVANCE_MIN_GAP_MS) return false
+        endedSeq = seq
+        endedAttemptAtMs = now
+        lastEndAdvanceAtMs = now
+        return true
+    }
+
+    /** A reconcile seek target, kept out of the final moments of the track. */
+    internal fun safeSeekTarget(want: Long, durationMs: Long): Long =
+        if (durationMs > SEEK_END_GUARD_MS) {
+            want.coerceAtMost(durationMs - SEEK_END_GUARD_MS)
+        } else {
+            want
+        }
+
+    /** The local player reached the end: check now instead of on the next tick. */
+    fun onTrackEnded() {
+        if (!ListenTogether.state.value.inParty) return
+        reconcileQuietUntilMs = 0L
+        reconcile()
+    }
 
     fun start() {
         jobs += scope.launch {
@@ -96,6 +124,12 @@ class PartySync(
             while (true) {
                 delay(TICK_MS)
                 if (ListenTogether.state.value.inParty) ListenTogether.ensureConnected()
+                player()?.let { exo ->
+                    ListenTogether.reportLocalTrackDuration(
+                        exo.currentMediaItem?.mediaId,
+                        exo.duration.takeIf { it > 0L } ?: 0L,
+                    )
+                }
                 reconcile()
             }
         }
@@ -108,8 +142,19 @@ class PartySync(
         startJob?.cancel()
     }
 
-    /** The user did something to playback on this device. */
-    fun onLocalIntent() {
+    /** Whether the pending publish came from the user, not an automatic transition. */
+    internal var lastIntentUserInitiated = true
+
+    /** Last automatic end-of-track advance, for the cascade breaker below. */
+    private var lastEndAdvanceAtMs = 0L
+
+    /** Last track this device published, and when, for the flip-flop breaker. */
+    internal var lastPublishedTrackId: String? = null
+    internal var lastPublishedTrackAtMs = 0L
+
+    /** Something did something to playback on this device. */
+    fun onLocalIntent(userInitiated: Boolean = true) {
+        lastIntentUserInitiated = userInitiated
         val party = ListenTogether.state.value
         if (!party.inParty) return
         if (party.controlsLocked) return
@@ -169,7 +214,7 @@ class PartySync(
     }
 
     /** A listener in a locked party has paused their own device. */
-    private var locallyPaused = false
+    internal var locallyPaused = false
 
     /** Play or pause for a listener whose party is locked to its host. */
     fun onLockedTransport(playing: Boolean): Boolean {
@@ -191,7 +236,7 @@ class PartySync(
     }
 
     /** Drops a local pause that has stopped meaning anything. */
-    private fun clearLocalPauseIfFreed(party: ListenTogether.State) {
+    internal fun clearLocalPauseIfFreed(party: ListenTogether.State) {
         if (!locallyPaused) return
         if (!party.controlsLocked) locallyPaused = false
     }
@@ -222,306 +267,8 @@ class PartySync(
         }
     }
 
-    private fun reconcile() {
-        val party = ListenTogether.state.value
-        if (!party.inParty) {
-            loadingVideoId = null
-            focusLost = false
-            rejoining = false
-            deferredPlayPending = false
-            locallyPaused = false
-            lastAnchorMs = 0L
-            lastPositionMs = 0L
-            lastTrackId = null
-            lastIsPlaying = false
-            return
-        }
-        clearLocalPauseIfFreed(party)
-        if (SystemClock.elapsedRealtime() < reconcileQuietUntilMs) return
-        if (focusLost) return
-        val target = party.playback
-        val track = target.track ?: run {
-            seedEmptyParty(party)
-            return
-        }
-        val exo = player() ?: return
 
-        // Suppressed, not stopped: a notification chime or a short clip holds the audio for a
-        // moment and hands it straight back, with `playWhenReady` never going false.
-        if (exo.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) return
-
-        if (exo.currentMediaItem?.toSong()?.isDeviceFile() == true) return
-
-        if (exo.currentMediaItem?.mediaId != track.videoId) {
-            load(party)
-            return
-        }
-        loadingVideoId = null
-        reconcileQueue(party, exo)
-
-        if (locallyPaused) {
-            deferredPlayPending = false
-            return
-        }
-
-        if (!target.isPlaying) {
-            deferredPlayPending = false
-            if (exo.playWhenReady) exo.pause()
-            if (abs(exo.currentPosition - target.positionMs) > PAUSED_TOLERANCE_MS) {
-                exo.seekTo(target.positionMs)
-            }
-            return
-        }
-
-        if (!party.clockSynced) return
-
-        val want = ListenTogether.partyPositionMs()
-        if (!exo.playWhenReady) {
-            val wait = ListenTogether.msUntilStart()
-            if (wait > 0) {
-                startJob?.cancel()
-                startJob = scope.launch {
-                    delay(wait)
-                    reconcile()
-                }
-                return
-            }
-            if (want != null) exo.seekTo(want)
-            deferredPlayPending = false
-            startJob?.cancel()
-            exo.play()
-            alignedSeq = target.seq
-            return
-        }
-
-        deferredPlayPending = false
-
-        if (want == null) return
-
-        if (exo.playbackState != Player.STATE_READY) {
-            driftStrikes = 0
-            return
-        }
-
-        val drift = exo.currentPosition - want
-        if (target.seq != alignedSeq) {
-            val isPlaybackAnchorChanged = lastAnchorMs != target.anchorMs ||
-                lastPositionMs != target.positionMs ||
-                lastTrackId != track.videoId ||
-                lastIsPlaying != target.isPlaying
-
-            alignedSeq = target.seq
-            lastAnchorMs = target.anchorMs
-            lastPositionMs = target.positionMs
-            lastTrackId = track.videoId
-            lastIsPlaying = target.isPlaying
-
-            if (isPlaybackAnchorChanged && abs(drift) > ALIGN_TOLERANCE_MS) {
-                Log.i(TAG, "aligning ${drift}ms onto party control ${target.seq}")
-                exo.seekTo(want)
-                return
-            }
-        }
-        if (abs(drift) <= DRIFT_LIMIT_MS) {
-            driftStrikes = 0
-            return
-        }
-        val now = SystemClock.elapsedRealtime()
-        if (now < driftCooldownUntilMs) return
-        if (++driftStrikes < DRIFT_STRIKES) return
-        Log.i(TAG, "correcting ${drift}ms of drift against the party")
-        driftStrikes = 0
-        driftCooldownUntilMs = now + DRIFT_COOLDOWN_MS
-        exo.seekTo(want)
-    }
-
-    /** Puts the party's running order on this player and starts at its position. */
-    private fun load(party: ListenTogether.State) {
-        val track = party.playback.track ?: return
-        if (loadingVideoId == track.videoId) return
-        loadingVideoId = track.videoId
-
-        scope.launch {
-            val partyQueue = party.queue.items
-            val index = partyQueueIndexOf(party.queue, party.playback, track.videoId)
-            val queue = if (index >= 0) partyQueue else listOf(track)
-            val startIndex = if (index >= 0) index else 0
-            val items = withContext(Dispatchers.Default) { queue.map { it.toSong().toMediaItem() } }
-            val exo = player()
-            if (exo == null) {
-                loadingVideoId = null
-                return@launch
-            }
-            val startAt = ListenTogether.partyPositionMs() ?: party.playback.positionMs
-            exo.setMediaItems(items, startIndex, startAt)
-            exo.prepare()
-            if (party.playback.isPlaying &&
-                party.clockSynced &&
-                ListenTogether.msUntilStart() <= 0L
-            ) {
-                exo.play()
-            }
-            reconcile()
-        }
-    }
-
-    private fun publish() {
-        val party = ListenTogether.state.value
-        if (!party.inParty) return
-        if (rejoining) {
-            rejoining = false
-            reconcileQuietUntilMs = 0L
-            return
-        }
-        val exo = player() ?: return
-        val song = exo.currentMediaItem?.toSong() ?: return
-        if (song.isDeviceFile()) return
-        val track = song.toPartyTrack(exo.duration)
-        val position = exo.currentPosition.coerceAtLeast(0L)
-        val wantsPlaying = deferredPlayPending || exo.playWhenReady
-        val basePlayback = party.playback.seq
-        val baseQueue = party.queue.seq
-        var playbackControls = 0
-        var queueControls = 0
-
-        val rawLocalItems = (0 until exo.mediaItemCount)
-            .map { exo.getMediaItemAt(it) }
-            .filterNot { it.mediaId.startsWith("content://") || it.mediaId.startsWith("file://") }
-
-        val rawTrackIndex = rawLocalItems.indexOfFirst { it.mediaId == track.videoId }
-        val localItems = if (rawTrackIndex >= 0) {
-            val pastAndCurrent = rawLocalItems.subList(0, rawTrackIndex + 1)
-            val upcoming = rawLocalItems.subList(rawTrackIndex + 1, rawLocalItems.size)
-                .filter { it.queueTier != QueueTier.CONTEXT }
-            pastAndCurrent + upcoming
-        } else {
-            rawLocalItems.filter { it.queueTier != QueueTier.CONTEXT }
-        }
-
-        val localIds = localItems.map { it.mediaId }
-        val trackIndex = localIds.indexOf(track.videoId)
-        val clampedIds = if (trackIndex >= 0) {
-            val upcomingEnd = (trackIndex + 1 + MAX_PARTY_UPCOMING_QUEUE).coerceAtMost(localIds.size)
-            localIds.subList(0, upcomingEnd)
-        } else {
-            localIds.take(1 + MAX_PARTY_UPCOMING_QUEUE)
-        }
-        val localSignatures = clampedIds.indices.map { clampedIds[it] to localItems[it].fromAutoplay }
-
-        val partyIndex = partyQueueIndexOf(party.queue, party.playback, party.playback.track?.videoId)
-        val upcomingPartyTracks = if (partyIndex >= 0) {
-            party.queue.items.drop(partyIndex + 1)
-        } else {
-            emptyList()
-        }
-
-        val partyIds = party.queue.items.map(PartyTrack::videoId)
-        val partySignatures = party.queue.items.map { it.videoId to it.fromAutoplay }
-        if (party.playback.track?.videoId != track.videoId && clampedIds.size == 1 && upcomingPartyTracks.isNotEmpty()) {
-            val toPreserve = upcomingPartyTracks
-                .filterNot { it.fromAutoplay }
-                .take(MAX_PARTY_UPCOMING_QUEUE)
-            if (exo.mediaItemCount == 1 && toPreserve.isNotEmpty()) {
-                exo.addMediaItems(toPreserve.map { it.toSong().toMediaItem() })
-            }
-            val queue = listOf(track) + toPreserve
-            ListenTogether.setQueue(queue, 0)
-            queueControls++
-        } else if (localSignatures != partySignatures) {
-            val singleMove = if (partyIds.size == clampedIds.size && trackIndex >= 0 && trackIndex < partyIds.size && partyIds[trackIndex] == clampedIds[trackIndex]) {
-                detectSingleMove(partyIds, clampedIds)?.takeIf { move ->
-                    val movedSignatures = partySignatures.toMutableList()
-                    movedSignatures.add(move.toIndex, movedSignatures.removeAt(move.fromIndex))
-                    movedSignatures == localSignatures
-                }
-            } else {
-                null
-            }
-
-            if (singleMove != null && singleMove.fromIndex > trackIndex && singleMove.toIndex > trackIndex) {
-                ListenTogether.queueMove(singleMove.fromIndex, singleMove.toIndex, singleMove.videoId)
-                queueControls++
-            } else {
-                val countToTake = clampedIds.size
-                val queue = (0 until countToTake)
-                    .map { localItems[it].toSong() }
-                    .filterNot(Song::isDeviceFile)
-                    .map { it.toPartyTrack(0L) }
-                ListenTogether.setQueue(queue, trackIndex)
-                queueControls++
-            }
-        }
-
-        when {
-            party.playback.track?.videoId != track.videoId -> {
-                ListenTogether.setTrack(track, position, wantsPlaying)
-                playbackControls++
-            }
-            party.playback.isPlaying != wantsPlaying -> {
-                if (wantsPlaying) ListenTogether.play(position) else ListenTogether.pause(position)
-                playbackControls++
-            }
-            else -> {
-                val partyPosition = ListenTogether.partyPositionMs()
-                if (partyPosition == null || abs(position - partyPosition) > SEEK_REPORT_FLOOR_MS) {
-                    ListenTogether.seek(position)
-                    playbackControls++
-                }
-            }
-        }
-
-        awaitPlaybackSeq = basePlayback + playbackControls
-        awaitQueueSeq = baseQueue + queueControls
-        if (playbackControls == 0 && queueControls == 0) reconcileQuietUntilMs = 0L
-    }
-
-    /** Hands a party with nothing in it the music this device is already playing. */
-    private fun seedEmptyParty(party: ListenTogether.State) {
-        if (party.connection != ListenTogether.Connection.LIVE) return
-        if (party.you?.isHost != true) return
-        val exo = player() ?: return
-        val song = exo.currentMediaItem?.toSong() ?: return
-        if (song.isDeviceFile()) return
-        Log.i(TAG, "seeding the new party with what this device is already playing")
-        val currentIndex = exo.currentMediaItemIndex
-        if (currentIndex >= 0 && currentIndex + 1 < exo.mediaItemCount) {
-            val toKeep = (currentIndex + 1 until exo.mediaItemCount)
-                .map { exo.getMediaItemAt(it) }
-                .filter { it.queueTier != QueueTier.CONTEXT }
-            if (toKeep.size != exo.mediaItemCount - (currentIndex + 1)) {
-                exo.replaceMediaItems(currentIndex + 1, exo.mediaItemCount, toKeep)
-            }
-        }
-        publish()
-    }
-
-    private fun onEnteredParty() {
-        val exo = player() ?: return
-        Log.i(TAG, "entered party, stashing personal queue")
-        PartyPersonalQueueStash.stashFromPlayer(exo)
-    }
-
-    private fun onLeftParty() {
-        Log.i(TAG, "left party, restoring personal queue if stashed")
-        loadingVideoId = null
-        focusLost = false
-        rejoining = false
-        val stashed = PartyPersonalQueueStash.load()
-        if (stashed != null) {
-            val exo = player() ?: return
-            val items = stashed.songs.map { it.toMediaItem() }
-            exo.setMediaItems(items, stashed.index, stashed.positionMs)
-            exo.prepare()
-            if (stashed.wasPlaying) {
-                exo.play()
-            } else {
-                exo.pause()
-            }
-            PartyPersonalQueueStash.clear()
-        }
-    }
-
-    private fun reconcileQueue(party: ListenTogether.State, exo: Player) {
+    internal fun reconcileQueue(party: ListenTogether.State, exo: Player) {
         val partyQueue = party.queue.items
         if (partyQueue.isEmpty()) return
 
@@ -578,7 +325,7 @@ class PartySync(
         }
     }
 
-    private fun <T> List<T>.startsWith(prefix: List<T>): Boolean =
+    internal fun <T> List<T>.startsWith(prefix: List<T>): Boolean =
         size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
     /** The fields of the party that a reconcile actually turns on. */
@@ -589,11 +336,26 @@ class PartySync(
         val clockSynced: Boolean,
     )
 
-    private companion object {
+    internal companion object {
         const val TAG = "PartySync"
 
         /** How often the playhead is checked against the party's. */
         const val TICK_MS = 700L
+
+        /** How close to the duration counts as the end of the track. */
+        const val END_EPSILON_MS = 750L
+
+        /** A lost end-of-track advance may be retried after this long. */
+        const val END_ADVANCE_RETRY_MS = 3_000L
+
+        /** Automatic end-of-track advances closer together than this wait. */
+        const val END_ADVANCE_MIN_GAP_MS = 8_000L
+
+        /** Reconcile never seeks into this final stretch of a track. */
+        const val SEEK_END_GUARD_MS = 1_500L
+
+        /** Automatic setTrack back to a just-published track inside this is a loop. */
+        const val FLIP_FLOP_WINDOW_MS = 15_000L
 
         /** How far out of step is worth an audible seek. */
         const val DRIFT_LIMIT_MS = 1_200L
@@ -632,7 +394,7 @@ class PartySync(
 
 /** What the party needs to know about a track: enough to name it and show it. */
 /** Whether this is a file on the device rather than a track from a catalogue. */
-private fun Song.isDeviceFile(): Boolean =
+internal fun Song.isDeviceFile(): Boolean =
     videoId.startsWith("content://") || videoId.startsWith("file://")
 
 internal fun Song.toPartyTrack(playerDurationMs: Long): PartyTrack = PartyTrack(

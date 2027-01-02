@@ -5,10 +5,8 @@
 #include <type_traits>
 
 #include "./basic-fill-warnings.h"
-//#include <iostream>
-//#ifndef LOG_EXPR
-//#	define LOG_EXPR(...) std::cout << #__VA_ARGS__ " = " << (__VA_ARGS__) << std::endl;
-//#endif
+// #include <iostream> #ifndef LOG_EXPR # define LOG_EXPR(...) std::cout << #__VA_ARGS__
+// " = " << (__VA_ARGS__) << std::endl; #endif
 
 namespace signalsmith { namespace linear {
 
@@ -478,9 +476,8 @@ namespace _impl_fill {
 	SIGNALSMITH_LINEAR_ARCH_SPECIALISE_OP(Div)
 #undef SIGNALSMITH_LINEAR_ARCH_SPECIALISE_OP
 
-	//---- Chunking stuff ----//
-	// If we don't have a specialised version for a composite expression, unary/binary expressions can have their arguments filled first (using smaller chunks on the stack as temporary space) and then the outer operator is called on that pointer.
-	// This goes last so that it can see all the specialisations above
+	// ---- Chunking stuff ----// If we don't have a specialised version for a composite
+	// expression.
 
 #ifndef SIGNALSMITH_LINEAR_STACK_BLOCK_BYTES
 #	define SIGNALSMITH_LINEAR_STACK_BLOCK_BYTES 4096
@@ -531,9 +528,8 @@ namespace _impl_fill {
 			using ReplacementExpr = typename Expr::template ReplaceWithL<expression::ReadableReal<E>>;
 			StackBlockReal<Arch, E> stackBlock;
 
-//std::cout << "<Chunking LHS: " << expr.a.name() << " in " << expr.name() << ">\n";
-//size_t blockCount = 0;
-			// Fill blockwise with values from `expr.a`
+// std::cout << "<Chunking LHS: " << expr.a.name() << " in " << expr.name() << ">\n";
+// size_t blockCount = 0; Fill blockwise with values from `expr.a`
 			size_t blockEnd = fromIndex + stackBlock.length;
 			while (blockEnd < toIndex) {
 //++blockCount;
@@ -566,9 +562,8 @@ namespace _impl_fill {
 			using ReplacementExpr = typename Expr::template ReplaceWithR<expression::ReadableReal<E>>;
 			StackBlockReal<Arch, E> stackBlock;
 
-//std::cout << "<Chunking RHS: " << expr.b.name() << " in " << expr.name() << ">\n";
-//size_t blockCount = 0;
-			// Fill blockwise with values from `expr.a`
+// std::cout << "<Chunking RHS: " << expr.b.name() << " in " << expr.name() << ">\n";
+// size_t blockCount = 0; Fill blockwise with values from `expr.a`
 			size_t blockEnd = fromIndex + stackBlock.length;
 			while (blockEnd < toIndex) {
 //++blockCount;

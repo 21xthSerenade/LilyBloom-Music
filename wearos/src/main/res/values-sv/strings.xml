@@ -40,4 +40,16 @@
     <string name="update_channel">Uppdateringar</string>
     <string name="update_ready">LilyBloom Music-uppdatering klar</string>
     <string name="update_tap">Tryck för att installera uppdateringen från din telefon.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">Inte i en fest</string>
+    <string name="party_members">%1$d lyssnar</string>
+    <string name="party_members_of">%1$d av %2$d lyssnar</string>
+    <string name="party_host">Värd</string>
+    <string name="party_cohost">Medvärd</string>
+    <string name="party_host_only">Värden styr</string>
+    <string name="party_vote_skip">Rösta hoppa över</string>
+    <string name="party_vote_skip_count">Rösta hoppa över · %1$d</string>
+    <string name="party_leave">Lämna festen</string>
+    <string name="party_leave_confirm">Tryck igen för att lämna</string>
+    <string name="party_react">Reagera</string>
 </resources>

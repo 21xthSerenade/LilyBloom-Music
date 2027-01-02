@@ -10,14 +10,12 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Constraints
-import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.lilybloom.music.data.stats.Backup
 import com.lilybloom.music.data.stats.ListeningStats
@@ -474,22 +472,5 @@ object DriveBackup {
             putString(KEY_ADOPTED_AT, s.identity.adoptedManifestAt)
             putString(KEY_FORKED_TO, s.forkedTo)
         }
-    }
-}
-
-/** The scheduled half of [DriveBackup]: a full sync daily, weekly or monthly as chosen. */
-class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val push = inputData.getBoolean(DriveBackup.KEY_PUSH, true)
-        if (push && !DriveBackup.scheduledRunDue()) return Result.success()
-        return when (val outcome = DriveBackup.runSync(applicationContext, push)) {
-            is DriveBackup.RunOutcome.Failed ->
-                if (outcome.retryable && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
-            else -> Result.success()
-        }
-    }
-
-    private companion object {
-        const val MAX_ATTEMPTS = 3
     }
 }

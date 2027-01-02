@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">Sözler mevcut değil</string>
     <string name="lyrics_offset">Şarkı sözü kaydırma</string>
-    <string name="lyrics_offset_description">Pozitif değerler şarkı sözlerini daha geç gösterir</string>
+    <string name="lyrics_offset_description">Pozitif değerler şarkı sözlerini daha erken gösterir</string>
     <string name="lyrics_offset_reset">Sıfırla</string>
     <string name="lyrics_provider_current">Geçerli sağlayıcı</string>
     <string name="lyrics_provider_fetching">Sözler getiriliyor…</string>
@@ -144,9 +144,6 @@
     <string name="this_phone">Bu telefon</string>
     <string name="albums">Albümler</string>
     <string name="artists">Sanatçılar</string>
-    <string name="card_plays_format">%1$s oynatma</string>
-    <string name="card_songs_format">%1$s şarkı</string>
-    <string name="card_views_format">%1$s görüntüleme</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="downloaded">İndirildi</string>
     <string name="explore">Keşfet</string>
@@ -177,6 +174,7 @@
     <string name="shelf_charts">Listeler</string>
     <string name="shelf_concerts">Konserler</string>
     <string name="shelf_featured_playlists_for_you">Sizin için öne çıkan çalma listeleri</string>
+    <string name="home_featured">Öne çıkan</string>
     <string name="shelf_for_you">Sizin için</string>
     <string name="shelf_forgotten_favorites">Unutulmuş favoriler</string>
     <string name="shelf_from_the_community">Topluluktan</string>
@@ -354,4 +352,68 @@
     <string name="lyric_motion_beat_shake">Ritim sarsıntısı</string>
     <string name="lyric_motion_split_letters">Ayrık harfler</string>
     <string name="lyric_motion_code_editor">Kod düzenleyici</string>
+    <string name="lyric_motion_save">Kaydet</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">Endonezya popu</string>
+    <string name="category_recap">Özet</string>
+    <string name="category_gaming">Oyun</string>
+    <string name="category_party">Parti</string>
+    <string name="category_blues">Blues</string>
+    <string name="category_dangdut">Dangdut</string>
+    <string name="category_decades">On yıllar</string>
+    <string name="category_indonesian_rock">Endonezya rocku</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">Pop</string>
+    <string name="category_reggae_caribbean">Reggae ve Karayipler</string>
+    <string name="category_thai">Tayland müziği</string>
+    <string name="category_country_americana">Country ve Americana</string>
+    <string name="shelf_forever_favorites">Sonsuza dek favoriler!</string>
+    <string name="search_videos">Videolar</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s şarkı</item>
+        <item quantity="other">%1$s şarkı</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s oynatma</item>
+        <item quantity="other">%1$s oynatma</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s görüntüleme</item>
+        <item quantity="other">%1$s görüntüleme</item>
+    </plurals>
+    <string name="speed_dial_tile_description">Hızlı arama: %1$s</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">Bir parçayı sonrakine karıştır veya üst üste bindir</string>
+    <string name="sound_lyric_offset">Ses ve söz ofseti</string>
+    <string name="sound_bit_perfect_continue">Devam et</string>
+    <string name="sound_bit_perfect_message">Ses efektleri bit-perfect çıkışta çalışamaz. Efektler açıkken bit-perfect duraklatılır ve her şey orijinale döndüğünde otomatik olarak geri gelir. Bit-perfect ayarın değişmez.</string>
+    <string name="sound_bit_perfect_title">Bit-perfect duraklatılsın mı?</string>
+    <string name="sound_effects_active">Ses efektleri açık</string>
+    <string name="sound_effects_active_party">Birlikte dinle sırasında ses efektleri duraklatıldı</string>
+    <string name="sound_effects_bit_perfect_paused">Ses efektleri açık · bit-perfect duraklatıldı</string>
+    <string name="sound_effects_reset">Sesi sıfırla</string>
+    <string name="sound_equalizer">Ekolayzer</string>
+    <string name="sound_octave">Oktav</string>
+    <string name="sound_octave_higher">Daha yüksek</string>
+    <string name="sound_octave_lower">Daha düşük</string>
+    <string name="sound_octave_original">Orijinal</string>
+    <string name="sound_pitch">Perde</string>
+    <string name="sound_room">Oda</string>
+    <string name="sound_room_aula">Aula</string>
+    <string name="sound_room_bilik">Bilik</string>
+    <string name="sound_room_hening">Hening</string>
+    <string name="sound_room_kamar">Kamar</string>
+    <string name="sound_room_langit">Langit</string>
+    <string name="sound_speed">Hız</string>
+    <string name="sound_style">Ses stili</string>
+    <string name="sound_style_acoustic">Akustik</string>
+    <string name="sound_style_bass">Bas</string>
+    <string name="sound_style_bright">Parlak</string>
+    <string name="sound_style_original">Orijinal</string>
+    <string name="sound_style_vocal">Vokal</string>
+    <string name="sound_style_warm">Sıcak</string>
+    <string name="shelf_new_albums_singles">Yeni albümler ve tekliler</string>
 </resources>

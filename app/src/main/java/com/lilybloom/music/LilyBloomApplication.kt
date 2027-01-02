@@ -3,7 +3,6 @@ package com.lilybloom.music
 import android.app.Application
 import android.content.Context
 import androidx.annotation.OptIn
-import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
@@ -22,6 +21,7 @@ import com.lilybloom.music.auth.AuthStore
 import com.lilybloom.music.data.DebugLog
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.ArtworkGateInterceptor
+import com.lilybloom.music.data.ArtworkSizingInterceptor
 import com.lilybloom.music.data.ThumbnailRetry
 import com.lilybloom.music.data.YouTubeThumbnailFallback
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -91,7 +91,6 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             java.util.logging.LogManager.getLogManager().reset()
             java.util.logging.Logger.getLogger("").level = java.util.logging.Level.OFF
         }
-        ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }
@@ -126,7 +125,7 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         BoundedContextPersistence.init(this)
         com.lilybloom.music.playback.PartyPersonalQueueStash.init(this)
         OriginalVersion.init(this)
-        val recordInit = thread(name = "startup-records") {
+        thread(name = "startup-records") {
             Downloads.init(this)
         }
         ListeningStats.init(this)
@@ -134,7 +133,6 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         AudioCache.init(this)
         SpotifyToken.init(this)
         AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
-        recordInit.join()
         PlaylistSync.init(this)
         com.lilybloom.music.data.backup.DriveBackup.init(this)
         initLastfm()
@@ -150,6 +148,8 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
     /** Coil's own transport, separate from [Http][com.lilybloom.music.data.Http]'s. */
     private val coilHttpClient: OkHttpClient by lazy {
         Http.transportClient.newBuilder()
+            // A cover that cannot land in 15s on a weak signal is not coming.
+            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .dispatcher(
                 okhttp3.Dispatcher().apply {
                     maxRequests = 24
@@ -173,10 +173,14 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components {
-                add(ArtworkGateInterceptor())
-                add(WebDavCoilAuth())
+                // Fallback and retry sit outside the gate: their waits and second
+                // attempts must not hold a load permit.
+                add(com.lilybloom.music.data.ArtworkTelemetryInterceptor())
                 add(YouTubeThumbnailFallback())
                 add(ThumbnailRetry())
+                add(ArtworkSizingInterceptor())
+                add(ArtworkGateInterceptor())
+                add(WebDavCoilAuth())
                 add(SmbCoverFetcher.Factory())
                 add(SvgDecoder.Factory())
                 add(OkHttpNetworkFetcherFactory(callFactory = { coilHttpClient }))

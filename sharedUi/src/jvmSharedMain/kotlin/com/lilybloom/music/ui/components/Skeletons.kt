@@ -27,11 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -201,20 +202,35 @@ fun LazyListScope.feedMoreSkeleton() {
     item(key = "skeleton:more") { ShelfSkeleton() }
 }
 
-/** The Library page's row of Replay cards while the listening history is still being read. */
+/** The Library Replay carousel while listening history is still being read. */
 @Composable
 fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier = modifier.padding(vertical = 6.dp),
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        userScrollEnabled = false,
-    ) {
-        items(2) {
-            ShimmerBox(
-                modifier = Modifier.width(300.dp).aspectRatio(1.586f),
-                shape = RoundedCornerShape(20.dp),
-            )
+    BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        val cardWidth = minOf(maxWidth * 0.66f, 340.dp)
+        val cardHeight = cardWidth / 1.586f
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(cardHeight + 24.dp),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            listOf(-1, 1, 0).forEach { side ->
+                ShimmerBox(
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .aspectRatio(1.586f)
+                        .zIndex(if (side == 0) 1f else 0f)
+                        .graphicsLayer {
+                            val scale = if (side == 0) 1f else 0.90f
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = side * cardWidth.toPx() * 0.64f
+                            translationY = if (side == 0) 0f else 10.dp.toPx()
+                            alpha = if (side == 0) 1f else 0.55f
+                        },
+                    shape = RoundedCornerShape(20.dp),
+                )
+            }
         }
     }
 }

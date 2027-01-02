@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,12 +53,10 @@ import com.lilybloom.music.ui.player.PlayerBackHandler
 import com.lilybloom.music.ui.player.additiveChrome
 import com.lilybloom.music.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import kotlin.math.roundToInt
 
 /** The menu a *held* item lifts into, in the shape Apple Music uses. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T : Any> HeldContextMenu(
     item: T?,
@@ -95,23 +92,24 @@ fun <T : Any> HeldContextMenu(
         }.getOrDefault(false)
     }
     val reduceMotion = appReduceAnimation || systemAnimationsOff
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurMenu.collectAsStateWithLifecycle()
 
     val progress = remember { Animatable(0f) }
     LaunchedEffect(open) {
         if (open) {
             progress.animateTo(
                 1f,
+                // Ordinary lightweight menu motion, no fluid spring lift.
                 if (reduceMotion) {
                     tween(durationMillis = 140, easing = LinearEasing)
                 } else {
-                    spring(dampingRatio = 0.72f, stiffness = 420f)
+                    tween(durationMillis = 180, easing = FastOutSlowInEasing)
                 },
             )
         } else {
             progress.animateTo(
                 0f,
-                tween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
+                tween(durationMillis = if (reduceMotion) 110 else 180, easing = FastOutSlowInEasing),
             )
             last = null
         }
@@ -125,7 +123,8 @@ fun <T : Any> HeldContextMenu(
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    val plate = (if (dark) Color.Black else Color.White).copy(alpha = if (reduceDynamicBlur) 0.85f else 0.5f)
+    // Reduced dynamic blur means a static opaque plate, not see-through.
+    val plate = (if (dark) Color.Black else Color.White).copy(alpha = if (reduceDynamicBlur) 1f else 0.85f)
     val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
     val scrimColor = when {
         reduceDynamicBlur && dark -> Color.Black.copy(alpha = 0.62f)
@@ -151,18 +150,6 @@ fun <T : Any> HeldContextMenu(
             Spacer(
                 Modifier
                     .fillMaxSize()
-                    .then(
-                        if (reduceDynamicBlur) {
-                            Modifier
-                        } else {
-                            Modifier.optimizedHazeEffect(
-                                state = hazeState,
-                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
-                            ) {
-                                alpha = backdropAlpha()
-                            }
-                        },
-                    )
                     .graphicsLayer { alpha = backdropAlpha() }
                     .background(scrimColor)
                     .clickable(
@@ -177,6 +164,16 @@ fun <T : Any> HeldContextMenu(
                     .then(if (reduceMotion) Modifier else Modifier.shadow(20.dp, cardShape, clip = false))
                     .pointerInput(Unit) {}
                     .clip(cardShape)
+                    .then(
+                        if (reduceDynamicBlur) {
+                            Modifier
+                        } else {
+                            Modifier.optimizedHazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
+                            )
+                        },
+                    )
                     .background(plate)
                     .border(0.5.dp, hairline, cardShape)
                     .then(
@@ -203,6 +200,17 @@ fun <T : Any> HeldContextMenu(
             Column(
                 Modifier
                     .pointerInput(Unit) {}
+                    .clip(cardShape)
+                    .then(
+                        if (reduceDynamicBlur) {
+                            Modifier
+                        } else {
+                            Modifier.optimizedHazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
+                            )
+                        },
+                    )
                     .iosMenuPanel(fillOverride = plate, rimOverride = hairline)
                     .padding(vertical = 8.dp),
             ) {

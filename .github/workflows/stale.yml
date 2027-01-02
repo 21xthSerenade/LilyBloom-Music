@@ -1,0 +1,52 @@
+name: Stale
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    name: Mark inactive issues and pull requests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for inactive issues and pull requests
+        uses: actions/stale@v11
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          operations-per-run: 50
+          remove-stale-when-updated: true
+          exempt-draft-pr: true
+
+          days-before-issue-stale: 90
+          days-before-issue-close: 30
+          stale-issue-label: stale
+          exempt-issue-labels: pinned,security,bug,help wanted,good first issue
+          stale-issue-message: >-
+            This issue has been inactive for 90 days, so it has been marked as stale.
+            If the problem still happens in the latest version of LilyBloom Music,
+            please leave a comment with your current app version and any new details.
+            Commenting will remove the stale label and keep the issue open.
+            If there is no response within the next 30 days, the issue will be closed.
+            A closed issue can always be reopened if the problem comes back.
+          close-issue-message: >-
+            This issue has been closed because there was no response after it was
+            marked as stale. Thank you for reporting it.
+            If the problem still happens in the latest version, please comment here
+            or open a new issue with your app version, Android version, device model,
+            and steps to reproduce the problem.
+
+          days-before-pr-stale: 90
+          days-before-pr-close: -1
+          stale-pr-label: stale
+          exempt-pr-labels: pinned,security,bug
+          stale-pr-message: >-
+            This pull request has been inactive for 90 days, so it has been marked as stale.
+            Pull requests are not closed automatically in this repository.
+            If you still plan to continue this work, please leave a comment or push an update,
+            and the stale label will be removed.
+            If the change is no longer needed, you are welcome to close the pull request yourself.

@@ -1,11 +1,15 @@
 # LilyBloom Music — Listen Together
 
 The party server behind **Listen together**: create a six-character code, share
-it, and up to five signed-in devices listen to the same thing at the same time.
-Anyone in the party can control the music.
+it, and signed-in devices listen to the same thing at the same time in an
+room with group chat. Anyone in the party can control the music
+unless the host locks playback control.
 
-Go + a WebSocket per device, no database, deployed as a single Render web
-service.
+Two interchangeable implementations of the same wire protocol: the Go
+server in this directory for self-hosting or a VPS, and the Cloudflare
+Workers + Durable Objects port in `cloudflare/` that LilyBloom ships as its
+default server. One party room is one Durable Object; chat history lives with
+the room and ends with it.
 
 ```bash
 go run .
@@ -70,9 +74,15 @@ towards a straggler on a bad connection.
 
 ## Identity, and what it is worth
 
-Creating or joining requires `userId`, `deviceId` and `displayName`, which the
-app takes from the signed-in Google/YouTube profile. That is what puts real
-names and avatars in the member list on every device.
+Creating or joining requires `userId`, `deviceId` and `displayName`. The app
+sends the custom LilyBloom name when one is set, plus the compressed custom
+profile picture as `avatarDataUrl` and the Google/YouTube picture as
+`avatarUrl` fallback. The Cloudflare Worker validates the JPEG (at most
+32 KiB and 256×256), stores its bytes separately in the room Durable Object,
+and exposes it only through an unguessable per-member room URL. Bytes are
+deleted when the member leaves, is kicked, or the party expires; chat then
+falls back to the external picture or an initial. Older servers ignore
+`avatarDataUrl` and keep showing the `avatarUrl` fallback.
 
 **The server cannot verify that claim**, and is written on the assumption it
 never will: it holds no Google credential, and an Innertube round trip per join
@@ -87,11 +97,13 @@ verify it there. Nothing above that function would need to move.
 
 ## Capacity and lifecycle
 
-- **Five devices** (`JAM_MAX_MEMBERS`), counted per device rather than per
-  account — the same person on a phone and a tablet is two streams.
-- **Rejoining reclaims a slot.** Reinstall, force-stop, a socket the grace
-  period outlived: all come back through the same path, so a party of five does
-  not fill with ghosts of the same five devices.
+- **No member limit.** `maxMembers` remains on the wire for older clients and
+  is always `0`, which means unlimited. Older create requests carrying a party
+  size are accepted and normalized to `0`; the legacy `setMaxMembers` control
+  is a successful no-op and cannot restore a limit.
+- **Rejoining reclaims the same member.** Reinstall, force-stop, a socket the
+  grace period outlived: all come back through the same path, so reconnects do
+  not duplicate a device in the room.
 - **A dropped socket is not a departure.** The membership survives
   `JAM_DISCONNECT_GRACE_MS` (default 45 s), which is what makes a tunnel or a
   screen-off invisible to everyone else.
@@ -115,8 +127,10 @@ matching Kotlin's naming keeps `@SerialName` off every field.
 |---|---|
 | `GET /healthz` | Render's health check. |
 | `GET /api/time` | `{"serverMs":…}` — a clock sample before the socket exists. |
-| `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |
-| `POST /api/parties/{code}/join` | Same body. `404` unknown code, `409` full, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
+| `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`, `avatarDataUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |
+| `POST /api/parties/{code}/join` | Same body. Avatar-bearing joins are rate-limited per IP. `404` unknown code, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
+| `POST /api/parties/{code}/avatar` | Sync current `displayName`, `avatarUrl?`, and `avatarDataUrl?` after reconnect or a profile change. Needs the bearer token. Identical avatar bytes are a no-op; changed uploads are interval- and count-limited. |
+| `GET /api/parties/{code}/avatar/{memberId}?v={token}` | Room custom avatar JPEG. The unguessable token is part of the member/chat `avatarUrl`; wrong tokens and removed members return `404`. |
 | `GET /api/parties/{code}` | Full snapshot. Needs `Authorization: Bearer <token>`. |
 | `POST /api/parties/{code}/leave` | Give up the slot. Needs the bearer token. |
 
@@ -150,7 +164,24 @@ Client → server:
 {"type": "control", "action": "next"}
 {"type": "control", "action": "previous"}
 {"type": "control", "action": "setHostOnlyControl", "enabled": true}   // host only
+{"type": "chat", "action": "send", "clientId": "…", "text": "hello", "replyToId": "…"}
+{"type": "chat", "action": "delete", "messageId": "…"}
+{"type": "chat", "action": "pin", "messageId": "…", "pinned": true}            // host only
+{"type": "chat", "action": "react", "messageId": "…", "emoji": "❤️"}
+{"type": "chat", "action": "typing"}
+{"type": "chat", "action": "mute", "memberId": "…", "muted": true}       // host only
 ```
+
+Chat lives for the life of the room. The latest `JAM_CHAT_HISTORY_LIMIT`
+messages (default 300) travel in the party snapshot as `chatMessages`, so join
+and reconnect catch up without a separate history request. Sending is deduped
+by member plus `clientId`; the sender or host may delete a message; reactions
+toggle per member; typing is broadcast with an expiry and is not stored; the
+host may pin one message (shown as `pinnedMessageId` in the snapshot and on
+`pinned` chat frames; deleting it unpins it) and mute a member's chat
+without removing them or changing playback
+control. Chat has its own per-member rate limit
+(`JAM_CHAT_RATE_PER_SECOND`, default 5).
 
 `setMaxMembers`, `kick` and `setHostOnlyControl` are host-only and answer
 `403 host_only` to anybody else. While `hostOnlyControl` is on, so is every
@@ -187,7 +218,10 @@ Server → client:
 {"type": "pong",    "clientMs": …, "serverMs": …}
 {"type": "state",   "playback": {…}, "serverMs": …}
 {"type": "queue",   "queue": {"seq": 3, "index": 1, "items": [{…}]}, "serverMs": …}
-{"type": "members", "members": [{…}], "maxMembers": 5, "serverMs": …}
+{"type": "members", "members": [{…}], "maxMembers": 0, "serverMs": …}
+{"type": "chat", "message": {"id": "…", "clientId": "…", "memberId": "…", "displayName": "…", "text": "hello", "atMs": …, "deleted": false, "reactions": {}}, "serverMs": …}
+{"type": "chat", "action": "pinned", "pinnedMessageId": "…", "serverMs": …}
+{"type": "chat", "action": "typing", "memberId": "…", "displayName": "…", "expiresAtMs": …, "serverMs": …}
 {"type": "error",   "error": "rate_limited", "message": "…"}
 {"type": "bye",     "reason": "left"}
 ```
@@ -244,7 +278,42 @@ To keep memory, bandwidth, and latency strictly bounded:
   entirely such tracks succeeds without changing the queue. Hand-queued tracks
   are never filtered.
 
-## Deploying to Oracle Cloud (Always Free)
+## Deploying to Cloudflare Workers
+
+The default LilyBloom server is the Worker in `cloudflare/`, deployed as
+`lilybloom-party` on the project's Cloudflare account:
+
+```bash
+cd cloudflare
+node --test worker.test.mjs
+```
+
+`wrangler.jsonc` binds one `PartyRoom` Durable Object per party code and one
+`Registry` object for create rate limits, the party ceiling, and presence
+counts. Both classes are SQLite-backed, which is what the Workers Free plan
+supports. WebSockets use the hibernation API, and a five-second alarm restates
+playback state and sweeps expired members while a room is alive.
+
+The official deployment sets `PARTY_MAX_MEMBERS=30` in `wrangler.jsonc`, so
+each room on LilyBloom's Cloudflare server holds at most 30 members. A
+self-hosted copy that leaves `PARTY_MAX_MEMBERS` unset has no per-room member
+limit; its operator may set any positive value to impose a different cap.
+
+To run the same Worker on your own Cloudflare account, start from
+`cloudflare/wrangler.self-host.example.jsonc` instead of the official
+`wrangler.jsonc`: copy it to `wrangler.jsonc` in your checkout, deploy once
+with `npx wrangler deploy`, then set `JAM_PUBLIC_ORIGIN` to the exact
+`workers.dev` URL Wrangler printed (or to your custom domain) and deploy
+again. That URL is the address to paste into LilyBloom under **Use your own
+server**. The example intentionally omits `PARTY_MAX_MEMBERS`, so rooms are
+unlimited unless you add a positive value of your own.
+
+The Go server below remains the self-hosting path and is likewise unlimited
+per room. Moving between Cloudflare, Render, Oracle, or a VPS only changes the
+server address the app points at; rooms and chat history are in-memory room
+state and do not migrate.
+
+## Deploying to a VPS or Oracle Cloud
 
 This is what runs `https://api.lilybloom.kushagrasingh.in`: one Always Free
 `VM.Standard.E2.1.Micro` (1 OCPU, 1 GB) on Ubuntu 24.04 in ap-mumbai-1, with
@@ -269,6 +338,13 @@ Caddy in front for HTTPS and WebSockets. Files are in `deploy/`.
    opens 80/443 in the VM's own iptables. Oracle's Ubuntu images carry a REJECT
    rule besides the security list, so both have to be opened. Re-run the same
    command to deploy a new build.
+
+The same setup works on an ordinary Ubuntu/Debian VPS: point the domain's
+`A` record at the VPS public IPv4 address, open TCP 80 and 443 in the
+provider firewall, copy `backend/` to the VPS, and run the install command
+with your domain. Caddy obtains the HTTPS certificate and proxies WebSockets
+to the Go server on port 8000. The address to paste into LilyBloom under
+**Use your own server** is then `https://<domain>`.
 
 Check it with `curl https://<domain>/healthz`. Logs are in
 `journalctl -u lilybloom-jam` and `journalctl -u caddy`.
@@ -319,7 +395,6 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 
 | Variable | Default | |
 |---|---|---|
-| `JAM_MAX_MEMBERS` | `5` | Devices per party. |
 | `JAM_STATE_HEARTBEAT_MS` | `5000` | How often the truth is re-stated. |
 | `JAM_PLAY_LEAD_MS` | `350` | How far ahead a resume is scheduled. |
 | `JAM_MAX_UPCOMING_QUEUE` | `25` | Maximum upcoming tracks in shared queue. |
@@ -329,7 +404,9 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_PARTY_MAX_AGE_MS` | `43200000` | Hard ceiling on a party's life. |
 | `JAM_CONTROL_RATE_PER_SECOND` | `25` | Per-member control ceiling. |
 | `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member WebSocket frame ceiling, including ping and sync frames. |
-| `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
+| `JAM_CHAT_RATE_PER_SECOND` | `5` | Per-member chat send ceiling, separate from playback controls. |
+| `JAM_CHAT_HISTORY_LIMIT` | `300` | Latest room-chat messages retained in memory and sent in snapshots. |
+| `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. This bounds server resources; it is not a per-room member limit. |
 | `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
 | `JAM_REQUEST_MAX_BYTES` | `16384` | Maximum REST request size. |
@@ -351,5 +428,5 @@ party/party.go        Party, Member, PlaybackState — the sync rule, in-memory 
 protocol/protocol.go  Action and frame-type names
 main.go               REST routes, the socket loop, the heartbeat ticker
 main_test.go          REST endpoints and WebSocket integration tests
-party/party_test.go   Capacity limits, queue limits, delta moves, step
+party/party_test.go   Unlimited rooms, chat, queue limits, delta moves, step
 ```

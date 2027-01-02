@@ -1,0 +1,61 @@
+name: APK Fast
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature]
+    paths:
+      - '.github/workflows/apk-fast.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+      - name: Decode release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.LILYTUNES_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > release.keystore; fi
+      - name: Write keystore.properties
+        env:
+          STORE_PASSWORD: ${{ secrets.LILYTUNES_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.LILYTUNES_KEY_PASSWORD }}
+        run: |
+          if [ -f release.keystore ]; then
+            printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=lilytunes\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_PASSWORD" > keystore.properties
+          fi
+      - name: Install Android SDK 37.1
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0"
+      - name: Assemble arm64 release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease -x lintVitalProdRelease --stacktrace
+          mkdir -p out
+          APK=$(find app/build/outputs/apk -name '*arm64-v8a*.apk' | head -n 1)
+          test -n "$APK"
+          cp "$APK" "out/LilyBloom-Music-${GITHUB_SHA::9}-arm64.apk"
+          TVAPK=$(find tv/build/outputs/apk -name '*universal*.apk' | head -n 1)
+          test -n "$TVAPK"
+          cp "$TVAPK" "out/LilyBloom-TV-${GITHUB_SHA::9}.apk"
+          WEARAPK=$(find wearos/build/outputs/apk -name '*.apk' | head -n 1)
+          test -n "$WEARAPK"
+          cp "$WEARAPK" "out/LilyBloom-Wear-${GITHUB_SHA::9}.apk"
+          ls -lh out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LilyBloom-Music-fast-${{ github.sha }}
+          path: out/*.apk
+          retention-days: 14

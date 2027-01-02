@@ -1,72 +1,15 @@
 package com.lilybloom.music.ui.replay
 
 import android.content.Context
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.lilybloom.music.data.stats.ArtistFacts
-import com.lilybloom.music.data.stats.ListeningStats
+import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.stats.ReplayPeriod
 import com.lilybloom.music.data.stats.ReplaySummary
 import com.lilybloom.music.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-/** The Replay's state: which stretch of listening is being shown, and the numbers for it. */
-class ReplayState(
-    val period: ReplayPeriod,
-    val summary: ReplaySummary?,
-    val loading: Boolean,
-    /** `MM/YY` of the first month this device recorded anything, for the card. */
-    val memberSince: String?,
-)
-
-@Composable
-fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (ReplayPeriod) -> Unit> {
-    var picked by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
-    LaunchedEffect(pageOpen) { if (!pageOpen) picked = ReplayPeriod.ALL_TIME }
-    val period = if (pageOpen) picked else ReplayPeriod.ALL_TIME
-    var summary by remember { mutableStateOf<ReplaySummary?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var memberSince by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
-        memberSince = withContext(Dispatchers.IO) {
-            ListeningStats.allMonths().firstOrNull()?.let {
-                "%02d/%02d".format(Locale.ROOT, it.monthValue, it.year % 100)
-            }
-        }
-    }
-    LaunchedEffect(period, active) {
-        if (!active) return@LaunchedEffect
-        loading = summary == null
-        summary = ListeningStats.summary(period)
-        loading = false
-
-        merge(ArtistFacts.revision.drop(1), ListeningStats.peerRevision.drop(1)).collectLatest {
-            delay(SETTLE_MILLIS)
-            summary = ListeningStats.summary(period)
-        }
-    }
-    val shown = summary?.takeIf { pageOpen || it.period == period }
-    return ReplayState(period, shown, loading || (summary != null && shown == null), memberSince) to
-        { next: ReplayPeriod -> picked = next }
-}
-
-/** How long a burst of artist lookups is allowed to settle before a rebuild. */
-private const val SETTLE_MILLIS = 1_200L
 
 /** One run of a card's headline, and whether it is the emphasised part. */
 data class HeadlineRun(val text: String, val bold: Boolean)
@@ -76,13 +19,7 @@ private fun runs(vararg parts: Pair<String, Boolean>): List<HeadlineRun> =
 
 /** The sentence at the top of [page]. */
 fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<HeadlineRun> = when (page) {
-    ReplayStoryPage.INTRO -> runs(
-        context.getString(R.string.replay_intro_start) to false,
-        " " to false,
-        "Replay" to true,
-        " " to false,
-        context.getString(R.string.replay_intro_end) to false,
-    )
+    ReplayStoryPage.INTRO -> introRuns(context)
     ReplayStoryPage.MINUTES -> runs(
         context.getString(R.string.replay_minutes_start) to false,
         " " to false,
@@ -135,9 +72,56 @@ fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<H
     ReplayStoryPage.SUMMARY -> runs(
         context.getString(R.string.replay_summary_start) to false,
         " " to false,
-        if (period == ReplayPeriod.THIS_WEEK) context.getString(R.string.replay_summary_end_week) to true else label to true,
-        if (period == ReplayPeriod.THIS_WEEK) " in music." to false else " in music." to false,
+        if (period == ReplayPeriod.THIS_WEEK) context.getString(R.string.replay_summary_end_week) to true else localizedLabel(context) to true,
+        context.getString(R.string.replay_summary_end) to false,
     )
+}
+
+/** The intro sentence with "Replay" said once. */
+private fun introRuns(context: Context): List<HeadlineRun> {
+    val start = context.getString(R.string.replay_intro_start)
+    val end = context.getString(R.string.replay_intro_end)
+    val word = Regex("""(?i)\breplay\b""")
+    val startHasWord = word.containsMatchIn(start)
+    val endHasWord = word.containsMatchIn(end)
+    if (!startHasWord && !endHasWord) {
+        return runs(start to false, " " to false, "Replay" to true, " " to false, end to false)
+    }
+    val cleanStart = if (startHasWord) {
+        start.replace(word, " ").replace(Regex("""\s+"""), " ")
+    } else {
+        start
+    }
+    val cleanEnd = if (endHasWord) {
+        end.replace(word, " ").replace(Regex("""\s+"""), " ")
+    } else {
+        end
+    }
+    return buildList {
+        if (cleanStart.isNotBlank()) {
+            add(HeadlineRun(cleanStart.trimEnd() + " ", bold = false))
+        }
+        add(HeadlineRun("Replay", bold = true))
+        if (cleanEnd.isNotBlank()) {
+            val suffix = cleanEnd.trimStart()
+            add(HeadlineRun(if (suffix.firstOrNull()?.isLetterOrDigit() == true) " $suffix" else suffix, bold = false))
+        }
+    }
+}
+
+/** The song that soundtracks and captions [page], rotating through the top songs. */
+fun ReplaySummary.storySong(page: ReplayStoryPage): Song? {
+    if (songs.isEmpty()) return null
+    val preferred = when (page) {
+        ReplayStoryPage.ARTISTS -> artists.firstOrNull()?.title?.let { artist ->
+            songs.firstOrNull { it.song.artist.equals(artist, ignoreCase = true) }?.song
+        }
+        ReplayStoryPage.ALBUMS -> albums.firstOrNull()?.title?.let { album ->
+            songs.firstOrNull { it.song.albumName.equals(album, ignoreCase = true) }?.song
+        }
+        else -> null
+    }
+    return preferred ?: songs[page.ordinal % songs.size].song
 }
 
 fun ReplayPeriod.localizedChip(context: Context): String = when (this) {
@@ -156,7 +140,7 @@ fun ReplayPeriod.localizedTab(context: Context): String = when (this) {
 }
 
 fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
-    ReplayPeriod.THIS_WEEK -> "This week"
+    ReplayPeriod.THIS_WEEK -> context.getString(R.string.replay_this_week)
     ReplayPeriod.THIS_MONTH -> DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
         .format(LocalDate.now())
         .replaceFirstChar { it.titlecase(Locale.getDefault()) }
@@ -247,18 +231,41 @@ data class ReplayRow(
     val plays: Int,
 )
 
-fun ReplaySummary.songRows(limit: Int): List<ReplayRow> =
-    songs.take(limit).mapIndexed { index, entry ->
-        ReplayRow(
-            key = entry.song.videoId,
-            rank = index + 1,
-            title = entry.song.title,
-            subtitle = entry.song.artist.takeIf { it.isNotBlank() },
-            artworkUrl = entry.song.thumbnailUrl,
-            ms = entry.ms,
-            plays = entry.plays,
-        )
+fun ReplaySummary.songRows(limit: Int): List<ReplayRow> {
+    fun identity(title: String, artist: String): String {
+        val cleanTitle = title.lowercase(Locale.ROOT)
+            .replace(Regex("\\b(official|music|video|audio|lyric|visualizer|mv)\\b"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+        val cleanArtist = artist.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+        return "$cleanTitle|$cleanArtist"
     }
+    return songs
+        .groupBy { identity(it.song.title, it.song.artist) }
+        .values
+        .map { entries ->
+            val first = entries.first()
+            first.copy(
+                ms = entries.sumOf { it.ms },
+                plays = entries.sumOf { it.plays },
+            )
+        }
+        .sortedByDescending { it.ms }
+        .take(limit)
+        .mapIndexed { index, entry ->
+            ReplayRow(
+                key = entry.song.videoId,
+                rank = index + 1,
+                title = entry.song.title,
+                subtitle = entry.song.artist.takeIf { it.isNotBlank() },
+                artworkUrl = entry.song.thumbnailUrl,
+                ms = entry.ms,
+                plays = entry.plays,
+            )
+        }
+}
 
 fun ReplaySummary.artistRows(limit: Int): List<ReplayRow> =
     artists.take(limit).mapIndexed { index, entry ->
@@ -288,17 +295,20 @@ fun ReplaySummary.albumRows(limit: Int): List<ReplayRow> =
 
 /** Genres, with the artwork deliberately dropped. */
 fun ReplaySummary.genreRows(limit: Int): List<ReplayRow> =
-    genres.take(limit).mapIndexed { index, entry ->
-        ReplayRow(
-            key = entry.title,
-            rank = index + 1,
-            title = entry.title,
-            subtitle = null,
-            artworkUrl = null,
-            ms = entry.ms,
-            plays = entry.plays,
-        )
-    }
+    genres.filter { it.title.isNotBlank() }
+        .distinctBy { it.title.lowercase(Locale.ROOT) }
+        .take(limit.coerceAtLeast(0))
+        .mapIndexed { index, entry ->
+            ReplayRow(
+                key = entry.title,
+                rank = index + 1,
+                title = entry.title,
+                subtitle = null,
+                artworkUrl = null,
+                ms = entry.ms,
+                plays = entry.plays,
+            )
+        }
 
 /** One of the Replay headline cards shown on Library and inside Replay. */
 data class ReplayHeroCard(

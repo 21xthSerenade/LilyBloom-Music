@@ -42,7 +42,6 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.spotify.SpotifyImportTrack
 import com.lilybloom.music.data.spotify.SpotifyImporter
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -59,7 +58,6 @@ private val IMPORT_LANGUAGES = listOf(
 )
 
 /** Paste a Spotify playlist link, match its songs on YouTube Music, keep the result. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun SpotifyImportAlert(
     hazeState: HazeState,

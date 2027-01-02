@@ -1,6 +1,5 @@
 package com.lilybloom.music.playback
 
-import kotlin.random.Random
 
 /** Number of CONTEXT tracks to expose ahead of the currently playing track. */
 const val WINDOW_AHEAD = 25
@@ -48,18 +47,18 @@ class QueueWindow(
         require(canonicalSize >= 0) { "canonicalSize must be non-negative" }
     }
 
-    private var canonicalCount = canonicalSize
-    private var seed = shuffleSeed
-    private var logicalOrder: IntArray = IntArray(canonicalSize) { it }
-    private var inversePositions: IntArray = IntArray(canonicalSize) { it }
-    private var logicalCursor: Int = -1
-    private var currentIndex: Int? = null
-    private var shuffled: Boolean = false
-    private var activeCycleId: Long = 0L
-    private val consumed = LinkedHashSet<Int>()
-    private var lastCycleFinal: Int? = null
-    private val plannedCycles = LinkedHashMap<Long, IntArray>()
-    private val excludedEntries = LinkedHashSet<QueueWindowEntry>()
+    internal var canonicalCount = canonicalSize
+    internal var seed = shuffleSeed
+    internal var logicalOrder: IntArray = IntArray(canonicalSize) { it }
+    internal var inversePositions: IntArray = IntArray(canonicalSize) { it }
+    internal var logicalCursor: Int = -1
+    internal var currentIndex: Int? = null
+    internal var shuffled: Boolean = false
+    internal var activeCycleId: Long = 0L
+    internal val consumed = LinkedHashSet<Int>()
+    internal var lastCycleFinal: Int? = null
+    internal val plannedCycles = LinkedHashMap<Long, IntArray>()
+    internal val excludedEntries = LinkedHashSet<QueueWindowEntry>()
 
     /** Number of canonical tracks currently registered. */
     val canonicalSize: Int
@@ -454,119 +453,6 @@ class QueueWindow(
         },
         excludedEntries = excludedEntries.toList(),
     )
-
-    private fun moveWithinCycle(position: Int): QueueWindowEntry {
-        check(position in logicalOrder.indices) { "logical position $position is outside the active order" }
-        val previousBoundaryFinal = boundaryFinal()
-        if (shuffled && position > logicalCursor) {
-            for (skipped in (logicalCursor + 1)..position) consumed += logicalOrder[skipped]
-        }
-        logicalCursor = position
-        currentIndex = logicalOrder[position]
-        consumed += logicalOrder[position]
-        if (boundaryFinal() != previousBoundaryFinal) plannedCycles.clear()
-        return QueueWindowEntry(logicalOrder[position], activeCycleId)
-    }
-
-    private fun transitionToNextCycle(): QueueWindowEntry {
-        val nextCycle = followingCycleId(activeCycleId)
-        val nextOrder = plannedOrder(nextCycle)
-        selectPlannedCycle(nextCycle, nextOrder, 0)
-        return current!!
-    }
-
-    private fun selectPlannedCycle(cycle: Long, permutation: IntArray, position: Int) {
-        lastCycleFinal = currentIndex
-        activeCycleId = cycle
-        excludedEntries.removeAll { it.cycleId < cycle }
-        logicalOrder = permutation
-        plannedCycles.remove(cycle)
-        rebuildInverse()
-        logicalCursor = position
-        currentIndex = logicalOrder[position]
-        consumed.clear()
-        for (consumedPosition in 0..position) consumed += logicalOrder[consumedPosition]
-    }
-
-    private fun plannedOrder(cycle: Long): IntArray {
-        plannedCycles[cycle]?.let { return it }
-        val previousCycle = cycle - 1L
-        val previousFinal = if (previousCycle == activeCycleId) {
-            boundaryFinal()
-        } else {
-            plannedOrder(previousCycle).lastOrNull()
-        }
-        return orderForCycle(cycle, previousFinal).also { plannedCycles[cycle] = it }
-    }
-
-    private fun boundaryFinal(): Int? {
-        for (position in logicalOrder.lastIndex downTo (logicalCursor + 1)) {
-            val canonical = logicalOrder[position]
-            if (!shuffled || canonical !in consumed) return canonical
-        }
-        return currentIndex
-    }
-
-    private fun followingCycleId(cycle: Long): Long {
-        check(cycle < Long.MAX_VALUE) { "cycleId exhausted" }
-        return cycle + 1L
-    }
-
-    private fun freshOrder(firstNew: Int, cycle: Long): IntArray {
-        val fresh = (firstNew until canonicalCount).toList()
-        return if (shuffled && currentIndex != null) {
-            fresh.shuffled(Random(seedForExtension(cycle, firstNew))).toIntArray()
-        } else {
-            fresh.toIntArray()
-        }
-    }
-
-    private fun shuffledOrderAnchoredAt(anchor: Int, cycle: Long): IntArray {
-        val rest = (0 until canonicalCount).filter { it != anchor }
-            .shuffled(Random(seedForCycle(cycle)))
-        return (listOf(anchor) + rest).toIntArray()
-    }
-
-    private fun orderForCycle(cycle: Long, previousFinal: Int?): IntArray {
-        if (!shuffled) return IntArray(canonicalCount) { it }
-
-        val result = (0 until canonicalCount).toMutableList()
-        result.shuffle(Random(seedForCycle(cycle)))
-        if (canonicalCount >= 2 && previousFinal != null && result.firstOrNull() == previousFinal) {
-            val swapWith = result.indexOfFirst { it != previousFinal }
-            if (swapWith >= 0) {
-                val first = result[0]
-                result[0] = result[swapWith]
-                result[swapWith] = first
-            }
-        }
-        return result.toIntArray()
-    }
-
-    private fun seedForCycle(cycle: Long): Long =
-        seed xor (cycle * -7046029254386353131L)
-
-    private fun seedForExtension(cycle: Long, firstNew: Int): Long =
-        seed xor (cycle * -3335678366873096957L) xor canonicalCount.toLong() xor
-            (firstNew.toLong() shl 32)
-
-    private fun rebuildInverse() {
-        inversePositions = IntArray(canonicalCount) { -1 }
-        validatePermutation(logicalOrder)
-        logicalOrder.forEachIndexed { position, canonical -> inversePositions[canonical] = position }
-    }
-
-    private fun validatePermutation(permutation: IntArray) {
-        require(permutation.size == canonicalCount) {
-            "logical order size ${permutation.size} does not match canonical size $canonicalCount"
-        }
-        val seen = BooleanArray(canonicalCount)
-        permutation.forEach { canonical ->
-            require(canonical in 0 until canonicalCount) { "invalid canonical index $canonical" }
-            require(!seen[canonical]) { "logical order contains duplicate canonical index $canonical" }
-            seen[canonical] = true
-        }
-    }
 }
 
 private const val DEFAULT_SHUFFLE_SEED: Long = 0x4D59535155455545L

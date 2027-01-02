@@ -86,7 +86,7 @@
     </string-array>
     <string name="lyrics_not_available">Låttext inte tillgänglig</string>
     <string name="lyrics_offset">Textförskjutning</string>
-    <string name="lyrics_offset_description">Positiva värden visar låttexten senare</string>
+    <string name="lyrics_offset_description">Positiva värden visar låttexten tidigare</string>
     <string name="lyrics_offset_reset">Återställ</string>
     <string name="lyrics_provider_current">Nuvarande leverantör</string>
     <string name="lyrics_provider_fetching">Hämtar låttext…</string>
@@ -162,9 +162,6 @@
     <string name="this_phone">Den här telefonen</string>
     <string name="albums">Album</string>
     <string name="artists">Artister</string>
-    <string name="card_plays_format">%1$s spelningar</string>
-    <string name="card_songs_format">%1$s låtar</string>
-    <string name="card_views_format">%1$s visningar</string>
     <string name="clear_search">Rensa sökning</string>
     <string name="downloaded">Nedladdad</string>
     <string name="explore">Utforska</string>
@@ -201,6 +198,7 @@
     <string name="shelf_charts">Topplistor</string>
     <string name="shelf_concerts">Konserter</string>
     <string name="shelf_featured_playlists_for_you">Utvalda spellistor för dig</string>
+    <string name="home_featured">Utvalt</string>
     <string name="shelf_for_you">För dig</string>
     <string name="shelf_forgotten_favorites">Bortglömda favoriter</string>
     <string name="shelf_from_the_community">Från communityn</string>
@@ -354,4 +352,68 @@
     <string name="lyric_motion_beat_shake">Beatsakning</string>
     <string name="lyric_motion_split_letters">Delade bokstäver</string>
     <string name="lyric_motion_code_editor">Kodredigerare</string>
+    <string name="lyric_motion_save">Spara</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">Indonesisk pop</string>
+    <string name="category_recap">Sammanfattning</string>
+    <string name="category_gaming">Spel</string>
+    <string name="category_party">Fest</string>
+    <string name="category_blues">Blues</string>
+    <string name="category_dangdut">Dangdut</string>
+    <string name="category_decades">Årtionden</string>
+    <string name="category_indonesian_rock">Indonesisk rock</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">Pop</string>
+    <string name="category_reggae_caribbean">Reggae &amp; Karibien</string>
+    <string name="category_thai">Thailändskt</string>
+    <string name="category_country_americana">Country &amp; Americana</string>
+    <string name="shelf_forever_favorites">Favoriter för alltid!</string>
+    <string name="search_videos">Videor</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s låt</item>
+        <item quantity="other">%1$s låtar</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s spelning</item>
+        <item quantity="other">%1$s spelningar</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s visning</item>
+        <item quantity="other">%1$s visningar</item>
+    </plurals>
+    <string name="speed_dial_tile_description">Snabbval: %1$s</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">Blanda eller överlappa en låt med nästa</string>
+    <string name="sound_lyric_offset">Ljud &amp; låttextförskjutning</string>
+    <string name="sound_bit_perfect_continue">Fortsätt</string>
+    <string name="sound_bit_perfect_message">Ljudeffekter kan inte köras med bit-perfect-utgång. Bit-perfect pausas medan effekterna är på och återkommer automatiskt när allt är tillbaka till originalet. Din bit-perfect-inställning ändras inte.</string>
+    <string name="sound_bit_perfect_title">Pausa bit-perfect?</string>
+    <string name="sound_effects_active">Ljudeffekter på</string>
+    <string name="sound_effects_active_party">Ljudeffekter pausade i Lyssna tillsammans</string>
+    <string name="sound_effects_bit_perfect_paused">Ljudeffekter på · bit-perfect pausad</string>
+    <string name="sound_effects_reset">Återställ ljud</string>
+    <string name="sound_equalizer">Equalizer</string>
+    <string name="sound_octave">Oktav</string>
+    <string name="sound_octave_higher">Högre</string>
+    <string name="sound_octave_lower">Lägre</string>
+    <string name="sound_octave_original">Original</string>
+    <string name="sound_pitch">Tonhöjd</string>
+    <string name="sound_room">Rum</string>
+    <string name="sound_room_aula">Aula</string>
+    <string name="sound_room_bilik">Bilik</string>
+    <string name="sound_room_hening">Hening</string>
+    <string name="sound_room_kamar">Kamar</string>
+    <string name="sound_room_langit">Langit</string>
+    <string name="sound_speed">Hastighet</string>
+    <string name="sound_style">Ljudstil</string>
+    <string name="sound_style_acoustic">Akustisk</string>
+    <string name="sound_style_bass">Bas</string>
+    <string name="sound_style_bright">Ljus</string>
+    <string name="sound_style_original">Original</string>
+    <string name="sound_style_vocal">Sång</string>
+    <string name="sound_style_warm">Varm</string>
+    <string name="shelf_new_albums_singles">Nya album &amp; singlar</string>
 </resources>

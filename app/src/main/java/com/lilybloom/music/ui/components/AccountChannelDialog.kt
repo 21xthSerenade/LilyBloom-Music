@@ -43,13 +43,10 @@ import com.lilybloom.music.data.model.AccountChannel
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** Which channel to listen as — the Google account's own, or one of its brand channels. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AccountChannelDialog(
     channels: List<AccountChannel>,
@@ -61,7 +58,8 @@ fun AccountChannelDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
     Box(
@@ -80,13 +78,10 @@ fun AccountChannelDialog(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
-                        Modifier.hazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(
@@ -189,14 +184,14 @@ private fun ChannelRow(channel: AccountChannel, selected: Boolean, onClick: () -
                     .size(30.dp)
                     .clip(CircleShape)
                     .thumbnailBorder(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .artworkPulse(),
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .artworkPulse(),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

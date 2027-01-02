@@ -92,20 +92,23 @@ func TestValidateAvatarUrl(t *testing.T) {
 	}
 }
 
-func TestValidateMaxMembers(t *testing.T) {
-	for _, n := range []int{2, 5, 10} {
+func TestValidateMaxMembersNormalizesToUnlimited(t *testing.T) {
+	for _, n := range []int{0, 2, 5, 10, 100} {
 		req := validRequest()
-		req.MaxMembers = &n
+		value := n
+		req.MaxMembers = &value
 		if err := req.Validate(); err != nil {
 			t.Errorf("MaxMembers=%d rejected: %v", n, err)
 		}
-	}
-	for _, n := range []int{1, 11} {
-		req := validRequest()
-		req.MaxMembers = &n
-		if err := req.Validate(); err == nil {
-			t.Errorf("MaxMembers=%d accepted, want error", n)
+		if req.MaxMembers == nil || *req.MaxMembers != 0 {
+			t.Errorf("MaxMembers=%d normalized to %v, want 0 (unlimited)", n, req.MaxMembers)
 		}
+	}
+	req := validRequest()
+	negative := -1
+	req.MaxMembers = &negative
+	if err := req.Validate(); err == nil {
+		t.Errorf("negative MaxMembers accepted, want error")
 	}
 }
 

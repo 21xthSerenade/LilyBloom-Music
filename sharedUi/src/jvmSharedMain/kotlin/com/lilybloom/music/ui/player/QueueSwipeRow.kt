@@ -253,9 +253,8 @@ internal fun QueueSwipeRow(
             translationX = offset
             alpha = if (committing) arrival.value else 1f
         }) {
-            // Swipe availability is not row availability: disabled/prewarmed
-            // panes and another handle drag must not suppress baseline taps or
-            // menus. The original row still owns its locked-control semantics.
+            // Swipe availability is not row availability: disabled/prewarmed panes and
+            // another handle drag must not suppress baseline taps or menus.
             content(!dragging && !committing && !settling)
         }
     }

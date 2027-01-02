@@ -43,18 +43,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.lilybloom.music.data.model.HomeShelf
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.model.MoodGenre
 import com.lilybloom.music.data.model.MoodGenreSection
-import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.UiState
 import com.lilybloom.music.ui.components.MessageState
 import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.ui.components.PullToRefresh
 import com.lilybloom.music.ui.components.ShimmerBox
-import com.lilybloom.music.ui.components.feedSkeleton
 import com.lilybloom.music.data.model.CARD_ART_PX
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,7 +124,7 @@ fun ExploreScreen(
                         sections.forEach { (section, categories) ->
                             item(key = "explore-section:${section.title}") {
                                 Text(
-                                    text = section.title.uppercase(),
+                                    text = localizeRemoteLabel(section.title).uppercase(java.util.Locale.getDefault()),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -171,7 +168,7 @@ private fun MoodGenreEditorialRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = item.title,
+                text = localizeRemoteLabel(item.title),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontSize = 30.sp,
                     lineHeight = 34.sp,
@@ -240,7 +237,7 @@ fun MoodGenreSleeve(
                 .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .24f), .62f to Color.Transparent)),
         )
         Text(
-            text = item.title,
+            text = localizeRemoteLabel(item.title),
             style = titleStyle.copy(
                 shadow = Shadow(Color.Black.copy(alpha = .35f), offset = Offset(0f, 1f), blurRadius = 6f),
             ),
@@ -320,44 +317,6 @@ private fun ExploreSkeletonRows() {
                 )
                 Spacer(Modifier.width(16.dp))
                 ShimmerBox(Modifier.size(56.dp), RoundedCornerShape(16.dp))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MoodGenrePlaylistsScreen(
-    title: String,
-    state: UiState<List<HomeShelf>>,
-    listState: LazyListState,
-    onItemClick: (ShelfItem) -> Unit,
-    onRetry: () -> Unit,
-    contentPadding: PaddingValues,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(
-        state = listState,
-        contentPadding = contentPadding,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        item {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-            )
-        }
-        when (state) {
-            UiState.Loading -> feedSkeleton()
-            is UiState.Error -> item {
-                MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
-            }
-            is UiState.Success -> items(state.data, key = { it.title }) { shelf ->
-                Shelf(shelf = shelf, onItemClick = onItemClick)
             }
         }
     }

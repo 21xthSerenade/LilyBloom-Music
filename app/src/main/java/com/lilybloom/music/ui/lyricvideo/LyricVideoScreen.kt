@@ -49,20 +49,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.ALERT_CORNER
 import com.lilybloom.music.ui.components.ALERT_WIDTH
 import com.lilybloom.music.ui.components.AlertAction
 import com.lilybloom.music.ui.components.AlertRule
 import com.lilybloom.music.ui.components.SCRIM_COLOR
-import com.lilybloom.music.ui.components.optimizedHazeEffect
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.replay.loadBitmap
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.theme.effectiveDarkTheme
+import com.lilybloom.music.ui.theme.lilyGradientBackground
+import androidx.compose.foundation.isSystemInDarkTheme
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -95,7 +100,9 @@ internal fun LyricVideoScreen(
         placeholderCover = null
         coroutineScope {
             val coverJob = async {
-                song.thumbnailUrl?.let { loadLyricVideoCover(context, it) }
+                (song.audioArtworkAt(COVER_PX) ?: song.artworkAt(COVER_PX))?.let {
+                    loadLyricVideoCover(context, it)
+                }
             }
             val loadJob = async {
                 loadLyricVideo(
@@ -104,22 +111,29 @@ internal fun LyricVideoScreen(
                 )
             }
             launch {
-                placeholderCover = song.thumbnailUrl?.let {
+                placeholderCover = (song.audioArtworkAt(CARD_ART_PX) ?: song.artworkAt(CARD_ART_PX))?.let {
                     loadBitmap(context, it, CARD_ART_PX)
                 }
             }
             launch { cover = coverJob.await() }
             val result = loadJob.await()
-            fetchingSource = null
+            // The loading popup is the cover fetch window: the studio
+            // opens only once the sleeve is in, or it paints without one.
             cover = coverJob.await()
+            fetchingSource = null
             load = result
         }
     }
 
+    val reduceBlurAurora by AppSettings.reduceBlurAurora.collectAsStateWithLifecycle()
+    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .lilyGradientBackground(
+                darkTheme = effectiveDarkTheme(themeMode, isSystemInDarkTheme()),
+                animated = !reduceBlurAurora,
+            ),
     ) {
         val loaded = load as? LyricVideoLoad.Loaded
         val placeholder = cover ?: placeholderCover
@@ -244,7 +258,6 @@ internal fun LyricVideoSheet(
 }
 
 /** The wait, in the updater's own shape: a centred frosted card over a flat scrim. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun LyricVideoLoadingPopup(
     hazeState: HazeState,
@@ -254,7 +267,8 @@ private fun LyricVideoLoadingPopup(
     /** The lyrics source being asked, while the fetch is running. */
     source: String? = null,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceBlurPopup by AppSettings.reduceBlurPopup.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val shape = RoundedCornerShape(ALERT_CORNER)
     Box(
         modifier = Modifier
@@ -272,13 +286,16 @@ private fun LyricVideoLoadingPopup(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
-                    } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                    if (glassOn && !reduceBlurPopup) {
+                        // Own empty source: the popup sits inside the recorded
+                        // page, so sampling the page layer would cycle.
+                        Modifier.liquidGlass(
+                            shape,
+                            surface = com.lilybloom.music.ui.components.GlassSurface.POPUP,
+                            backdropOverride = com.styropyr0.prismal.sources.emptyGlassSource(),
                         )
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

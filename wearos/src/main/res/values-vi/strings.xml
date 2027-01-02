@@ -40,4 +40,16 @@
     <string name="update_channel">Bản cập nhật</string>
     <string name="update_ready">Bản cập nhật LilyBloom Music đã sẵn sàng</string>
     <string name="update_tap">Nhấn để cài đặt bản cập nhật từ điện thoại.</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">Chưa vào tiệc</string>
+    <string name="party_members">%1$d người đang nghe</string>
+    <string name="party_members_of">%1$d/%2$d người đang nghe</string>
+    <string name="party_host">Chủ phòng</string>
+    <string name="party_cohost">Đồng chủ phòng</string>
+    <string name="party_host_only">Chủ phòng điều khiển</string>
+    <string name="party_vote_skip">Bỏ phiếu bỏ qua</string>
+    <string name="party_vote_skip_count">Bỏ phiếu bỏ qua · %1$d</string>
+    <string name="party_leave">Rời tiệc</string>
+    <string name="party_leave_confirm">Chạm lại để rời</string>
+    <string name="party_react">Thả cảm xúc</string>
 </resources>

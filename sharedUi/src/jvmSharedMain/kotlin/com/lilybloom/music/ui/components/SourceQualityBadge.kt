@@ -23,7 +23,7 @@ import org.jetbrains.compose.resources.stringResource
 /** What a source row says it can be streamed at, in the player badge's terms. */
 enum class SourceQuality { DOLBY_ATMOS, HI_RES_LOSSLESS, LOSSLESS, HIGH_QUALITY }
 
-fun Song.sourceQualityBadge(): SourceQuality? = when (sourceQuality?.uppercase()) {
+fun Song.sourceQualityBadge(): SourceQuality? = when (sourceQuality?.uppercase(java.util.Locale.ROOT)) {
     "DOLBY" -> SourceQuality.DOLBY_ATMOS
     "HI-RES", "HIRES" -> SourceQuality.HI_RES_LOSSLESS
     "LOSSLESS", "FLAC", "ALAC", "WAV" ->

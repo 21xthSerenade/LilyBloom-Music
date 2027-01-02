@@ -1,14 +1,5 @@
 // BotGuard and WebPO tokens, ported from googlevideo's sabr-shaka-example
 // (src/BotguardService.ts) and Kira, https://github.com/LuanRT, MIT License.
-//
-// BotGuard runs in the page because the user's real browser is where it
-// expects to run (prompt §5.1). Create is a plain fetch: www.youtube.com/api/jnn
-// allows cross-origin requests on its own. GenerateIT goes through the
-// extension so it carries YouTube's Origin: an integrity token minted for
-// another origin is accepted by nothing (measured: every stream, SABR or
-// direct, was cut off at ~70s, googlevideo's limit for an unattested session).
-// Kira sends GenerateIT through its extension too; Android runs BotGuard in a
-// WebView on youtube.com.
 
 import type { BotGuardClient } from 'bgutils-js/botguard';
 import type { IBotguardClientSideBgChallenge, WebPoSignalOutput } from 'bgutils-js/shared-types';

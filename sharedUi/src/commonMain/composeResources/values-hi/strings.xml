@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">लिरिक्स उपलब्ध नहीं हैं</string>
     <string name="lyrics_offset">बोलों का ऑफ़सेट</string>
-    <string name="lyrics_offset_description">धनात्मक मान बोल बाद में दिखाते हैं</string>
+    <string name="lyrics_offset_description">धनात्मक मान बोल पहले दिखाते हैं</string>
     <string name="lyrics_offset_reset">रीसेट करें</string>
     <string name="lyrics_provider_current">मौजूदा प्रदाता</string>
     <string name="lyrics_provider_fetching">लिरिक्स लाए जा रहे हैं…</string>
@@ -144,9 +144,6 @@
     <string name="this_phone">यह फ़ोन</string>
     <string name="albums">एल्बम</string>
     <string name="artists">कलाकार</string>
-    <string name="card_plays_format">%1$s बार सुना गया</string>
-    <string name="card_songs_format">%1$s गाने</string>
-    <string name="card_views_format">%1$s बार देखा गया</string>
     <string name="clear_search">खोज साफ़ करें</string>
     <string name="downloaded">डाउनलोड किया गया</string>
     <string name="explore">एक्सप्लोर करें</string>
@@ -177,6 +174,7 @@
     <string name="shelf_charts">चार्ट्स</string>
     <string name="shelf_concerts">कॉन्सर्ट्स</string>
     <string name="shelf_featured_playlists_for_you">आपके लिए चुनिंदा प्लेलिस्ट</string>
+    <string name="home_featured">विशेष</string>
     <string name="shelf_for_you">आपके लिए</string>
     <string name="shelf_forgotten_favorites">पुराने पसंदीदा</string>
     <string name="shelf_from_the_community">कम्युनिटी से</string>
@@ -354,4 +352,68 @@
     <string name="lyric_motion_beat_shake">बीट कंपन</string>
     <string name="lyric_motion_split_letters">विभाजित अक्षर</string>
     <string name="lyric_motion_code_editor">कोड संपादक</string>
+    <string name="lyric_motion_save">सहेजें</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">इंडोनेशियाई पॉप</string>
+    <string name="category_recap">रिकैप</string>
+    <string name="category_gaming">गेमिंग</string>
+    <string name="category_party">पार्टी</string>
+    <string name="category_blues">ब्लूज़</string>
+    <string name="category_dangdut">डांगडुट</string>
+    <string name="category_decades">दशक</string>
+    <string name="category_indonesian_rock">इंडोनेशियाई रॉक</string>
+    <string name="category_k_pop">के-पॉप</string>
+    <string name="category_pop">पॉप</string>
+    <string name="category_reggae_caribbean">रेगे और कैरिबियन</string>
+    <string name="category_thai">थाई</string>
+    <string name="category_country_americana">कंट्री और अमेरिकाना</string>
+    <string name="shelf_forever_favorites">हमेशा के पसंदीदा!</string>
+    <string name="search_videos">वीडियो</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s गाना</item>
+        <item quantity="other">%1$s गाने</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s बार सुना गया</item>
+        <item quantity="other">%1$s बार सुना गया</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s बार देखा गया</item>
+        <item quantity="other">%1$s बार देखा गया</item>
+    </plurals>
+    <string name="speed_dial_tile_description">स्पीड डायल: %1$s</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">एक गाने को अगले में मिलाएँ या ओवरलैप करें</string>
+    <string name="sound_lyric_offset">ध्वनि और बोलों का ऑफ़सेट</string>
+    <string name="sound_bit_perfect_continue">जारी रखें</string>
+    <string name="sound_bit_perfect_message">ध्वनि प्रभाव बिट-परफ़ेक्ट आउटपुट पर नहीं चल सकते। जब तक प्रभाव चालू रहेंगे, बिट-परफ़ेक्ट रुका रहेगा और सब कुछ मूल स्थिति में लौटते ही अपने-आप फिर चालू हो जाएगा। आपकी बिट-परफ़ेक्ट सेटिंग नहीं बदलेगी।</string>
+    <string name="sound_bit_perfect_title">बिट-परफ़ेक्ट रोकें?</string>
+    <string name="sound_effects_active">ध्वनि प्रभाव चालू हैं</string>
+    <string name="sound_effects_active_party">साथ में सुनें में ध्वनि प्रभाव रुके हुए हैं</string>
+    <string name="sound_effects_bit_perfect_paused">ध्वनि प्रभाव चालू · बिट-परफ़ेक्ट रुका है</string>
+    <string name="sound_effects_reset">ध्वनि रीसेट करें</string>
+    <string name="sound_equalizer">इक्वलाइज़र</string>
+    <string name="sound_octave">ऑक्टेव</string>
+    <string name="sound_octave_higher">ऊँचा</string>
+    <string name="sound_octave_lower">नीचा</string>
+    <string name="sound_octave_original">मूल</string>
+    <string name="sound_pitch">पिच</string>
+    <string name="sound_room">स्थान</string>
+    <string name="sound_room_aula">Aula</string>
+    <string name="sound_room_bilik">Bilik</string>
+    <string name="sound_room_hening">Hening</string>
+    <string name="sound_room_kamar">Kamar</string>
+    <string name="sound_room_langit">Langit</string>
+    <string name="sound_speed">गति</string>
+    <string name="sound_style">ध्वनि शैली</string>
+    <string name="sound_style_acoustic">अकूस्टिक</string>
+    <string name="sound_style_bass">बास</string>
+    <string name="sound_style_bright">उज्ज्वल</string>
+    <string name="sound_style_original">मूल</string>
+    <string name="sound_style_vocal">वोकल</string>
+    <string name="sound_style_warm">वार्म</string>
+    <string name="shelf_new_albums_singles">नए एल्बम और सिंगल्स</string>
 </resources>

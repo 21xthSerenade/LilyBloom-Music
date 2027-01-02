@@ -1,14 +1,5 @@
 // Adapted from AutoMix's src/lib/engine/deck.ts (https://github.com/heydavidf/automix),
-// Copyright (C) 2026 David Finnegan. AGPL-3.0-only: see ../LICENSE and ../NOTICE.md.
-//
-// LilyBloom Music: AutoMix's deck is a signalsmith-stretch worklet over a decoded
-// buffer. Here it is one of the player's two <audio> elements (Shaka-fed),
-// routed through Web Audio. The public surface is AutoMix's, so the
-// transition scheduler runs unchanged: a Timeline mirror of every scheduled
-// change, a 3-band EQ, a gain, and changes posted only when imminent. What
-// the worklet did sample-accurately, a phase-lock servo does here: while a
-// transition is in flight the element is held on its timeline by nudging its
-// pitch-preserving playbackRate, or by a seek when it is far off.
+// Copyright (C) 2026 David Finnegan.
 import { ThreeBandEQ } from './eq';
 import { Timeline } from './timeline';
 

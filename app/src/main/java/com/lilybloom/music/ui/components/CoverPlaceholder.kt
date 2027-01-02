@@ -29,7 +29,7 @@ fun CoverPlaceholder(
         Brush.linearGradient(listOf(lerp(base, tint, 0.16f), base))
     }
     Box(
-        modifier = modifier.background(brush),
+        modifier = modifier.artworkPulse().background(brush),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

@@ -156,20 +156,8 @@ private:
 		double v = expr.value;
 		arm_fill_f64(v, pointer, uint32_t(size));
 	}
-//	template<class V>
-//	void fillExpr(ComplexPointer<float> pointer, expression::ConstantExpr<V> expr, size_t size) {
-//		std::complex<float> v = expr.value;
-//		auto vSplit = dspSplit(&v);
-//		auto pSplit = dspSplit(pointer);
-//		vDSP_zvfill(&vSplit, &pSplit, 2, size);
-//	}
-//	template<class V>
-//	void fillExpr(ComplexPointer<double> pointer, expression::ConstantExpr<V> expr, size_t size) {
-//		std::complex<double> v = expr.value;
-//		auto vSplit = dspSplit(&v);
-//		auto pSplit = dspSplit(pointer);
-//		vDSP_zvfillD(&vSplit, &pSplit, 2, size);
-//	}
+// template<class V> void fillExpr(ComplexPointer<float> pointer,
+// expression::ConstantExpr<V> expr, size_t size) { std::complex<float> v = expr.value.
 	template<class V>
 	void fillExpr(SplitPointer<float> pointer, expression::ConstantExpr<V> expr, size_t size) {
 		std::complex<float> v = expr.value;
@@ -463,10 +451,8 @@ private:
 			pointer[i] = arm_cos_f32(a[i]);
 		}
 	}
-//	SIGNALSMITH_AUDIO_LINEAR_OP1_R(Ceil)
-//	SIGNALSMITH_AUDIO_LINEAR_TREE1_RR(Ceil, vvceilf, vvceil);
-//	SIGNALSMITH_AUDIO_LINEAR_OP1_R(Floor)
-//	SIGNALSMITH_AUDIO_LINEAR_TREE1_RR(Floor, vvfloorf, vvfloor);
+// SIGNALSMITH_AUDIO_LINEAR_OP1_R(Ceil) SIGNALSMITH_AUDIO_LINEAR_TREE1_RR(Ceil, vvceilf,
+// vvceil).
 #undef SIGNALSMITH_AUDIO_LINEAR_OP1_R
 #undef SIGNALSMITH_AUDIO_LINEAR_TREE1_RR
 #undef SIGNALSMITH_AUDIO_LINEAR_TREE1_RC
@@ -671,25 +657,8 @@ private:
 		expression::ConstantExpr<V> recipB{1.0/expr.b.value};
 		fillMul(pointer, expression::makeMul(expr.a, recipB), size);
 	}
-//	// Otherwise, do a direct loop
-//	template<class A, class B>
-//	void fillDiv(RealPointer<float> pointer, expression::Div<A, B> expr, size_t size) {
-//		auto floats = cached.floatScope();
-//		auto *a = floats.real(expr.a, size);
-//		auto *b = floats.real(expr.b, size);
-//		for (size_t i = 0; i < size; ++i) {
-//			pointer[i] = a[i]/b[i];
-//		}
-//	}
-//	template<class A, class B>
-//	void fillDiv(RealPointer<double> pointer, expression::Div<A, B> expr, size_t size) {
-//		auto doubles = cached.doubleScope();
-//		auto *a = doubles.real(expr.a, size);
-//		auto *b = doubles.real(expr.b, size);
-//		for (size_t i = 0; i < size; ++i) {
-//			pointer[i] = a[i]/b[i];
-//		}
-//	}
+// // Otherwise, do a direct loop template<class A, class B> void
+// fillDiv(RealPointer<float> pointer, expression::Div<A, B> expr.
 #undef SIGNALSMITH_AUDIO_LINEAR_TREE2_RRR
 #undef SIGNALSMITH_AUDIO_LINEAR_TREE2COMM_RRkR
 #undef SIGNALSMITH_AUDIO_LINEAR_TREE2_CCCe

@@ -9,12 +9,11 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
-import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.innertube.PlayerClient
 import com.lilybloom.music.data.innertube.StreamResolver
 import java.io.InterruptedIOException
 
-/** Fetches a stream as a run of bounded ranges instead of one open-ended read. googlevideo. */
+/** Fetches a stream as a run of bounded ranges instead of one open-ended read. */
 @UnstableApi
 class ChunkedDataSource(
     private val upstream: DataSource,
@@ -35,7 +34,7 @@ class ChunkedDataSource(
         upstream.addTransferListener(transferListener)
     }
 
-    /** The total size has to be known up front, or there is no way to say where the last range. */
+    /** The total size has to be known up front, or there is no way to say where the last range ends. */
     override fun open(dataSpec: DataSpec): Long {
         baseSpec = dataSpec
         position = dataSpec.position
@@ -44,10 +43,13 @@ class ChunkedDataSource(
         if (total == null) {
             passthrough = true
             chunkOpen = true
+            // Reported, not just thrown.
             try {
                 return upstream.open(dataSpec)
             } catch (e: Exception) {
                 if (e !is InterruptedIOException) {
+                    // `host` is null exactly when the URL was too broken to parse,
+                    // which is the case most in need of naming — so fall back to the
                     val who = dataSpec.uri.host ?: dataSpec.uri.toString().take(120)
                     TrackLog.w(TAG, "$who refused the stream: ${e.message}")
                     report(dataSpec, e)
@@ -77,12 +79,15 @@ class ChunkedDataSource(
         try {
             upstream.open(spec)
         } catch (e: Exception) {
+            // Which client minted the URL is the first thing worth knowing when a range
+            // is refused.
             if (e !is InterruptedIOException) {
                 TrackLog.w(
                     TAG,
                     "range $position-${position + length - 1} refused for " +
                         "${spec.uri.getQueryParameter("c")}: ${e.message}",
                 )
+                // This is the only place a refusal of the *real* fetch is seen.
                 report(spec, e)
             }
             throw e
@@ -95,8 +100,6 @@ class ChunkedDataSource(
     private fun report(spec: DataSpec, e: Exception) {
         if (e is HttpDataSource.InvalidResponseCodeException) {
             StreamResolver.onPlaybackRefused(spec.uri.toString(), e.responseCode)
-        } else if (Http.isConnectionRefused(e)) {
-            StreamResolver.onPlaybackConnectionRefused(spec.uri.toString())
         }
     }
 
@@ -104,6 +107,8 @@ class ChunkedDataSource(
         if (passthrough) return upstream.read(buffer, offset, length)
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
+        // A range that ends early is re-opened for the part that didn't arrive, which
+        // is also how the step to the next range happens.
         repeat(MAX_EMPTY_RANGES) {
             if (chunkRemaining == 0L) {
                 closeChunk()
@@ -140,7 +145,7 @@ class ChunkedDataSource(
     }
 
     private companion object {
-        const val TAG = "LilyBloom Music"
+        const val TAG = "LilyBloom"
 
         /** Enough to ride out a truncated range, not enough to hang on a dead one. */
         const val MAX_EMPTY_RANGES = 3

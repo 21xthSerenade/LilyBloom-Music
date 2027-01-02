@@ -1,20 +1,12 @@
 package com.lilybloom.music.wear
 
-import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioManager
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionCommand
-import androidx.media3.session.SessionToken
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -24,47 +16,25 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataMap
-import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Node
 import kotlinx.coroutines.flow.update
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
-import com.google.android.gms.wearable.WearableListenerService
-import com.google.common.util.concurrent.ListenableFuture
 import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.playback.ACTION_TOGGLE_FAVORITE
-import com.lilybloom.music.playback.ACTION_TOGGLE_SHUFFLE
-import com.lilybloom.music.playback.CarArtwork
-import com.lilybloom.music.playback.PlaybackService
 import com.lilybloom.music.ui.player.artworkMeshColors
 import com.lilybloom.music.widget.MediaWidgetSnapshot
-import android.net.Uri
-import androidx.media3.common.C
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
 import com.google.android.gms.wearable.ChannelClient
-import com.lilybloom.music.data.settings.AudioQuality
-import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.playback.AudioRouting
-import com.lilybloom.music.playback.DirectSourceGate
-import com.lilybloom.music.playback.toMediaItem
-import com.lilybloom.music.playback.toSong
-import android.os.SystemClock
-import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import com.lilybloom.music.playback.cast.CastSink
 import com.lilybloom.music.playback.cast.RemoteSpeaker
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.BufferedOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -73,14 +43,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import com.lilybloom.music.data.listentogether.ListenTogether
+import com.lilybloom.music.data.lyrics.EmbeddedLyrics
+import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricsRepository
+import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
+import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.wear.WearProtocol as P
+
 
 /** Tells the watch app what is playing. */
 object WearBridge {
 
-    private const val TAG = "LilyBloomWear"
+    internal const val TAG = "LilyBloomWear"
 
     /** Coalesces the bursts the player reports in — play is two or three callbacks in a row. */
     private const val COALESCE_MS = 120L
@@ -90,6 +66,12 @@ object WearBridge {
 
     /** Rows of Up Next sent at all. */
     private const val QUEUE_AHEAD = 40
+
+    /** How often the sung line is re-read while a watch is reachable. */
+    private const val LYRIC_TICK_MS = 1_000L
+
+    /** One line, short: the party item stays a few hundred bytes. */
+    private const val LYRIC_MAX_CHARS = 120
 
     private class Playing(
         val snapshot: MediaWidgetSnapshot,
@@ -147,6 +129,7 @@ object WearBridge {
     internal fun onWatchSeen(context: Context) {
         watchReachable = true
         ensureListening(context.applicationContext)
+        ensurePartyWatching(context.applicationContext)
     }
 
     /** Answers a watch app that just opened. */
@@ -168,7 +151,8 @@ object WearBridge {
                 )
             }
         }
-        scope.launch { flush(app) }
+        ensurePartyWatching(app)
+        scope.launch { flush(app); publishParty(app, force = true) }
     }
 
     /** The phone's own media volume, a few steps at a time, as the crown turns. */
@@ -214,7 +198,7 @@ object WearBridge {
     /** True while the watch is playing the queue itself. */
     val watchSession: StateFlow<Boolean> = _watchSession.asStateFlow()
 
-    @Volatile private var streams: DataSource.Factory? = null
+    @Volatile internal var streams: DataSource.Factory? = null
 
     /** The playback service's own source chain — resolver, cache, SMB, local files. */
     fun attachStreams(factory: DataSource.Factory?) {
@@ -332,83 +316,122 @@ object WearBridge {
         scope.launch { put(app, request) }
     }
 
-    private val streamPool = Executors.newCachedThreadPool()
+    internal val streamPool = Executors.newCachedThreadPool()
 
-    /** Serves one read of the watch's player — see [P.PATH_STREAM]. */
-    internal fun serveStream(context: Context, channel: ChannelClient.Channel, ensureService: () -> Unit) {
-        val app = context.applicationContext
-        streamPool.execute {
-            val client = Wearable.getChannelClient(app)
-            var source: DataSource? = null
-            try {
-                val input = DataInputStream(Tasks.await(client.getInputStream(channel), 10, TimeUnit.SECONDS))
-                val output = DataOutputStream(
-                    BufferedOutputStream(Tasks.await(client.getOutputStream(channel), 10, TimeUnit.SECONDS), STREAM_BUFFER),
-                )
-                val uri = input.readUTF()
-                val position = input.readLong()
-                val length = input.readLong()
-                val asked = SystemClock.elapsedRealtime()
-                val factory = streams ?: run {
-                    ensureService()
-                    var waited = 0
-                    while (streams == null && waited < 6_000) {
-                        Thread.sleep(100)
-                        waited += 100
-                    }
-                    streams
-                }
-                val opened = factory?.let { f ->
-                    val ds = f.createDataSource().also { source = it }
-                    runCatching {
-                        DirectSourceGate.ungated { ds.open(
-                            DataSpec.Builder()
-                                .setUri(
-                                    Uri.parse(uri).let { parsed ->
-                                        if (parsed.scheme != "lilybloom" || parsed.authority != "source") parsed else parsed.buildUpon()
-                                            .appendQueryParameter(AudioCache.WATCH_READ_PARAM, "1")
-                                            .build()
-                                    },
-                                )
-                                .setPosition(position)
-                                .setLength(if (length < 0) C.LENGTH_UNSET.toLong() else length)
-                                .build(),
-                        ) }
-                    }.onFailure { Log.w(TAG, "stream open failed: ${it.message}") }.getOrNull()
-                }
-                val ds = source
-                if (opened == null || ds == null) {
-                    output.writeByte(P.STREAM_FAILED)
-                    output.writeLong(-1L)
-                    output.flush()
-                    return@execute
-                }
-                output.writeByte(P.STREAM_OK)
-                output.writeLong(if (opened == C.LENGTH_UNSET.toLong()) -1L else opened)
-                output.flush()
-                Log.d(TAG, "stream open ${SystemClock.elapsedRealtime() - asked}ms @$position ${uri.take(60)}")
-                val buffer = ByteArray(STREAM_BUFFER)
-                var served = 0L
-                while (true) {
-                    val read = ds.read(buffer, 0, buffer.size)
-                    if (read == C.RESULT_END_OF_INPUT) break
-                    if (read > 0) {
-                        output.write(buffer, 0, read)
-                        served += read
-                    }
-                }
-                output.flush()
-                Log.d(TAG, "stream done ${served / 1024}KB in ${SystemClock.elapsedRealtime() - asked}ms")
-            } catch (e: Exception) {
-                Log.d(TAG, "stream ended: ${e.javaClass.simpleName} ${e.message}")
-            } finally {
-                runCatching { source?.close() }
-                runCatching { Tasks.await(client.close(channel), 5, TimeUnit.SECONDS) }
+    internal fun serveStream(context: Context, channel: ChannelClient.Channel, ensureService: () -> Unit) =
+        serveStreamImpl(context, channel, ensureService)
+
+    internal const val STREAM_BUFFER = 32 * 1024
+
+    // ---- Party + lyrics ----
+
+    @Volatile private var partyWatching = false
+    @Volatile private var lyricForMediaId: String? = null
+    @Volatile private var lyricLines: List<LyricLine>? = null
+    @Volatile private var lyricPair: Pair<String, String> = "" to ""
+    @Volatile private var lastPartyPayload: String? = null
+
+    /** Follows the room and the sung line while a watch is around; both are tiny strings. */
+    private fun ensurePartyWatching(app: Context) {
+        synchronized(lock) {
+            if (partyWatching) return
+            partyWatching = true
+        }
+        scope.launch {
+            ListenTogether.state.collect { publishParty(app) }
+        }
+        scope.launch {
+            while (true) {
+                delay(LYRIC_TICK_MS)
+                if (watchReachable != true) continue
+                refreshLyricPair(app)
             }
         }
     }
 
-    private const val STREAM_BUFFER = 32 * 1024
+    private suspend fun refreshLyricPair(app: Context) {
+        val now = last ?: return
+        val mediaId = now.snapshot.mediaId ?: run {
+            if (lyricPair != ("" to "")) { lyricPair = "" to ""; publishParty(app) }
+            return
+        }
+        if (lyricForMediaId != mediaId) {
+            lyricForMediaId = mediaId
+            lyricLines = null
+            lyricPair = "" to ""
+            val snapshot = now.snapshot
+            lyricLines = runCatching {
+                val embedded = snapshot.localUri?.let { EmbeddedLyrics.forUri(app, it) }
+                when {
+                    embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
+                    !AppSettings.syncedLyrics.value -> embedded
+                    snapshot.lyricsDurationMs <= 0L -> embedded
+                    else -> LyricsRepository.lyrics(
+                        videoId = mediaId,
+                        title = snapshot.title,
+                        artist = snapshot.artist,
+                        durationMs = snapshot.lyricsDurationMs,
+                        album = snapshot.albumName,
+                        sources = AppSettings.lyricsSources.value,
+                        order = AppSettings.lyricsSourceOrder.value,
+                        prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+                    )?.lines ?: embedded
+                }
+            }.getOrNull()
+            if (lyricForMediaId != mediaId) return
+        }
+        val lines = lyricLines
+        val pair = if (lines.isNullOrEmpty() || lines.none { it.timeMs > 0L }) {
+            // The snapshot's own line still serves when no synced document was found.
+            now.snapshot.lyricLine.take(LYRIC_MAX_CHARS) to ""
+        } else {
+            val position = if (now.advancing) {
+                now.positionMs +
+                    ((System.currentTimeMillis() - now.positionAt).coerceAtLeast(0L) * now.speed).toLong()
+            } else {
+                now.positionMs
+            }
+            val at = lyricWordPositionMs(position, AppSettings.lyricsOffsetMs.value)
+            val index = lyricActiveLineIndex(lines, at, { it.timeMs }, { it.text.isNotBlank() })
+            if (index < 0) {
+                "" to lines.firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+            } else {
+                lines[index].text to
+                    lines.drop(index + 1).firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+            }
+        }.let { it.first.take(LYRIC_MAX_CHARS) to it.second.take(LYRIC_MAX_CHARS) }
+        if (pair != lyricPair) {
+            lyricPair = pair
+            publishParty(app)
+        }
+    }
+
+    private fun publishParty(app: Context, force: Boolean = false) {
+        if (watchReachable != true && !force) return
+        val party = ListenTogether.state.value
+        val payload = listOf(
+            party.code.orEmpty(), party.members.size, party.maxMembers,
+            party.you?.isHost == true, party.you?.isCoHost == true,
+            party.hostOnlyControl, party.playback.skipVotes,
+            lyricPair.first, lyricPair.second,
+        ).joinToString("|")
+        if (!force && payload == lastPartyPayload) return
+        lastPartyPayload = payload
+        val request = PutDataMapRequest.create(P.PATH_PARTY)
+        request.dataMap.apply {
+            putString(P.KEY_PARTY_CODE, party.code.orEmpty())
+            putInt(P.KEY_PARTY_MEMBERS, party.members.size)
+            putInt(P.KEY_PARTY_MAX_MEMBERS, party.maxMembers)
+            putBoolean(P.KEY_PARTY_IS_HOST, party.you?.isHost == true)
+            putBoolean(P.KEY_PARTY_IS_COHOST, party.you?.isCoHost == true)
+            putBoolean(P.KEY_PARTY_HOST_ONLY, party.hostOnlyControl)
+            putInt(P.KEY_PARTY_SKIP_VOTES, party.playback.skipVotes)
+            putString(P.KEY_LYRIC_LINE, lyricPair.first)
+            putString(P.KEY_LYRIC_NEXT, lyricPair.second)
+            putLong(P.KEY_POSITION_AT, System.currentTimeMillis())
+        }
+        put(app, request)
+    }
 
     // ---- Internals ----
 
@@ -533,538 +556,5 @@ object WearBridge {
                 P.CAPABILITY_WATCH,
             )
         }
-    }
-}
-
-/** Commands from the watch. */
-class WearCommandService : WearableListenerService() {
-
-    private val main = Handler(Looper.getMainLooper())
-
-    override fun onMessageReceived(event: MessageEvent) {
-        val path = event.path ?: return
-        if (!path.startsWith(P.PATH_COMMAND + "/")) return
-        val command = path.substringAfterLast('/')
-        val arg = event.data?.let { String(it, Charsets.UTF_8) }.orEmpty()
-        WearBridge.onWatchSeen(this)
-
-        when (command) {
-            P.CMD_SYNC -> {
-                WearBridge.sync(this)
-                return
-            }
-            P.CMD_VOLUME -> {
-                val steps = arg.toIntOrNull() ?: 0
-                val speaker = WearBridge.speaker
-                if (speaker?.active == true) main.post { speaker.nudgeVolume(steps) } else WearBridge.adjustVolume(this, steps)
-                return
-            }
-            P.CMD_SPEAKER_STATUS -> {
-                val map = event.data?.let { runCatching { DataMap.fromByteArray(it) }.getOrNull() } ?: return
-                main.post { WearBridge.speaker?.onStatus(map) }
-                return
-            }
-            P.CMD_OUTPUTS -> {
-                WearBridge.publishOutputs(this)
-                return
-            }
-            P.CMD_SELECT_OUTPUT -> {
-                main.post {
-                    AudioRouting.select(arg.toIntOrNull())
-                    WearBridge.speaker?.stop(resumeHere = true)
-                    WearBridge.publishOutputs(this)
-                }
-                return
-            }
-        }
-
-        val done = CountDownLatch(1)
-        Controllers.use(applicationContext, onMissing = { done.countDown() }) { controller ->
-            runCatching { execute(controller, command, arg) }
-                .onFailure { Log.w("LilyBloomWear", "command $command failed", it) }
-            done.countDown()
-        }
-        done.await(8, TimeUnit.SECONDS)
-    }
-
-    private fun execute(controller: MediaController, command: String, arg: String) {
-        if (controller.mediaItemCount == 0) {
-            WearBridge.sync(this)
-            return
-        }
-        when (command) {
-            P.CMD_TOGGLE -> if (controller.playWhenReady) {
-                controller.pause()
-            } else {
-                if (controller.playbackState == Player.STATE_ENDED) controller.seekTo(0L)
-                controller.prepareIfIdle()
-                controller.play()
-            }
-            P.CMD_NEXT -> {
-                controller.seekToNextMediaItem()
-                controller.prepareIfIdle()
-            }
-            P.CMD_PREVIOUS -> {
-                controller.seekToPrevious()
-                controller.prepareIfIdle()
-            }
-            P.CMD_LIKE -> controller.sendCustomCommand(
-                SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY),
-                Bundle.EMPTY,
-            )
-            P.CMD_SHUFFLE -> controller.sendCustomCommand(
-                SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY),
-                Bundle.EMPTY,
-            )
-            P.CMD_REPEAT -> {
-                val next = when (controller.repeatMode) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
-                AppSettings.setRepeatMode(next)
-                controller.repeatMode = next
-            }
-            P.CMD_SPEAKER_WATCH -> {
-                WearBridge.speaker?.start()
-                WearBridge.publishOutputs(this)
-            }
-            P.CMD_SEEK -> {
-                val position = arg.toLongOrNull() ?: return
-                controller.seekTo(position.coerceAtLeast(0L))
-            }
-            P.CMD_SKIP_TO -> {
-                val index = arg.toIntOrNull()?.takeIf { it in 0 until controller.mediaItemCount } ?: return
-                controller.seekToDefaultPosition(index)
-                controller.prepareIfIdle()
-                controller.play()
-            }
-            P.CMD_QUEUE -> {
-                val current = controller.currentMediaItemIndex
-                val from = (current - 1).coerceAtLeast(0)
-                val to = (current + WearBridge.queueAhead).coerceAtMost(controller.mediaItemCount - 1)
-                val rows = (from..to).map { i ->
-                    val metadata = controller.getMediaItemAt(i).mediaMetadata
-                    WearBridge.QueueRow(
-                        index = i,
-                        title = metadata.title?.toString().orEmpty(),
-                        artist = metadata.artist?.toString().orEmpty(),
-                        artworkUrl = metadata.artworkUri?.toString()?.let(CarArtwork::original),
-                    )
-                }
-                val mediaId = controller.currentMediaItem?.mediaId
-                Thread { WearBridge.publishQueue(applicationContext, rows, current, mediaId) }.start()
-            }
-        }
-    }
-
-    override fun onChannelOpened(channel: ChannelClient.Channel) {
-        if (channel.path != P.PATH_STREAM) return
-        WearBridge.onWatchSeen(this)
-        WearBridge.serveStream(this, channel) {
-            Controllers.use(applicationContext, onMissing = {}) {}
-        }
-    }
-
-    private fun MediaController.prepareIfIdle() {
-        if (playbackState == Player.STATE_IDLE) prepare()
-    }
-
-    /** The shared, briefly kept controller. */
-    private object Controllers {
-        private const val IDLE_RELEASE_MS = 10_000L
-        private const val GIVE_UP_MS = 7_000L
-
-        private val main = Handler(Looper.getMainLooper())
-        private var future: ListenableFuture<MediaController>? = null
-        private val release = Runnable {
-            future?.let(MediaController::releaseFuture)
-            future = null
-        }
-
-        fun use(app: Context, onMissing: () -> Unit, block: (MediaController) -> Unit) {
-            main.post {
-                main.removeCallbacks(release)
-                val pending = future?.takeUnless { it.isDone && it.connected() == null }
-                    ?: MediaController.Builder(
-                        app,
-                        SessionToken(app, ComponentName(app, PlaybackService::class.java)),
-                    ).buildAsync().also { future = it }
-                var ran = false
-                pending.addListener(
-                    {
-                        if (ran) return@addListener
-                        ran = true
-                        val controller = pending.connected()
-                        if (controller == null) {
-                            future = null
-                            onMissing()
-                        } else {
-                            block(controller)
-                        }
-                        main.postDelayed(release, IDLE_RELEASE_MS)
-                    },
-                    ContextCompat.getMainExecutor(app),
-                )
-                main.postDelayed({ if (!ran) { ran = true; onMissing() } }, GIVE_UP_MS)
-            }
-        }
-
-        private fun ListenableFuture<MediaController>.connected(): MediaController? =
-            runCatching { get() }.getOrNull()?.takeIf { it.isConnected }
-    }
-}
-
-/** The watch as the speaker —. */
-internal class WatchSpeaker(
-    private val app: Context,
-    private val localPlayer: () -> ExoPlayer?,
-    private val onChanged: () -> Unit,
-) : RemoteSpeaker {
-
-    override var sink: CastSink? = null
-
-    override var active = false
-        private set
-
-    private class Status(
-        val mediaId: String,
-        val state: Int,
-        val playWhenReady: Boolean,
-        val isPlaying: Boolean,
-        val positionMs: Long,
-        val durationMs: Long,
-        val volume: Int,
-        val volumeMax: Int,
-        /** elapsedRealtime when it arrived, to run the playhead on from. */
-        val at: Long,
-    )
-
-    private var status: Status? = null
-    private var wantsPlay = false
-    private var loading = false
-    private var finished = false
-    private var requestedPositionMs = 0L
-    private var requestedAt = 0L
-    /** Queue-only load/stop guard against the watch's previous track/status. */
-    private var queueRestoreExpectedMediaId: String? = null
-    private var queueRestoreCurrent: MediaItem? = null
-
-    /** What the watch holds, the playing track first. */
-    private var onWatch: List<String> = emptyList()
-
-    override val playWhenReady: Boolean get() = wantsPlay
-    override val isPlaying: Boolean get() = active && !loading && status?.isPlaying == true
-
-    override val playbackState: Int
-        get() = when {
-            loading -> Player.STATE_BUFFERING
-            finished -> Player.STATE_ENDED
-            status?.state == Player.STATE_BUFFERING -> Player.STATE_BUFFERING
-            else -> Player.STATE_READY
-        }
-
-    override val positionMs: Long
-        get() {
-            val s = status
-            if (s == null || loading || SystemClock.elapsedRealtime() - requestedAt < SEEK_GRACE_MS) return requestedPositionMs
-            if (!s.isPlaying) return s.positionMs
-            val ran = SystemClock.elapsedRealtime() - s.at
-            return (s.positionMs + ran).let { if (s.durationMs > 0) it.coerceAtMost(s.durationMs) else it }
-        }
-
-    override val durationMs: Long get() = status?.durationMs?.takeIf { it > 0 } ?: C.TIME_UNSET
-
-    override val deviceVolume: Int
-        get() = status?.takeIf { it.volumeMax > 0 }?.let { it.volume * 100 / it.volumeMax } ?: 0
-
-    /** The watch's own volume, for the watch app's readout: (level, max). */
-    val watchVolume: Pair<Int, Int>? get() = status?.takeIf { active && it.volumeMax > 0 }?.let { it.volume to it.volumeMax }
-
-    fun start() {
-        if (active) return
-        val player = localPlayer() ?: return
-        if (player.mediaItemCount == 0) return
-        active = true
-        WearBridge.setWatchSession(true)
-        AppSettings.streamCeilingOverride.value = AudioQuality.MEDIUM
-        val wasPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
-        val position = player.currentPosition.coerceAtLeast(0L)
-        player.pause()
-        player.stop()
-        load(player.currentMediaItem, position, play = wasPlaying)
-        sink?.onRemoteRouteChanged()
-        changed()
-    }
-
-    /** Hands the music back to the phone at the watch's place. */
-    fun stop(resumeHere: Boolean) {
-        queueRestoreExpectedMediaId = null
-        queueRestoreCurrent = null
-        if (!active) return
-        val s = status
-        val wasPlaying = wantsPlay
-        val position = positionMs
-        send(P.SPEAKER_STOP)
-        active = false
-        WearBridge.setWatchSession(false)
-        AppSettings.streamCeilingOverride.value = null
-        status = null
-        loading = false
-        finished = false
-        onWatch = emptyList()
-        localPlayer()?.let { player ->
-            val index = s?.mediaId?.let { indexOf(player, it) }
-            if (index != null) player.seekTo(index, position) else player.seekTo(position)
-            if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare()
-            if (resumeHere && wasPlaying) player.play()
-        }
-        wantsPlay = false
-        sink?.onRemoteRouteChanged()
-        changed()
-    }
-
-    override fun play() {
-        if (!active) return
-        wantsPlay = true
-        if (finished) {
-            finished = false
-            localPlayer()?.currentMediaItem?.let { load(it, 0L, play = true) }
-            return
-        }
-        send(P.SPEAKER_PLAY)
-        changed()
-    }
-
-    override fun pause() {
-        if (!active) return
-        wantsPlay = false
-        send(P.SPEAKER_PAUSE)
-        changed()
-    }
-
-    override fun seekTo(positionMs: Long) {
-        if (!active) return
-        requestedPositionMs = positionMs.coerceAtLeast(0L)
-        requestedAt = SystemClock.elapsedRealtime()
-        send(P.SPEAKER_SEEK, requestedPositionMs.toString())
-        changed()
-    }
-
-    override fun setVolume(fraction: Float) {
-        val max = status?.volumeMax ?: return
-        send(P.SPEAKER_VOLUME, "=" + (fraction.coerceIn(0f, 1f) * max).roundToInt())
-    }
-
-    override fun restoreQueueCurrent(item: MediaItem?, positionMs: Long, playWhenReady: Boolean): Boolean {
-        if (!active) return false
-        val player = localPlayer() ?: return false
-        queueRestoreCurrent = item
-        if (item != null) {
-            val index = player.currentMediaItemIndex
-            if (player.currentMediaItem !== item ||
-                tracksFrom(player, index).firstOrNull()?.getString(P.KEY_MEDIA_ID) != item.mediaId
-            ) return false
-            queueRestoreExpectedMediaId = item.mediaId
-            load(item, positionMs.coerceAtLeast(0L), playWhenReady, queueIndex = index)
-        } else {
-            queueRestoreExpectedMediaId = ""
-            wantsPlay = false
-            loading = false
-            finished = true
-            requestedPositionMs = 0L
-            requestedAt = SystemClock.elapsedRealtime()
-            onWatch = emptyList()
-            send(P.SPEAKER_STOP)
-            changed()
-        }
-        return true
-    }
-
-    /** The crown on the watch, or the phone's volume keys, while the watch is the speaker. */
-    fun nudgeVolume(steps: Int) {
-        if (!active || steps == 0) return
-        send(P.SPEAKER_VOLUME, if (steps > 0) "+$steps" else "$steps")
-    }
-
-    override fun onLocalTransition(item: MediaItem?, reason: Int) {
-        queueRestoreExpectedMediaId = null
-        queueRestoreCurrent = null
-        if (!active || item == null) return
-        if (item.mediaId == status?.mediaId && !loading) {
-            sendAhead()
-            return
-        }
-        if (item.mediaId in onWatch && !loading) {
-            finished = false
-            requestedPositionMs = 0L
-            requestedAt = SystemClock.elapsedRealtime()
-            send(P.SPEAKER_JUMP, item.mediaId)
-            changed()
-        } else {
-            load(item, 0L, play = wantsPlay || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
-        }
-    }
-
-    override fun onLocalQueueChanged() {
-        if (active) sendAhead()
-    }
-
-    override fun onLocalRepeatChanged(repeatMode: Int) {
-        if (active) send(P.SPEAKER_REPEAT, repeatMode.toString())
-    }
-
-    override fun onLocalStartedPlaying(player: Player) {
-        if (!active) return
-        player.pause()
-        play()
-    }
-
-    fun onStatus(map: DataMap) {
-        if (!active) return
-        val s = Status(
-            mediaId = map.getString(P.KEY_MEDIA_ID).orEmpty(),
-            state = map.getInt(P.KEY_STATE),
-            playWhenReady = map.getBoolean(P.KEY_PLAYING),
-            isPlaying = map.getBoolean(P.KEY_ADVANCING),
-            positionMs = map.getLong(P.KEY_POSITION_MS),
-            durationMs = map.getLong(P.KEY_DURATION_MS),
-            volume = map.getInt(P.KEY_VOLUME),
-            volumeMax = map.getInt(P.KEY_VOLUME_MAX),
-            at = SystemClock.elapsedRealtime(),
-        )
-        val queueRestoreCompleted = queueRestoreExpectedMediaId != null
-        queueRestoreExpectedMediaId?.let { expected ->
-            if (expected.isEmpty()) {
-                if (s.mediaId.isNotEmpty()) return
-                queueRestoreExpectedMediaId = null
-                status = s
-                sink?.onRemotePlaybackChanged()
-                changed()
-                return
-            }
-            val advance = s.positionMs - requestedPositionMs
-            val elapsed = (SystemClock.elapsedRealtime() - requestedAt).coerceAtLeast(0L)
-            if (s.mediaId != expected || s.playWhenReady != wantsPlay ||
-                advance < -SEEK_GRACE_MS || advance > elapsed + SEEK_GRACE_MS
-            ) return
-            queueRestoreExpectedMediaId = null
-        }
-        val volumeChanged = status?.let { it.volume != s.volume } ?: true
-        status = s
-        requestedAt = 0L
-        if (s.mediaId == onWatch.firstOrNull() || s.mediaId in onWatch) loading = false
-        if (!loading) wantsPlay = s.playWhenReady
-        if (queueRestoreCompleted) sendAhead()
-
-        val player = localPlayer()
-        if (player != null && s.mediaId.isNotEmpty() && player.currentMediaItem?.mediaId != s.mediaId) {
-            indexOf(player, s.mediaId)?.let { player.seekTo(it, 0L) }
-        }
-        if (!loading && s.state == Player.STATE_ENDED) onWatchFinished()
-        sink?.onRemotePlaybackChanged()
-        if (volumeChanged) sink?.onRemoteVolumeChanged()
-        changed()
-    }
-
-    /** The watch ran out of the tracks it holds; the phone's queue goes on. */
-    private fun onWatchFinished() {
-        val player = localPlayer() ?: return
-        when {
-            player.hasNextMediaItem() -> {
-                wantsPlay = true
-                player.seekToNextMediaItem()
-            }
-            player.repeatMode == Player.REPEAT_MODE_ALL && player.mediaItemCount > 0 -> {
-                wantsPlay = true
-                player.seekTo(0, 0L)
-            }
-            else -> {
-                wantsPlay = false
-                finished = true
-            }
-        }
-    }
-
-    private fun load(item: MediaItem?, positionMs: Long, play: Boolean, queueIndex: Int? = null) {
-        val player = localPlayer() ?: return
-        item ?: return
-        val index = queueIndex ?: indexOf(player, item.mediaId) ?: player.currentMediaItemIndex
-        val tracks = tracksFrom(player, index)
-        if (tracks.isEmpty()) return
-        wantsPlay = play
-        loading = true
-        finished = false
-        requestedPositionMs = positionMs
-        requestedAt = SystemClock.elapsedRealtime()
-        onWatch = tracks.map { it.getString(P.KEY_MEDIA_ID).orEmpty() }
-        val map = DataMap().apply {
-            putDataMapArrayList(P.KEY_TRACKS, tracks)
-            putLong(P.KEY_POSITION_MS, positionMs)
-            putBoolean(P.KEY_PLAYING, play)
-            putInt(P.KEY_REPEAT, player.repeatMode)
-        }
-        send(P.SPEAKER_LOAD, map.toByteArray())
-        changed()
-    }
-
-    /** Replaces what the watch holds after the playing track with what the phone's queue says. */
-    private fun sendAhead() {
-        if (queueRestoreExpectedMediaId != null) return
-        val player = localPlayer() ?: return
-        val playing = status?.mediaId ?: onWatch.firstOrNull() ?: return
-        val index = player.currentMediaItemIndex.takeIf {
-            queueRestoreCurrent != null && player.currentMediaItem === queueRestoreCurrent
-        } ?: indexOf(player, playing) ?: return
-        val ahead = tracksFrom(player, index).drop(1)
-        val ids = listOf(playing) + ahead.map { it.getString(P.KEY_MEDIA_ID).orEmpty() }
-        if (ids == onWatch) return
-        onWatch = ids
-        send(P.SPEAKER_AHEAD, DataMap().apply { putDataMapArrayList(P.KEY_TRACKS, ArrayList(ahead)) }.toByteArray())
-    }
-
-    private fun tracksFrom(player: Player, index: Int): ArrayList<DataMap> {
-        if (index !in 0 until player.mediaItemCount) return ArrayList()
-        val last = (index + AHEAD).coerceAtMost(player.mediaItemCount - 1)
-        return (index..last).mapNotNullTo(ArrayList()) { i ->
-            val item = player.getMediaItemAt(i)
-            val uri = item.localConfiguration?.uri ?: item.toSong().toMediaItem().localConfiguration?.uri
-                ?: return@mapNotNullTo null
-            DataMap().apply {
-                putString(P.KEY_MEDIA_ID, item.mediaId)
-                putString(P.KEY_TITLE, item.mediaMetadata.title?.toString().orEmpty())
-                putString(P.KEY_ARTIST, item.mediaMetadata.artist?.toString().orEmpty())
-                putString(P.KEY_URI, uri.toString())
-            }
-        }
-    }
-
-    private fun indexOf(player: Player, mediaId: String): Int? {
-        val from = player.currentMediaItemIndex.coerceAtLeast(0)
-        return (from until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == mediaId }
-            ?: (0 until from).firstOrNull { player.getMediaItemAt(it).mediaId == mediaId }
-    }
-
-    private fun send(command: String, arg: String = "") = send(command, arg.toByteArray())
-
-    private fun send(command: String, payload: ByteArray) {
-        WearBridge.sendToWatch(app, "${P.PATH_SPEAKER}/$command", payload) { delivered ->
-            if (!delivered) main.post { if (active) stop(resumeHere = false) }
-        }
-    }
-
-    private fun changed() {
-        WearBridge.onSpeakerChanged(this)
-        onChanged()
-    }
-
-    private val main = Handler(Looper.getMainLooper())
-
-    private companion object {
-        /** Tracks held on the watch past the playing one. */
-        const val AHEAD = 2
-
-        /** How long a seek is believed over the watch's last report. */
-        const val SEEK_GRACE_MS = 1_500L
     }
 }

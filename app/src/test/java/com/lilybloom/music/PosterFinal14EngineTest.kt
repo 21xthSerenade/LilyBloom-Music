@@ -97,10 +97,10 @@ class PosterFinal14EngineTest {
         )
         assertTrue(heavyStill < estimated)
         val silent = posterVideoBitrate(
-            1080, 1920, 30, 120, motionPhoto = true, silent = true,
+            1080, 1920, 30, 180, motionPhoto = true, silent = true,
         )
         val withSong = posterVideoBitrate(
-            1080, 1920, 30, 120, motionPhoto = true, silent = false,
+            1080, 1920, 30, 180, motionPhoto = true, silent = false,
         )
         assertTrue(silent > withSong)
     }

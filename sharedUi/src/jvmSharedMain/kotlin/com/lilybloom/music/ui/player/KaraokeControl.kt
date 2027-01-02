@@ -83,6 +83,7 @@ internal fun LyricsToggles(
     left: Boolean,
     enabled: Boolean = true,
     onKaraokeTouch: () -> Unit = {},
+    onMotionStyleClick: (() -> Unit)? = null,
 ) {
     val hasLyrics = enabled && !lyrics.isNullOrEmpty()
     val translate = @Composable {
@@ -94,7 +95,7 @@ internal fun LyricsToggles(
                 onClick = translation.toggleTranslation,
             )
             Spacer(Modifier.width(8.dp))
-            LyricMotionStyleButton(enabled = hasLyrics)
+            LyricMotionStyleButton(enabled = hasLyrics, onOpenRequest = onMotionStyleClick)
         }
     }
     when {
@@ -227,6 +228,7 @@ private fun StemRow(stem: KaraokeStem, saved: Float, onChange: (Float) -> Unit) 
             onValueChange = set,
             idleHeight = 6.dp,
             activeHeight = 10.dp,
+            activeColor = Color(0xFF34C759),
             modifier = Modifier
                 .width(SLIDER)
                 .padding(end = 10.dp)

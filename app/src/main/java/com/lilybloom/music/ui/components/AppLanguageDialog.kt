@@ -48,47 +48,64 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.addon.AddonAuth
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import java.util.Locale
 
-/** Language tag paired with its display-name string. */
-data class AppLanguage(val tag: String, val nameRes: Int)
+/** Language tag, localized name, and its own name (endonym). */
+data class AppLanguage(val tag: String, val nameRes: Int, val endonym: String)
 
 val SUPPORTED_LANGUAGES = listOf(
-    AppLanguage("en", R.string.english),
-    AppLanguage("es", R.string.spanish),
-    AppLanguage("fr", R.string.french),
-    AppLanguage("de", R.string.german),
-    AppLanguage("pl", R.string.polish),
-    AppLanguage("pt", R.string.portuguese),
-    AppLanguage("id", R.string.indonesian),
-    AppLanguage("hi", R.string.hindi),
-    AppLanguage("ja", R.string.japanese),
-    AppLanguage("ru", R.string.russian),
-    AppLanguage("zh-CN", R.string.chinese_simplified),
-    AppLanguage("zh-TW", R.string.chinese_traditional),
-    AppLanguage("it", R.string.italian),
-    AppLanguage("tr", R.string.turkish),
-    AppLanguage("th", R.string.thai),
-    AppLanguage("vi", R.string.vietnamese),
-    AppLanguage("ko", R.string.korean),
-    AppLanguage("sv", R.string.swedish),
+    AppLanguage("en", R.string.english, "English"),
+    AppLanguage("es", R.string.spanish, "Español"),
+    AppLanguage("fr", R.string.french, "Français"),
+    AppLanguage("de", R.string.german, "Deutsch"),
+    AppLanguage("pl", R.string.polish, "Polski"),
+    AppLanguage("pt", R.string.portuguese, "Português"),
+    AppLanguage("id", R.string.indonesian, "Bahasa Indonesia"),
+    AppLanguage("hi", R.string.hindi, "हिन्दी"),
+    AppLanguage("ja", R.string.japanese, "日本語"),
+    AppLanguage("ru", R.string.russian, "Русский"),
+    AppLanguage("zh-CN", R.string.chinese_simplified, "简体中文"),
+    AppLanguage("zh-TW", R.string.chinese_traditional, "繁體中文"),
+    AppLanguage("zh-HK", R.string.chinese_hong_kong, "繁體中文（香港）"),
+    AppLanguage("it", R.string.italian, "Italiano"),
+    AppLanguage("tr", R.string.turkish, "Türkçe"),
+    AppLanguage("th", R.string.thai, "ไทย"),
+    AppLanguage("vi", R.string.vietnamese, "Tiếng Việt"),
+    AppLanguage("ko", R.string.korean, "한국어"),
+    AppLanguage("sv", R.string.swedish, "Svenska"),
+    AppLanguage("ar", R.string.arabic, "العربية"),
+    AppLanguage("nl", R.string.dutch, "Nederlands"),
 )
 
 fun languageDisplayNameRes(languageTag: String): Int {
-    val norm = com.lilybloom.music.data.LocaleTags.normalizeAppTag(languageTag)
+    val norm = com.lilybloom.music.data.LocaleTags.canonicalAppTag(languageTag)
     return SUPPORTED_LANGUAGES.firstOrNull {
-        com.lilybloom.music.data.LocaleTags.normalizeAppTag(it.tag) == norm
+        com.lilybloom.music.data.LocaleTags.canonicalAppTag(it.tag) == norm
     }?.nameRes ?: R.string.english
 }
 
 
 /** Applies [tag] and restarts the whole app process. */
 internal fun applyAppLanguageAndRestart(context: Context, tag: String) {
-    com.lilybloom.music.AppLocale.store(context, tag)
-    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+    val canonicalTag = com.lilybloom.music.data.LocaleTags.canonicalAppTag(tag)
+    com.lilybloom.music.AppLocale.store(context, canonicalTag)
+    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(canonicalTag))
+    restartApp(context)
+}
+
+/** Persists follow-system, clears per-app locales, and restarts. */
+internal fun applyFollowSystemAndRestart(context: Context) {
+    com.lilybloom.music.AppLocale.store(
+        context,
+        com.lilybloom.music.data.LocaleTags.FOLLOW_SYSTEM,
+    )
+    AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+    restartApp(context)
+}
+
+private fun restartApp(context: Context) {
     var ctx: Context? = context
     while (ctx is ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
     val activity = ctx as? Activity
@@ -111,14 +128,14 @@ private const val TESTER_TAPS = 10
 private const val TESTER_TAP_GAP_MS = 2_000L
 
 /** Same frosted iOS alert as [LyricsSourcesDialog]. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AppLanguageDialog(
     hazeState: HazeState,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceBlurDialog.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val context = LocalContext.current
 
     var titleTaps by remember { mutableIntStateOf(0) }
@@ -130,10 +147,19 @@ fun AppLanguageDialog(
     }
 
     val shape = RoundedCornerShape(ALERT_CORNER)
-    val currentLanguage = com.lilybloom.music.data.LocaleTags.normalizeAppTag(
-        com.lilybloom.music.AppLocale.storedTag(context)
-            ?: AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+    val storedTag = com.lilybloom.music.AppLocale.storedTag(context)
+    val appCompatTag = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+    val followSystem = storedTag == com.lilybloom.music.data.LocaleTags.FOLLOW_SYSTEM ||
+        (storedTag == null && appCompatTag == null)
+    val currentLanguage = com.lilybloom.music.data.LocaleTags.canonicalAppTag(
+        storedTag?.takeIf { it != com.lilybloom.music.data.LocaleTags.FOLLOW_SYSTEM }
+            ?: appCompatTag
             ?: Locale.getDefault().toLanguageTag(),
+    )
+    val systemLanguage = com.lilybloom.music.data.LocaleTags.resolveSystemTag(
+        android.content.res.Resources.getSystem().configuration.locales.let { list ->
+            (0 until list.size()).map { list.get(it).toLanguageTag() }
+        },
     )
 
     Box(
@@ -152,13 +178,10 @@ fun AppLanguageDialog(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape, surface = GlassSurface.DIALOG)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(
@@ -204,13 +227,31 @@ fun AppLanguageDialog(
             }
 
             LazyColumn(modifier = Modifier.heightIn(max = LANGUAGE_LIST_MAX_HEIGHT)) {
+                item(key = "follow-system") {
+                    AlertRule()
+                    LanguageRow(
+                        label = stringResource(R.string.follow_system),
+                        subtitle = SUPPORTED_LANGUAGES.firstOrNull {
+                            it.tag == systemLanguage
+                        }?.endonym,
+                        selected = followSystem,
+                        onClick = {
+                            if (followSystem) onDismiss()
+                            else applyFollowSystemAndRestart(context)
+                        },
+                    )
+                }
                 items(SUPPORTED_LANGUAGES, key = { it.tag }) { language ->
                     AlertRule()
                     LanguageRow(
-                        language = language,
-                        selected = com.lilybloom.music.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage,
+                        label = language.endonym,
+                        subtitle = null,
+                        selected = !followSystem &&
+                            com.lilybloom.music.data.LocaleTags.canonicalAppTag(language.tag) == currentLanguage,
                         onClick = {
-                            if (com.lilybloom.music.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage) {
+                            if (!followSystem &&
+                                com.lilybloom.music.data.LocaleTags.canonicalAppTag(language.tag) == currentLanguage
+                            ) {
                                 onDismiss()
                             } else {
                                 applyAppLanguageAndRestart(context, language.tag)
@@ -224,7 +265,7 @@ fun AppLanguageDialog(
 }
 
 @Composable
-private fun LanguageRow(language: AppLanguage, selected: Boolean, onClick: () -> Unit) {
+private fun LanguageRow(label: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Row(
@@ -242,12 +283,20 @@ private fun LanguageRow(language: AppLanguage, selected: Boolean, onClick: () ->
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(language.nameRes),
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (selected) {
             Icon(
                 imageVector = Icons.Rounded.Check,

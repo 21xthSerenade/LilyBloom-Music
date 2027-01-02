@@ -6,10 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -20,10 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.ui.components.MENU_FROST_ALPHA
 import com.lilybloom.music.ui.components.MenuFrostDark
-import com.lilybloom.music.ui.components.liveMenuFrost
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 
 /** The ⋯ menu's frost, for the player's own drawers and popups: a still of the player. */
 @Stable
@@ -60,31 +55,15 @@ internal fun FrostedPlayerFrame(
     overlays: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    if (frost != null && !live) {
-        val open by rememberUpdatedState(overlayOpen)
-        LaunchedEffect(frost) {
-            snapshotFlow { open() }.collectLatest { up ->
-                if (up) {
-                    frost.capture()
-                } else {
-                    delay(FROST_RELEASE_DELAY_MS)
-                    frost.release()
-                }
-            }
-        }
-    }
     Box(modifier.fillMaxSize()) {
-        val source = if (frost != null) with(frost) { Modifier.frostSource() } else Modifier
-        Box(Modifier.fillMaxSize().then(source)) {
+        Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
                 LocalPlayerChrome provides chrome,
                 LocalChromeSoftened provides softened,
                 content = content,
             )
         }
-        CompositionLocalProvider(LocalPlayerFrost provides frost?.takeIf { !live }) {
-            overlays()
-        }
+        overlays()
     }
 }
 
@@ -100,12 +79,11 @@ fun Modifier.playerMenuSurface(
     slabAlpha: Float = MENU_FROST_ALPHA,
 ): Modifier {
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val frost = LocalPlayerFrost.current
     return clip(shape).then(
-        when {
-            reduceDynamicBlur || (frost == null && hazeState == null) -> Modifier.background(MenuFrostDark)
-            frost != null -> with(frost) { Modifier.frostPanel(shape, MenuFrostDark.copy(alpha = slabAlpha)) }
-            else -> Modifier.liveMenuFrost(hazeState!!, MenuFrostDark, slabAlpha)
+        if (reduceDynamicBlur) {
+            Modifier.background(MenuFrostDark)
+        } else {
+            Modifier.translucentMask(MenuFrostDark, alpha = maxOf(slabAlpha, 0.88f))
         },
     )
 }
@@ -114,6 +92,6 @@ fun Modifier.playerMenuSurface(
 @Composable
 fun Modifier.playerBarSurface(shape: Shape, hazeState: HazeState?): Modifier {
     val plain by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    return playerMenuSurface(shape, hazeState, slabAlpha = if (plain) 0.70f else 0.45f)
+    return playerMenuSurface(shape, hazeState, slabAlpha = if (plain) 0.86f else 0.78f)
         .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
 }

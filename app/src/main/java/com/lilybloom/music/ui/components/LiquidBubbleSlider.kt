@@ -1,20 +1,14 @@
 package com.lilybloom.music.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -22,11 +16,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,12 +28,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lilybloom.music.ui.player.LiquidGlassSliderStyle
+import com.lilybloom.music.ui.player.SliderGeometry
 import kotlin.math.roundToInt
 
-/** The studios' one slider: the iOS model (thick rounded track. */
+/** The studios' one slider: Prismal glass when Liquid Glass is on, a plain slider otherwise. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiquidBubbleSlider(
@@ -49,151 +47,119 @@ fun LiquidBubbleSlider(
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     onValueChangeFinished: (() -> Unit)? = null,
-    centreMark: Boolean = false,
+    /** Explicit zero for a centre-zero slider: fill runs zero to centre, tick at zero. */
+    zeroValue: Float? = null,
     bubbleLabel: String? = null,
     enabled: Boolean = true,
     steps: Int = 0,
+    style: LiquidGlassSliderStyle = LiquidGlassSliderStyle.HANDLE,
+    /** The colour directly behind the slider; the lens refracts it. */
+    surfaceColor: Color = MaterialTheme.colorScheme.surface,
+    fillColor: Color = MaterialTheme.colorScheme.onSurface,
+    showValueBubble: Boolean = false,
+    /** Prismal glass slider; only surfaces outside the player opt in. */
+    prismal: Boolean = false,
 ) {
-    val active = MaterialTheme.colorScheme.onSurface
-    val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-    val mark = MaterialTheme.colorScheme.onSurfaceVariant
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val dragged by interactionSource.collectIsDraggedAsState()
-    val held = (pressed || dragged) && enabled
-    val growState: State<Float> = animateFloatAsState(
-        targetValue = if (held) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "bubbleGrow",
-    )
-    val currentValue by rememberUpdatedState(value)
-    val derivedLabel by remember(valueRange) {
-        derivedStateOf {
-            val span = valueRange.endInclusive - valueRange.start
-            val percent = if (span > 0f) {
-                ((currentValue - valueRange.start) / span * 100f).roundToInt().coerceIn(0, 100)
-            } else {
-                0
+    val fraction = SliderGeometry.fraction(value, valueRange.start, valueRange.endInclusive)
+    Box(modifier.fillMaxWidth()) {
+        // The zero tick sits under the slider: drawn after it, its
+        // full-width canvas would eat every drag on the track.
+        if (zeroValue != null) {
+            val zeroFraction = SliderGeometry.fraction(
+                zeroValue, valueRange.start, valueRange.endInclusive,
+            )
+            Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .offset(y = 6.dp),
+            ) {
+                val x = size.width * zeroFraction
+                drawRoundRect(
+                    color = Color.Gray.copy(alpha = 0.7f),
+                    topLeft = Offset(x - 1.dp.toPx(), size.height / 2f - 5.dp.toPx()),
+                    size = Size(2.dp.toPx(), 10.dp.toPx()),
+                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                )
             }
-            "$percent%"
+        }
+        if (prismal && LocalLiquidGlassEnabled.current && isGlassSupported() && enabled) {
+            // The page backdrop records this slider, so sampling it cycles. The thumb
+            // refracts its own track over a flat surface colour instead.
+            val surface = surfaceColor
+            val prismalBackdrop = com.styropyr0.prismal.sources.rememberPrismalCanvasSource {
+                drawRect(surface)
+            }
+            // Keyed on nothing: keying on value recreated the slider
+            // mid-drag and killed the gesture under the finger.
+            var localValue by remember { mutableFloatStateOf(value) }
+            var dragging by remember { androidx.compose.runtime.mutableStateOf(false) }
+            // While the finger is down the local value owns the thumb.
+            // Parents round, step, or lag their value, and syncing that
+            // back mid-drag reset the slider under the finger.
+            androidx.compose.runtime.LaunchedEffect(value) {
+                if (!dragging && localValue != value) localValue = value
+            }
+            com.styropyr0.prismal.components.PrismalGlassSlider(
+                value = { localValue },
+                onValueChange = { dragging = true; localValue = it; onValueChange(it) },
+                valueRange = valueRange,
+                visibilityThreshold = 0.001f,
+                chromaticAberration = 1.5f,
+                steps = steps,
+                onValueChangeFinished = {
+                    dragging = false
+                    onValueChangeFinished?.invoke()
+                },
+                backdrop = prismalBackdrop,
+                accentColor = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+                    Color.Black
+                } else {
+                    Color.White
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
+        } else {
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                steps = steps,
+                enabled = enabled,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = SliderDefaults.colors(
+                    thumbColor = fillColor,
+                    activeTrackColor = fillColor,
+                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                ),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
+        }
+        if (showValueBubble && bubbleLabel != null) {
+            val label = bubbleLabel
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        IntOffset(
+                            x = ((fraction - 0.5f) * 220).roundToInt(),
+                            y = (-18).dp.roundToPx(),
+                        )
+                    }
+                    .shadow(4.dp, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
-    val label = bubbleLabel ?: derivedLabel
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
-        steps = steps,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        modifier = modifier,
-        colors = SliderDefaults.colors(
-            thumbColor = Color.White,
-            activeTrackColor = active,
-            inactiveTrackColor = inactive,
-            disabledThumbColor = Color.White,
-            disabledActiveTrackColor = active.copy(alpha = 0.35f),
-            disabledInactiveTrackColor = inactive,
-        ),
-        thumb = {
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .offset(y = (-48).dp)
-                        .graphicsLayer {
-                            val grow = growState.value
-                            val scale = 0.55f + 0.45f * grow
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = grow.coerceIn(0f, 1f)
-                            translationY = (1f - grow) * 14.dp.toPx()
-                        }
-                        .shadow(10.dp, RoundedCornerShape(50), clip = false)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.82f))
-                        .border(
-                            width = 0.75.dp,
-                            color = Color.White.copy(alpha = 0.9f),
-                            shape = RoundedCornerShape(50),
-                        )
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFeatureSettings = "tnum",
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111114),
-                        maxLines = 1,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .graphicsLayer {
-                            val grow = growState.value
-                            val scale = 1f + 0.38f * grow
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 1f - 0.18f * grow
-                        }
-                        .shadow(6.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .border(
-                            width = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            shape = CircleShape,
-                        ),
-                )
-            }
-        },
-        track = { state ->
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp),
-            ) {
-                val range = state.valueRange
-                val fraction = if (range.endInclusive > range.start) {
-                    ((state.value - range.start) / (range.endInclusive - range.start))
-                        .coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                val grow = growState.value
-                val inset = 14.dp.toPx()
-                val travel = (size.width - inset * 2f).coerceAtLeast(0f)
-                val trackHeight = (8f + 3f * grow).dp.toPx()
-                val top = (size.height - trackHeight) / 2f
-                val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-                drawRoundRect(
-                    color = inactive,
-                    topLeft = Offset(inset, top),
-                    size = Size(travel, trackHeight),
-                    cornerRadius = corner,
-                )
-                if (fraction > 0f) {
-                    drawRoundRect(
-                        color = active,
-                        topLeft = Offset(inset, top),
-                        size = Size(travel * fraction, trackHeight),
-                        cornerRadius = corner,
-                    )
-                }
-                if (centreMark) {
-                    val centreX = inset + travel / 2f
-                    drawRoundRect(
-                        color = mark.copy(alpha = 0.55f),
-                        topLeft = Offset(centreX - 1.dp.toPx(), size.height / 2f - 7.dp.toPx()),
-                        size = Size(2.dp.toPx(), 14.dp.toPx()),
-                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
-                    )
-                }
-            }
-        },
-    )
 }

@@ -5,13 +5,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,9 +16,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -43,9 +43,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.settings.MixBlend
@@ -55,7 +59,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Apple Music's scrubber: a hairline capsule with no thumb knob. */
+/** The player's bar, on the shared geometry contract ([SliderGeometry]). */
 @Composable
 fun ThinSlider(
     value: Float,
@@ -80,19 +84,17 @@ fun ThinSlider(
     markerColor: Color = Color.White.copy(alpha = 0.5f),
     /** Colour-dodges the bar into what is behind it, as the player's glyphs are. */
     vibrant: Boolean = false,
-    /** The played stretch as a travelling sine wave. */
+    /** Colour-dodges only the empty track; the fill keeps its own colour. */
+    vibrantInactiveOnly: Boolean = false,
+    /** The played stretch as a travelling sine wave, with no thumb. */
     wavy: Boolean = false,
     wavyPlaying: Boolean = false,
+    /** Player volume is a plain bar: no thumb, knob, or dot in any state. */
+    showThumb: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
-    val height by animateDpAsState(
-        targetValue = if (dragging) activeHeight else idleHeight,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "sliderHeight",
-    )
+    val knobSurface = showThumb && !wavy
+    val lightTheme = MaterialTheme.colorScheme.onSurface.luminance() < 0.5f
     val wavePhase = if (wavy && wavyPlaying && !dragging) {
         rememberInfiniteTransition(label = "seekWave").animateFloat(
             initialValue = 0f,
@@ -143,64 +145,118 @@ fun ThinSlider(
         modifier = modifier
             .fillMaxWidth()
             .height(activeHeight + 22.dp)
-            .pointerInput(Unit) {
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(0f, 1f), 0f..1f)
+                setProgress { target ->
+                    onValueChange(target.coerceIn(0f, 1f))
+                    onValueChangeFinished?.invoke()
+                    true
+                }
+            }
+            .pointerInput(knobSurface) {
+                fun fractionAt(x: Float): Float = if (knobSurface) {
+                    SliderGeometry.fractionAt(
+                        size.width.toFloat(),
+                        x,
+                        SliderGeometry.KNOB_DIAMETER_DP.dp.toPx(),
+                    )
+                } else {
+                    (x / size.width).coerceIn(0f, 1f)
+                }
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    dragging = true
-                    onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!pointer.pressed) {
-                            pointer.consume()
-                            break
-                        }
-                        if (pointer.positionChanged()) {
-                            onValueChange((pointer.position.x / size.width).coerceIn(0f, 1f))
-                            pointer.consume()
-                        }
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    // Only a horizontal drag or a clean tap moves the slider;
+                    // vertical scrolls starting on the band pass through.
+                    val slop = awaitTouchSlopOrCancellation(down.id) { change, over ->
+                        if (kotlin.math.abs(over.x) > kotlin.math.abs(over.y)) change.consume()
                     }
-
+                    if (slop == null) {
+                        // Clean tap: jump to the tapped position.
+                        dragging = true
+                        onValueChange(fractionAt(down.position.x))
+                        dragging = false
+                        onValueChangeFinished?.invoke()
+                        return@awaitEachGesture
+                    }
+                    if (!slop.isConsumed) {
+                        return@awaitEachGesture
+                    }
+                    dragging = true
+                    onValueChange(fractionAt(slop.position.x))
+                    horizontalDrag(slop.id) { change ->
+                        onValueChange(fractionAt(change.position.x))
+                        change.consume()
+                    }
                     dragging = false
                     onValueChangeFinished?.invoke()
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
+        if (vibrantInactiveOnly) {
+            Canvas(
+                Modifier.fillMaxWidth().height(idleHeight).vibrantChrome(true),
+            ) {
+                drawRoundRect(
+                    color = inactiveColor,
+                    size = size,
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
+            }
+        }
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(height)
+                .height(idleHeight)
                 .vibrantChrome(vibrant),
         ) {
             val radius = CornerRadius(size.height / 2f)
             val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
             val base = value.coerceIn(0f, 1f)
             val fraction = base + (1f - base) * cover
-            val filled = size.width * fraction * fillFactor
-            if (wavy) {
+            val knob = SliderGeometry.KNOB_DIAMETER_DP.dp.toPx()
+            // Track span and the x a fraction maps to, per surface.
+            val trackStart = if (knobSurface) SliderGeometry.trackStart(knob) else 0f
+            val trackEnd = if (knobSurface) {
+                SliderGeometry.trackEnd(size.width, knob)
+            } else {
+                size.width
+            }
+            fun mapX(f: Float): Float = if (knobSurface) {
+                SliderGeometry.centre(size.width, f, knob)
+            } else {
+                size.width * f.coerceIn(0f, 1f)
+            }
+            // Fill ends at the centre (knob) or width * fraction (no thumb); the sheen
+            // retracts it toward the track start.
+            val fillEnd = trackStart + (mapX(fraction) - trackStart) * fillFactor
+            if (wavy && !vibrantInactiveOnly) {
                 val track = 3.2.dp.toPx()
-                val playedEnd = filled.coerceAtLeast(size.height * fillFactor)
-                    .coerceAtMost(size.width)
-                if (playedEnd < size.width - track / 2f) {
+                val centreY = size.height / 2f
+                val waveEnd = fillEnd.coerceIn(track / 2f, (size.width - track / 2f).coerceAtLeast(track / 2f))
+                if (fraction <= 0f || fillFactor <= 0f || waveEnd < size.width - track / 2f) {
                     drawLine(
                         color = inactiveColor,
                         start = Offset(
-                            maxOf(track / 2f, playedEnd),
-                            size.height / 2f,
+                            if (fraction > 0f && fillFactor > 0f) waveEnd else track / 2f,
+                            centreY,
                         ),
-                        end = Offset(size.width - track / 2f, size.height / 2f),
+                        end = Offset(size.width - track / 2f, centreY),
                         strokeWidth = track,
                         cap = StrokeCap.Round,
                     )
                 }
-            } else {
-                drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            } else if (!vibrantInactiveOnly) {
+                drawRoundRect(
+                    color = inactiveColor,
+                    topLeft = Offset(trackStart, 0f),
+                    size = Size((trackEnd - trackStart).coerceAtLeast(0f), size.height),
+                    cornerRadius = radius,
+                )
             }
             shownWindow?.takeIf { windowAlpha > 0f }?.let { window ->
-                val from = size.width * window.start.coerceIn(0f, 1f)
-                val to = size.width * window.endInclusive.coerceIn(0f, 1f)
+                val from = mapX(window.start)
+                val to = mapX(window.endInclusive)
                 val span = to - from
                 if (span > 0f) {
                     val feather = (span * WINDOW_FEATHER_SHARE)
@@ -220,20 +276,23 @@ fun ThinSlider(
                             startX = from,
                             endX = to,
                         ),
-                        size = size,
+                        topLeft = Offset(from, 0f),
+                        size = Size(span, size.height),
                         cornerRadius = radius,
                     )
                 }
             }
-            if (filled > 0f) {
+            if (fraction > 0f && fillFactor > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
-                val played = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
                 if (wavy) {
                     val stroke = 3.2.dp.toPx()
                     val amplitude = 2.4.dp.toPx() * waveAmplitude
                     val wavelength = WAVE_LENGTH.toPx()
                     val centreY = size.height / 2f
-                    val endX = played.coerceAtLeast(stroke)
+                    val endX = fillEnd.coerceIn(
+                        stroke / 2f,
+                        (size.width - stroke / 2f).coerceAtLeast(stroke / 2f),
+                    )
                     val phase = wavePhase?.value ?: 0f
                     val path = wavePath
                     path.reset()
@@ -248,28 +307,47 @@ fun ThinSlider(
                         color = activeColor.copy(alpha = alpha),
                         style = Stroke(width = stroke, cap = StrokeCap.Round),
                     )
-                    val thumbWidth = 3.5.dp.toPx()
-                    val thumbHeight = minOf(size.height, 16.dp.toPx())
-                    val thumbX = endX.coerceIn(
-                        thumbWidth / 2f,
-                        size.width - thumbWidth / 2f,
-                    )
+                } else if (fillEnd > trackStart) {
                     drawRoundRect(
                         color = activeColor.copy(alpha = alpha),
-                        topLeft = Offset(
-                            thumbX - thumbWidth / 2f,
-                            centreY - thumbHeight / 2f,
-                        ),
-                        size = Size(thumbWidth, thumbHeight),
-                        cornerRadius = CornerRadius(thumbWidth / 2f),
-                    )
-                } else {
-                    drawRoundRect(
-                        color = activeColor.copy(alpha = alpha),
-                        size = Size(played, size.height),
+                        topLeft = Offset(trackStart, 0f),
+                        size = Size(fillEnd - trackStart, size.height),
                         cornerRadius = radius,
                     )
                 }
+            }
+            if (wavy && fillFactor > 0f) {
+                val divider = SliderGeometry.wavyDivider(
+                    fillEnd = fillEnd,
+                    width = size.width,
+                    height = size.height,
+                    dividerWidth = SliderGeometry.WAVY_DIVIDER_WIDTH_DP.dp.toPx(),
+                    maxDividerHeight = SliderGeometry.WAVY_DIVIDER_MAX_HEIGHT_DP.dp.toPx(),
+                )
+                val alpha = if (dragging) {
+                    activeColor.alpha
+                } else {
+                    mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
+                }
+                drawRoundRect(
+                    color = activeColor.copy(alpha = alpha),
+                    topLeft = Offset(divider.left, divider.top),
+                    size = Size(divider.width, divider.height),
+                    cornerRadius = CornerRadius(divider.cornerRadius),
+                )
+            }
+        }
+        if (knobSurface) {
+            Canvas(Modifier.fillMaxWidth().height(activeHeight + 30.dp)) {
+                val knob = SliderGeometry.KNOB_DIAMETER_DP.dp.toPx()
+                drawPlainSliderKnob(
+                    center = Offset(
+                        SliderGeometry.centre(size.width, value, knob),
+                        size.height / 2f,
+                    ),
+                    radius = knob / 2f,
+                    lightTheme = lightTheme,
+                )
             }
         }
         AnimatedVisibility(
@@ -282,7 +360,7 @@ fun ThinSlider(
                 ),
             exit = fadeOut(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
         ) {
-            MixSheen(height = height, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
+            MixSheen(height = idleHeight, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
         }
     }
 }

@@ -82,7 +82,7 @@
     </string-array>
     <string name="lyrics_not_available">ไม่มีเนื้อเพลง</string>
     <string name="lyrics_offset">ค่าชดเชยเนื้อเพลง</string>
-    <string name="lyrics_offset_description">ค่าบวกจะแสดงเนื้อเพลงช้าลง</string>
+    <string name="lyrics_offset_description">ค่าบวกจะแสดงเนื้อเพลงเร็วขึ้น</string>
     <string name="lyrics_offset_reset">รีเซ็ต</string>
     <string name="lyrics_provider_current">ผู้ให้บริการปัจจุบัน</string>
     <string name="lyrics_provider_fetching">กำลังดึงเนื้อเพลง…</string>
@@ -144,9 +144,6 @@
     <string name="this_phone">โทรศัพท์เครื่องนี้</string>
     <string name="albums">อัลบั้ม</string>
     <string name="artists">ศิลปิน</string>
-    <string name="card_plays_format">%1$s plays</string>
-    <string name="card_songs_format">%1$s songs</string>
-    <string name="card_views_format">%1$s views</string>
     <string name="clear_search">ล้างการค้นหา</string>
     <string name="downloaded">ดาวน์โหลดแล้ว</string>
     <string name="explore">สำรวจ</string>
@@ -177,6 +174,7 @@
     <string name="shelf_charts">ชาร์ต</string>
     <string name="shelf_concerts">คอนเสิร์ต</string>
     <string name="shelf_featured_playlists_for_you">เพลย์ลิสต์แนะนำสำหรับคุณ</string>
+    <string name="home_featured">แนะนำ</string>
     <string name="shelf_for_you">สำหรับคุณ</string>
     <string name="shelf_forgotten_favorites">เพลงโปรดที่ถูกลืม</string>
     <string name="shelf_from_the_community">จากชุมชน</string>
@@ -354,4 +352,65 @@
     <string name="lyric_motion_beat_shake">สั่นตามจังหวะ</string>
     <string name="lyric_motion_split_letters">แยกตัวอักษร</string>
     <string name="lyric_motion_code_editor">ตัวแก้ไขโค้ด</string>
+    <string name="lyric_motion_save">บันทึก</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">ป๊อปอินโดนีเซีย</string>
+    <string name="category_recap">สรุป</string>
+    <string name="category_gaming">เกม</string>
+    <string name="category_party">ปาร์ตี้</string>
+    <string name="category_blues">บลูส์</string>
+    <string name="category_dangdut">ดันดุต</string>
+    <string name="category_decades">ทศวรรษ</string>
+    <string name="category_indonesian_rock">ร็อกอินโดนีเซีย</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">ป๊อป</string>
+    <string name="category_reggae_caribbean">เร็กเก้และแคริบเบียน</string>
+    <string name="category_thai">เพลงไทย</string>
+    <string name="category_country_americana">คันทรีและอเมริกานา</string>
+    <string name="shelf_forever_favorites">รายการโปรดตลอดไป!</string>
+    <string name="search_videos">วิดีโอ</string>
+    <plurals name="card_song_count">
+        <item quantity="other">%1$s เพลง</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="other">เล่น %1$s ครั้ง</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="other">ดู %1$s ครั้ง</item>
+    </plurals>
+    <string name="speed_dial_tile_description">สปีดไดอัล: %1$s</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">เชื่อมหรือซ้อนเพลงเข้ากับเพลงถัดไป</string>
+    <string name="sound_lyric_offset">ออฟเซ็ตเสียงและเนื้อเพลง</string>
+    <string name="sound_bit_perfect_continue">ดำเนินการต่อ</string>
+    <string name="sound_bit_perfect_message">เอฟเฟกต์เสียงใช้กับเอาต์พุตแบบ bit-perfect ไม่ได้ Bit-perfect จะหยุดชั่วคราวขณะที่เอฟเฟกต์เปิดอยู่ และจะกลับมาโดยอัตโนมัติเมื่อทุกอย่างกลับเป็นต้นฉบับ การตั้งค่า bit-perfect ของคุณจะไม่เปลี่ยน</string>
+    <string name="sound_bit_perfect_title">หยุด bit-perfect ชั่วคราวไหม?</string>
+    <string name="sound_effects_active">เปิดเอฟเฟกต์เสียงอยู่</string>
+    <string name="sound_effects_active_party">เอฟเฟกต์เสียงหยุดชั่วคราวใน Listen Together</string>
+    <string name="sound_effects_bit_perfect_paused">เปิดเอฟเฟกต์เสียงอยู่ · bit-perfect หยุดชั่วคราว</string>
+    <string name="sound_effects_reset">รีเซ็ตเสียง</string>
+    <string name="sound_equalizer">อีควอไลเซอร์</string>
+    <string name="sound_octave">อ็อกเทฟ</string>
+    <string name="sound_octave_higher">สูงกว่า</string>
+    <string name="sound_octave_lower">ต่ำกว่า</string>
+    <string name="sound_octave_original">ต้นฉบับ</string>
+    <string name="sound_pitch">ระดับเสียง</string>
+    <string name="sound_room">ห้อง</string>
+    <string name="sound_room_aula">Aula</string>
+    <string name="sound_room_bilik">Bilik</string>
+    <string name="sound_room_hening">Hening</string>
+    <string name="sound_room_kamar">Kamar</string>
+    <string name="sound_room_langit">Langit</string>
+    <string name="sound_speed">ความเร็ว</string>
+    <string name="sound_style">สไตล์เสียง</string>
+    <string name="sound_style_acoustic">อะคูสติก</string>
+    <string name="sound_style_bass">เบส</string>
+    <string name="sound_style_bright">สว่างใส</string>
+    <string name="sound_style_original">ต้นฉบับ</string>
+    <string name="sound_style_vocal">เสียงร้อง</string>
+    <string name="sound_style_warm">อบอุ่น</string>
+    <string name="shelf_new_albums_singles">อัลบั้มและซิงเกิลใหม่</string>
 </resources>

@@ -3,6 +3,7 @@ package com.lilybloom.music
 import com.lilybloom.music.ui.lyricvideo.LyricCodeLanguage
 import com.lilybloom.music.ui.lyricvideo.codeIdentifier
 import com.lilybloom.music.ui.lyricvideo.codeIndentLevel
+import com.lilybloom.music.ui.lyricvideo.codeInstrumentalTypingWindow
 import com.lilybloom.music.ui.lyricvideo.codeOpeningTypingWindow
 import com.lilybloom.music.ui.lyricvideo.codePrefix
 import com.lilybloom.music.ui.lyricvideo.codeScaffoldAfter
@@ -90,21 +91,21 @@ class CodeSyntaxVarietyTest {
         assertTrue(opener.contains("export"))
     }
 
-    @Test fun openerTypesAcrossAnEmptyIntroOnly() {
+    @Test fun openerTypesAcrossTheWholeIntro() {
         val intro = codeOpeningTypingWindow(
             segmentStartMs = 10_000L,
             firstLyricMs = 12_000L,
             openingChars = 45,
         )
-        assertEquals(12_000L, intro?.second)
         assertEquals(10_000L, intro?.first)
+        assertEquals(12_000L - 180L, intro?.second)
         val longIntro = codeOpeningTypingWindow(
             segmentStartMs = 0L,
             firstLyricMs = 20_000L,
             openingChars = 45,
         )
-        assertEquals(20_000L, longIntro?.second)
-        assertEquals(20_000L - 45L * 60L, longIntro?.first)
+        assertEquals(0L, longIntro?.first)
+        assertEquals(20_000L - 180L, longIntro?.second)
         assertEquals(
             null,
             codeOpeningTypingWindow(10_000L, 10_150L, openingChars = 45),
@@ -112,6 +113,24 @@ class CodeSyntaxVarietyTest {
         assertEquals(
             null,
             codeOpeningTypingWindow(10_000L, 10_000L, openingChars = 45),
+        )
+    }
+
+    @Test fun instrumentalTypesFromLyricEndToJustBeforeNextLyric() {
+        val window = codeInstrumentalTypingWindow(
+            previousLyricEndMs = 6_000L,
+            nextLyricStartMs = 14_000L,
+            bridgeChars = 80,
+        )
+        assertEquals(6_000L, window?.first)
+        assertEquals(14_000L - 180L, window?.second)
+        assertEquals(
+            null,
+            codeInstrumentalTypingWindow(6_000L, 7_000L, bridgeChars = 80),
+        )
+        assertEquals(
+            null,
+            codeInstrumentalTypingWindow(6_000L, 14_000L, bridgeChars = 0),
         )
     }
 

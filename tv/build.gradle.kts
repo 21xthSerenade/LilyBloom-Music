@@ -3,7 +3,6 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -32,14 +31,24 @@ val lastfmSecret: String = (
 val listenTogetherServer: String = (
     localProps.getProperty("LISTEN_TOGETHER_SERVER")
         ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://lilybloom-listen-together.onrender.com"
+        ?: "https://lilybloom-party.21xthserenade.workers.dev"
+    ).trim().trimEnd('/')
+
+val songGuessServer: String = (
+    localProps.getProperty("SONG_GUESS_SERVER")
+        ?: System.getenv("SONG_GUESS_SERVER")
+        ?: "https://lilybloom-guess.21xthserenade.workers.dev"
     ).trim().trimEnd('/')
 
 val betaSuffix = ""
 
 android {
     namespace = "com.lilybloom.music"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     androidResources {
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.onnx"
@@ -49,8 +58,8 @@ android {
         applicationId = "com.lilybloom.music.tv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "1.10.1"
+        versionCode = rootProject.extra["lilybloomVersionCode"] as Int
+        versionName = rootProject.extra["lilybloomVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -60,6 +69,11 @@ android {
             "String",
             "LISTEN_TOGETHER_SERVER",
             "\"${listenTogetherServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField(
+            "String",
+            "SONG_GUESS_SERVER",
+            "\"${songGuessServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
         buildConfigField("String", "ADDON_AUTH_URL", "\"\"")
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"LilyBloomTV-\"")
@@ -76,7 +90,8 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDir("../app/src/main/java")
+            java.setSrcDirs(listOf("src/main/java", "../app/src/main/java"))
+            kotlin.setSrcDirs(listOf("src/main/java", "../app/src/main/java", "../wearos/protocol"))
             res.srcDir("../app/src/main/res")
             assets.srcDir("../app/src/main/assets")
             jniLibs.srcDir("../app/src/main/jniLibs")
@@ -145,6 +160,7 @@ android {
     packaging {
         resources {
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            pickFirsts += setOf("META-INF/LICENSE.md", "META-INF/LICENSE.txt", "META-INF/NOTICE.md")
             excludes += setOf(
                 "org/bouncycastle/pqc/**",
                 "org/bouncycastle/x509/CertPathReviewerMessages*.properties",
@@ -155,6 +171,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
     testOptions {
         unitTests {
@@ -192,22 +209,22 @@ dependencies {
     implementation(project(":sharedUi"))
 
     // ---- Compose (Material 3) ----
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
-    implementation("androidx.compose.foundation:foundation:1.10.0")
+    implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.navigation:navigation-compose:2.8.5")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
+    implementation("androidx.work:work-runtime-ktx:2.11.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.webkit:webkit:1.14.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
@@ -227,31 +244,40 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
 
-    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
-    implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
-    implementation("io.coil-kt.coil3:coil-svg:3.0.4")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
+    implementation("io.coil-kt.coil3:coil-svg:3.7.0")
     implementation("com.github.cosmictaserdev-creator.Jetpack_SF_Symbols:sfsymbols-android:1.1.1") {
         isTransitive = false
     }
     implementation("androidx.palette:palette-ktx:1.0.0")
 
-    implementation("dev.chrisbanes.haze:haze:1.3.1")
-    implementation("dev.chrisbanes.haze:haze-materials:1.3.1")
+    implementation("dev.chrisbanes.haze:haze:2.3.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
+    implementation("dev.chrisbanes.haze:haze-blur-materials:2.3.0")
 
     implementation("com.google.zxing:core:3.5.3")
 
     implementation("com.halilibo.compose-richtext:richtext-ui-material3:0.20.0")
     implementation("com.halilibo.compose-richtext:richtext-commonmark:0.20.0")
 
-    implementation("io.ktor:ktor-client-core:3.5.2")
-    implementation("io.ktor:ktor-client-okhttp:3.5.2")
-    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("io.ktor:ktor-client-core:3.6.2")
+    implementation("io.ktor:ktor-client-okhttp:3.6.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
-    implementation("io.ktor:ktor-client-websockets:3.5.2")
+    implementation("io.ktor:ktor-client-websockets:3.6.2")
 
-    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.13.2")
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.14.0")
+    implementation("com.github.21xthSerenade.PrismalAGSL:Prismal:v1.0.23")
+    implementation("com.google.android.gms:play-services-litert:17.0.0")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    compileOnly("org.checkerframework:checker-qual:3.49.5")
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
 
     implementation(files(newPipeExtractorStripped))
     implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
@@ -303,14 +329,13 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
 }
 tasks.matching { it.name == "installDevDebug" }.configureEach { finalizedBy(verifyDevInstall) }
 
-val phoneJava = file("../app/src/main/java")
-val tvJava = file("src/main/java")
-val replacedByTv: Set<String> = fileTree(tvJava) { include("**/*.kt") }.files
-    .map { it.relativeTo(tvJava).invariantSeparatorsPath }
-    .filter { File(phoneJava, it).isFile }
-    .toSet()
+val replacedPhoneFiles = setOf(
+    file("../app/src/main/java/com/lilybloom/music/wear/WearBridge.kt").canonicalFile,
+    file("../app/src/main/java/com/lilybloom/music/wear/WatchInstaller.kt").canonicalFile,
+    file("../app/src/main/java/com/lilybloom/music/wear/WatchSpeaker.kt").canonicalFile,
+    file("../app/src/main/java/com/lilybloom/music/wear/WearBridgeStream.kt").canonicalFile,
+    file("../app/src/main/java/com/lilybloom/music/wear/WearCommandService.kt").canonicalFile,
+)
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    exclude { el ->
-        el.file.startsWith(phoneJava) && el.relativePath.pathString in replacedByTv
-    }
+    exclude { el -> el.file.canonicalFile in replacedPhoneFiles }
 }

@@ -131,7 +131,7 @@ object AddonAuth {
 
     /** Same rule as the auth service: case, spaces and dashes don't matter. */
     internal fun normalizeTesterCode(raw: String?): String =
-        raw.orEmpty().uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+        raw.orEmpty().uppercase(java.util.Locale.ROOT).filter { it in 'A'..'Z' || it in '0'..'9' }
 
     private const val TESTER_KEY = "code"
 

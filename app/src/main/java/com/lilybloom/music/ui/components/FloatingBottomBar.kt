@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -53,6 +55,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -60,11 +64,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.styropyr0.prismal.components.PrismalGlassBottomTab
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -72,6 +76,8 @@ import kotlin.math.roundToInt
 data class BottomTab(
     val label: String,
     val icon: ImageVector,
+    /** Shown when selected and inside the lifted lens; defaults to [icon]. */
+    val selectedIcon: ImageVector = icon,
 )
 
 /** The gap between the pill's glass edge and the tabs inside it. */
@@ -113,7 +119,6 @@ internal const val STRETCH = 0.16f
 /** How much of the stretch is taken back out of the indicator's height. */
 internal const val SQUASH = 0.5f
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun FloatingBottomBar(
     tabs: List<BottomTab>,
@@ -150,6 +155,9 @@ fun FloatingBottomBar(
 
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
     val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val currentIsRtl by rememberUpdatedState(isRtl)
+    val currentRowWidthPx by rememberUpdatedState(rowSize.width.toFloat())
     val currentLastIndex by rememberUpdatedState(tabs.lastIndex)
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
     val currentGlassSpec by rememberUpdatedState(glassSpec)
@@ -189,33 +197,94 @@ fun FloatingBottomBar(
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
     LaunchedEffect(selectedIndex) { lastHapticTab = selectedIndex }
 
+    val prismalBackdrop = LocalPrismalBackdrop.current
+    if (useGlass && !reduceDynamicBlur && prismalBackdrop != null) {
+        Box(
+            modifier = modifier
+                .windowInsetsPadding(floatingBarInsets)
+                .padding(horizontal = NAV_BAR_GUTTER)
+                .padding(bottom = NAV_BAR_LIFT)
+                .fillMaxWidth(),
+        ) {
+            com.styropyr0.prismal.components.PrismalGlassBottomTabs(
+                selectedTabIndex = { selectedIndex },
+                onTabSelected = { index ->
+                    if (index == selectedIndex) onActiveTabTap() else onTabSelected(index)
+                },
+                backdrop = prismalBackdrop,
+                tabsCount = tabs.size,
+                tintDropletContent = false,
+                refractionHeight = 24.dp,
+                refractionAmount = 44.dp,
+                dropletRefractionHeight = 20.dp,
+                dropletRefractionAmount = 24.dp,
+                dropletChromaticAberration = 2.0f,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                val highlighted =
+                    com.styropyr0.prismal.components.LocalPrismalBottomTabHighlightedIndex.current()
+                tabs.forEachIndexed { index, tab ->
+                    val selected = highlighted == index
+                    PrismalGlassBottomTab(
+                        onClick = {
+                            if (index == selectedIndex) onActiveTabTap() else onTabSelected(index)
+                        },
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = TAB_VERTICAL_PADDING),
+                        ) {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) Color.Black
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                modifier = Modifier.size(TAB_ICON_SIZE),
+                            )
+                            Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
+                            Text(
+                                text = tab.label,
+                                style = tabLabelStyle(),
+                                color = if (selected) Color.Black
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     Box(
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth()
-            .shadow(elevation = 14.dp, shape = pillShape, clip = false)
-            .clip(pillShape)
-            .then(
+            .shadow(elevation = 14.dp, shape = pillShape, clip = false),
+    ) {
+        // Glass clips itself; the bubble grows past it unclipped, corners intact.
+        Box(
+            Modifier.matchParentSize().clip(pillShape).then(
                 if (reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(shape = pillShape)
+                    Modifier.liquidGlass(shape = pillShape, surface = GlassSurface.BOTTOM_BAR)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
                         style = HazeMaterials.regular(container),
                     )
                 },
-            )
-            .border(
+            ).border(
                 GLASS_EDGE_WIDTH,
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
                 pillShape,
-            )
-            .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
-    ) {
+            ),
+        )
+        Box(Modifier.padding(horizontal = PILL_INSET, vertical = PILL_INSET)) {
         if (tabWidthPx > 0f) {
             Box(
                 modifier = Modifier
@@ -223,7 +292,7 @@ fun FloatingBottomBar(
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
                         val offset = pillOffset.value
-                        translationX = offset
+                        translationX = if (isRtl) -offset else offset
                         val target = dragTargetPx
                         val destination = if (target.isNaN()) {
                             currentSelectedIndex * tabStepPx
@@ -238,13 +307,18 @@ fun FloatingBottomBar(
                         val grow = bubbleGrow.value
                         scaleX = 1f + lag * STRETCH + grow * 0.05f
                         scaleY = 1f - lag * STRETCH * SQUASH + grow * 0.12f
+                        clip = true
+                        shape = pillShape
                     }
                     .clip(pillShape)
-                    .background(Color.White)
+                    .background(Color.White.copy(
+                        alpha = 1f - 0.45f * bubbleGrow.value))
                     .border(
-                        GLASS_EDGE_WIDTH,
-                        Color.Black.copy(alpha = 0.10f),
-                        pillShape,
+                        width = (0.5f + 1.5f * bubbleGrow.value).dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(
+                            alpha = 0.14f + 0.18f * bubbleGrow.value,
+                        ),
+                        shape = pillShape,
                     ),
             )
         }
@@ -258,9 +332,11 @@ fun FloatingBottomBar(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val step = currentTabStepPx
                         if (step <= 0f) return@awaitEachGesture
-                        fun targetFor(x: Float): Float =
-                            (x - currentTabWidthPx / 2f)
+                        fun targetFor(x: Float): Float {
+                            val logicalX = if (currentIsRtl) currentRowWidthPx - x else x
+                            return (logicalX - currentTabWidthPx / 2f)
                                 .coerceIn(0f, currentLastIndex * step)
+                        }
                         bubblePressed = true
                         dragTargetPx = targetFor(down.position.x)
                         lastHapticTab = (dragTargetPx / step).roundToInt()
@@ -332,6 +408,7 @@ fun FloatingBottomBar(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
         }
     }
 }
