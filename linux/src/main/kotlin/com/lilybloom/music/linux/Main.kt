@@ -122,7 +122,7 @@ private fun LilyLinuxApp() {
     var page by remember { mutableStateOf("Home") }
     var playing by remember { mutableStateOf(true) }
     var current by remember { mutableStateOf(tracks[0]) }
-    var position by remember { mutableFloatStateOf(46f) }
+    var position by remember { mutableFloatStateOf(47.5f) }
     var volume by remember { mutableFloatStateOf(0.7f) }
     LaunchedEffect(playing, current) {
         while (playing) {
@@ -174,32 +174,13 @@ private fun AuroraBackdrop(track: Track) {
         drawRect(
             Brush.linearGradient(
                 colors = listOf(
-                    c0.copy(alpha = 0.34f),
+                    c0.copy(alpha = 0.22f),
                     Color(0xFF141318),
                     c1.copy(alpha = 0.42f),
                     Color(0xFF0B0B0D),
                 ),
                 start = Offset(size.width * (0.15f * drift), 0f),
                 end = Offset(size.width, size.height),
-            ),
-        )
-        // Aurora band: one wide, feathered ribbon across the upper third.
-        val band = Path().apply {
-            moveTo(-size.width * 0.1f, size.height * (0.30f + 0.04f * drift))
-            cubicTo(
-                size.width * 0.3f, size.height * 0.02f,
-                size.width * 0.65f, size.height * 0.52f,
-                size.width * 1.1f, size.height * (0.16f + 0.05f * drift),
-            )
-            lineTo(size.width * 1.1f, -size.height * 0.2f)
-            lineTo(-size.width * 0.1f, -size.height * 0.2f)
-            close()
-        }
-        drawPath(
-            band,
-            Brush.verticalGradient(
-                colors = listOf(c0.copy(alpha = 0.20f), Color.Transparent),
-                startY = 0f, endY = size.height * 0.55f,
             ),
         )
         // Lower counter-wash so the player bar sits in colour, not flat black.
@@ -397,7 +378,7 @@ private fun LyricsPanel(track: Track, position: Float, playing: Boolean) {
             .clip(RoundedCornerShape(24.dp)).background(Color(0x1AFFFFFF))
             .border(1.dp, Line, RoundedCornerShape(24.dp)).padding(22.dp),
     ) {
-        Artwork(track, Modifier.fillMaxWidth().aspectRatio(1f))
+        Artwork(track, Modifier.width(196.dp).aspectRatio(1f).align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
