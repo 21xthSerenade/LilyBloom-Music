@@ -160,6 +160,7 @@ android {
     packaging {
         resources {
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            pickFirsts += setOf("META-INF/LICENSE.md", "META-INF/LICENSE.txt", "META-INF/NOTICE.md")
             excludes += setOf(
                 "org/bouncycastle/pqc/**",
                 "org/bouncycastle/x509/CertPathReviewerMessages*.properties",
