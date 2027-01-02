@@ -4,6 +4,7 @@ import '@fontsource/cormorant-garamond/latin-600.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import './wiki.css';
+import { applyDocumentLanguage, loadLocale, populateLanguageSelects, resolveLanguage, screenshotLanguage } from './i18n.js';
 
 const root = document.documentElement;
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
@@ -422,18 +423,37 @@ faq: [
 
 let language = root.dataset.language || 'en';
 let query = '';
+let activeLocale = null;
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rich = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-const t = (obj) => (typeof obj === 'string' ? obj : (obj[language] || obj.en || ''));
+const t = (obj) => {
+  if (typeof obj === 'string') return activeLocale?.wiki?.[obj] || obj;
+  if (!obj) return '';
+  return obj[language] || activeLocale?.wiki?.[obj.en] || obj.en || '';
+};
+const localizedItems = (sec) => sec.items[language]
+  || (sec.items.en || []).map((item) => activeLocale?.wiki?.[item] || item);
+function currentUi() {
+  if (UI[language]) return UI[language];
+  const ui = {};
+  for (const [key, value] of Object.entries(UI.en)) {
+    ui[key] = typeof value === 'string' ? (activeLocale?.wiki?.[value] || value) : value;
+  }
+  if (activeLocale?.results) {
+    const template = activeLocale.results;
+    ui.results = (n) => template.replace('{n}', new Intl.NumberFormat(language).format(n));
+  }
+  return ui;
+}
 
 function phoneFigure(ch) {
   if (!ch.img) return '';
   const cap = t(ch.cap || {});
   if (ch.localized) {
     return `<figure class="phone"><div class="phone-frame"><div class="phone-screen">
-      <img class="screenshot-light" src="/showcase/${ch.localized}-${language}-light.webp" alt="${esc(cap)}" loading="lazy" decoding="async" />
-      <img class="screenshot-dark" src="/showcase/${ch.localized}-${language}-dark.webp" alt="${esc(cap)}" loading="lazy" decoding="async" />
+      <img class="screenshot-light" src="/showcase/${ch.localized}-${screenshotLanguage(language)}-light.webp" alt="${esc(cap)}" loading="lazy" decoding="async" />
+      <img class="screenshot-dark" src="/showcase/${ch.localized}-${screenshotLanguage(language)}-dark.webp" alt="${esc(cap)}" loading="lazy" decoding="async" />
     </div></div><figcaption>${esc(cap)}</figcaption></figure>`;
   }
   return `<figure class="phone"><div class="phone-frame"><div class="phone-screen">
@@ -443,16 +463,16 @@ function phoneFigure(ch) {
 }
 
 function sectionText(sec, ch, secIndex) {
-  return [t(sec.h), t(sec.b), t(DETAILS[ch?.id]?.[secIndex] || ''), ...(sec.items[language] || sec.items.en || [])].join(' ').toLowerCase();
+  return [t(sec.h), t(sec.b), t(DETAILS[ch?.id]?.[secIndex] || ''), ...localizedItems(sec)].join(' ').toLowerCase();
 }
 
 function render() {
-  const ui = UI[language];
+  const ui = currentUi();
   document.querySelectorAll('[data-ui]').forEach((el) => { el.textContent = ui[el.dataset.ui] || el.textContent; });
   const search = document.querySelector('[data-search]');
   search.placeholder = ui.search;
   search.setAttribute('aria-label', ui.search);
-  document.title = language === 'id' ? 'Wiki · LilyBloom Music' : language === 'ja' ? 'Wiki · LilyBloom Music' : 'Wiki · LilyBloom Music';
+  document.title = 'Wiki · LilyBloom Music';
 
   const tocHtml = CHAPTERS.map((ch, i) =>
     `<a href="#${ch.id}" data-toc-link="${ch.id}">${String(i + 1).padStart(2, '0')} · ${esc(t(ch.title))}</a>`).join('');
@@ -465,7 +485,7 @@ function render() {
       const visible = !query || sectionText(sec, ch, secIndex).includes(query) || t(ch.title).toLowerCase().includes(query);
       if (visible && query) matchCount += 1;
       const detail = DETAILS[ch.id]?.[secIndex];
-      const items = (sec.items[language] || sec.items.en || []).map((item) => `<li>${rich(item)}</li>`).join('');
+      const items = localizedItems(sec).map((item) => `<li>${rich(item)}</li>`).join('');
       return `<section class="wiki-section" ${visible ? '' : 'hidden'}>
         <h3>${esc(t(sec.h))}</h3>
         ${t(sec.b) ? `<p>${rich(t(sec.b))}</p>` : ''}
@@ -508,21 +528,17 @@ function observeChapters() {
   document.querySelectorAll('.chapter:not([hidden])').forEach((el) => observer.observe(el));
 }
 
-function resolveLanguage(mode) {
-  if (mode !== 'auto') return mode;
-  const preferred = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
-  for (const item of preferred) {
-    const code = String(item).toLowerCase().split('-')[0];
-    if (['id', 'en', 'ja'].includes(code)) return code;
-  }
-  return 'en';
-}
-function applyLanguage(mode, save = true) {
-  language = resolveLanguage(mode);
-  if (language === 'ja') loadJapaneseFonts();
+let languageRequest = 0;
+async function applyLanguage(mode, save = true) {
+  const request = ++languageRequest;
+  const resolved = resolveLanguage(mode);
+  if (resolved === 'ja') loadJapaneseFonts();
+  const locale = await loadLocale(resolved);
+  if (request !== languageRequest) return;
+  activeLocale = locale;
+  language = resolved;
   root.dataset.languageMode = mode;
-  root.dataset.language = language;
-  root.lang = language;
+  applyDocumentLanguage(root, language);
   document.querySelectorAll('[data-language-select]').forEach((select) => { select.value = mode; });
   if (save) { try { localStorage.setItem('lilybloom-language', mode); } catch {} }
   render();
@@ -539,6 +555,7 @@ function applyTheme(mode, save = true) {
   if (save) { try { localStorage.setItem('lilybloom-theme', mode); } catch {} }
 }
 
+populateLanguageSelects();
 applyTheme(root.dataset.themeMode || 'system', false);
 applyLanguage(root.dataset.languageMode || 'auto', false);
 

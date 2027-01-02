@@ -2,7 +2,7 @@
 
 Production website and illustrated Wiki for LilyBloom Music, live at [lilybloom-music.vercel.app](https://lilybloom-music.vercel.app) with the Wiki at [/wiki](https://lilybloom-music.vercel.app/wiki).
 
-This folder is the source of truth. Vercel deploys production from the `main` branch with this folder as the root directory. The site is a Vite vanilla static site using GSAP and ScrollTrigger for scroll storytelling, Motion for micro-interactions, and Lenis for desktop smooth scrolling. It supports system and manual light and dark themes, plus automatic and manual Indonesian, English, and Japanese language selection. Screenshots are real app captures and are shared across all three website languages.
+This folder is the source of truth. Vercel deploys production from the `main` branch with this folder as the root directory. The site is a Vite vanilla static site using GSAP and ScrollTrigger for scroll storytelling, Motion for micro-interactions, and Lenis for desktop smooth scrolling. It supports system and manual light and dark themes, plus automatic and manual language selection in the same 22 languages as the Android app (English, Arabic, German, Spanish, French, Hindi, Indonesian, Italian, Japanese, Korean, Dutch, Polish, Portuguese, Russian, Swedish, Thai, Turkish, Vietnamese, Simplified Chinese, Traditional Chinese, Hong Kong Traditional Chinese, and Taiwan Traditional Chinese). Copy is formal and polite in every language. English, Indonesian, and Japanese ship in the main bundles; the other 19 languages lazy load from `src/locales/` so visitors only download the language they read. Screenshots are real app captures and are shared across all website languages.
 
 ## Develop
 
