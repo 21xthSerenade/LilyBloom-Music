@@ -23,8 +23,8 @@ private data class FaqGroup(val titleId: String, val titleEn: String, val items:
 
 private val faqGroups = listOf(
     FaqGroup("Baru di versi ini", "New in this version", listOf(
-        FaqItem("Apa yang baru?", "Dengar bersama kini memiliki tab Diblokir untuk host, hint Tebak Lagu berjumlah 5 per permainan, video lirik gaya Code memiliki 27 bahasa pemrograman, Dynamic Island memiliki tombol romanisasi dan terjemahan, serta MV tetap bergerak pada header lirik penuh.",
-            "What is new?", "Listen Together now has a Banned tab for hosts, Song Guess gives 5 hints per game, Code lyric videos have 27 programming languages, Dynamic Island has romanization and translation buttons, and the MV keeps moving in the full-lyrics header."),
+        FaqItem("Apa yang baru?", "Dengar bersama kini memiliki tab Diblokir untuk host, hint Tebak Lagu berjumlah 5 per permainan, video lirik gaya Code memiliki 30 bahasa pemrograman, Dynamic Island memiliki tombol romanisasi dan terjemahan, serta MV tetap bergerak pada header lirik penuh.",
+            "What is new?", "Listen Together now has a Banned tab for hosts, Song Guess gives 5 hints per game, Code lyric videos have 30 programming languages, Dynamic Island has romanization and translation buttons, and the MV keeps moving in the full-lyrics header."),
     )),
     FaqGroup("Dengar bersama", "Listen Together", listOf(
         FaqItem("Bagaimana cara memulainya?", "Buka Dengar bersama, buat pesta, kemudian bagikan kode, tautan, atau QR kepada teman. Teman memasukkan kode tersebut untuk bergabung. Maksimal 30 orang per ruangan pada server resmi.",

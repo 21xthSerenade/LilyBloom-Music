@@ -89,7 +89,7 @@ See more on the [website](https://lilybloom-music.vercel.app), and read the full
 
 ### Create
 
-- **Poster Studio and lyric video**, posters with up to 5 cards, split-layer photo posters, motion photo and GIF export, and lyric videos in 18 styles including Code with real syntax in 27 programming languages, typed through intros and instrumental sections, with its own lyric offset from -5 to +5 seconds.
+- **Poster Studio and lyric video**, posters with up to 5 cards, split-layer photo posters, motion photo and GIF export, and lyric videos in 18 styles including Code with real syntax in 30 programming languages, typed through intros and instrumental sections, with its own lyric offset from -5 to +5 seconds.
 - **Mix between songs**, Sambung and Tumpuk transitions of 3, 5, 8, or 12 seconds, off by default.
 - **More essentials**, Android Auto support, synced lyrics, SponsorBlock, Return YouTube Dislike, Last.fm scrobbling, sleep timer, audio normalization, playback speed and pitch control, and Material You theming.
 
