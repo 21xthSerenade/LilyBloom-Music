@@ -102,8 +102,8 @@ private fun LilyLinuxApp() {
 @Composable
 private fun MeshBackdrop() {
     Canvas(Modifier.fillMaxSize()) {
-        drawCircle(Brush.radialGradient(listOf(Accent.copy(alpha = .28f), Color.Transparent)), radius = size.width * .55f, center = Offset(size.width * .85f, size.height * .1f))
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF3A506B).copy(alpha = .35f), Color.Transparent)), radius = size.width * .5f, center = Offset(size.width * .1f, size.height * .9f))
+        drawCircle(Brush.radialGradient(listOf(Accent.copy(alpha = .16f), Color.Transparent)), radius = size.width * .55f, center = Offset(size.width * .85f, size.height * .1f))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF3A506B).copy(alpha = .20f), Color.Transparent)), radius = size.width * .5f, center = Offset(size.width * .1f, size.height * .9f))
         drawCircle(Brush.radialGradient(listOf(Color(0xFFD9C7B0).copy(alpha = .12f), Color.Transparent)), radius = size.width * .35f, center = Offset(size.width * .5f, size.height * .55f))
     }
 }
