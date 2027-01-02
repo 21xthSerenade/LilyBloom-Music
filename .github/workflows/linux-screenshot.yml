@@ -1,0 +1,17 @@
+name: Linux screenshot
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature-linux]
+    paths: ["linux/**", "settings.gradle.kts", ".github/workflows/linux-screenshot.yml"]
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Render Linux UI screenshot
+        run: ./gradlew :linux:run --args="--screenshot /tmp/lilybloom-linux.png" --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: lilybloom-linux-screenshot, path: /tmp/lilybloom-linux.png }
