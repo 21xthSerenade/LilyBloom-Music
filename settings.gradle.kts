@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "LilyBloom Music"
 include(":shared")
 include(":sharedUi")
+include(":linux")
 
 val androidSdk: String? = file("local.properties")
     .takeIf { it.isFile }
