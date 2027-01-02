@@ -334,9 +334,16 @@ private fun Artwork(track: Track, modifier: Modifier) {
 @Composable
 private fun DesktopHome(modifier: Modifier, current: Track, playing: Boolean, onPlay: (Track) -> Unit) {
     val shelves = remember {
+        // Sample artwork from LilyBloom's own site until the Linux data
+        // layer serves real thumbnails; no upstream assets.
+        val art = listOf(
+            "gallery-song-poster", "gallery-photo-poster", "feature-replay-dark",
+            "hero-player-dark", "feature-lyrics-dark", "feature-poster-studio-dark",
+        ).map { "https://lilybloom-music.vercel.app/showcase/$it.webp" }
         fun item(track: Track) = ShelfItem(
             title = track.title, subtitle = track.artist,
-            thumbnailUrl = null, videoId = track.title, browseId = null,
+            thumbnailUrl = art[tracks.indexOf(track) % art.size],
+            videoId = track.title, browseId = null,
             durationText = track.time,
         )
         listOf(
