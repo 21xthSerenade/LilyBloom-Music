@@ -4,7 +4,9 @@ This document lists the maintainers responsible for LilyBloom Music.
 
 | Maintainer | GitHub | Responsibilities |
 |---|---|---|
-| Kushagra Singh | [@kushagrasinghx](https://github.com/kushagrasinghx) | Project creator, core architecture, release management, and PR reviews |
+| Takayuki | [@21xthSerenade](https://github.com/21xthSerenade) | Project maintainer, core architecture, release management, and PR reviews |
+
+LilyBloom Music is forked from BitChord, itself a fork of Mornye. Upstream creator Kushagra Singh ([@kushagrasinghx](https://github.com/kushagrasinghx)) and the BitChord contributors are credited for the original project this fork is built on.
 
 ## Responsibilities
 
