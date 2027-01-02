@@ -65,7 +65,7 @@ LilyBloom Music is a free and open-source Android client for YouTube Music, buil
   <img src="docs/screenshots/poster-studio.webp" alt="Poster Studio" width="24%" />
 </p>
 
-See more on the [website](https://lilybloom-music.vercel.app), and read the full guide in the [Wiki](https://lilybloom-music.vercel.app/wiki). If LilyBloom keeps your songs close, you can support development on [Trakteer](https://trakteer.id/21xthserenade).
+See more on the [website](https://lilybloom-music.vercel.app), and read the full guide in the [Wiki](https://lilybloom-music.vercel.app/wiki). If LilyBloom keeps your songs close, you can support development on [Trakteer](https://trakteer.id/21xthserenade) or [GitHub Sponsors](https://github.com/sponsors/21xthSerenade).
 
 ## Platforms
 
