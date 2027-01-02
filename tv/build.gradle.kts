@@ -324,9 +324,10 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
 }
 tasks.matching { it.name == "installDevDebug" }.configureEach { finalizedBy(verifyDevInstall) }
 
+val replacedPhoneFiles = setOf(
+    file("../app/src/main/java/com/lilybloom/music/wear/WearBridge.kt").canonicalFile,
+    file("../app/src/main/java/com/lilybloom/music/wear/WatchInstaller.kt").canonicalFile,
+)
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    exclude(
-        file("../app/src/main/java/com/lilybloom/music/wear/WearBridge.kt"),
-        file("../app/src/main/java/com/lilybloom/music/wear/WatchInstaller.kt"),
-    )
+    exclude { el -> el.file.canonicalFile in replacedPhoneFiles }
 }
