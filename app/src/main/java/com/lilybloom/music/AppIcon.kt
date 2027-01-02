@@ -36,10 +36,10 @@ enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val p
             return entries.firstOrNull { icon ->
                 when (pm.getComponentEnabledSetting(icon.component(context))) {
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == Lily1
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == Lily5
                     else -> false
                 }
-            } ?: Lily1
+            } ?: Lily5
         }
 
         /** Enables [icon] before disabling the rest, so there is never a moment with no launcher. */
