@@ -48,6 +48,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.lilybloom.music.data.settings.CoverSize
+import com.lilybloom.music.data.settings.PlayerTitleAlignment
+import com.lilybloom.music.data.settings.PlayerTitleSize
 import com.lilybloom.music.ui.components.ExplicitBadge
 import com.lilybloom.music.ui.components.menuAnchor
 import com.lilybloom.music.ui.haptics.Haptic
@@ -80,6 +85,11 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
         var motionStylePickerOpen by rememberSaveable("lyric-motion-picker-PortraitPlayer-open") { mutableStateOf(false) }
         val selectedMotionStyle by PlayerSettings.lyricMotionStyle.collectAsStateWithLifecycle()
         var dismissBandBottom by dismissBandBottomState
+        val coverSize by PlayerSettings.coverSize.collectAsStateWithLifecycle()
+        val titleAlignment by PlayerSettings.playerTitleAlignment.collectAsStateWithLifecycle()
+        val titleSize by PlayerSettings.playerTitleSize.collectAsStateWithLifecycle()
+        val smallCover = coverSize == CoverSize.SMALL && !videoMode && !vinylSleeve
+        fun coverP(): Float = if (smallCover) 1f else p()
         // ---- Title + menu ----
         Row(
             modifier = Modifier
@@ -89,7 +99,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                         x = 0,
                         y = (
                             currentTitleTop() -
-                                lerp(0.dp, (headerHeight - THUMB_SIZE) / 2, p())
+                                lerp(0.dp, (headerHeight - THUMB_SIZE) / 2, coverP())
                         ).roundToPx(),
                     )
                 }
@@ -108,10 +118,10 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
             Column(
                 Modifier
                     .weight(1f)
-                    .offset { IntOffset(0, (4.dp * (1f - p())).roundToPx()) }
+                    .offset { IntOffset(0, (4.dp * (1f - coverP())).roundToPx()) }
                     .padding(end = 12.dp)
                     .graphicsLayer {
-                        val scale = 1f - 0.2f * p()
+                        val scale = 1f - 0.2f * coverP()
                         scaleX = scale
                         scaleY = scale
                         transformOrigin = TransformOrigin(0f, 0.5f)
@@ -130,11 +140,17 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                     var titleOverflowing by remember { mutableStateOf(false) }
                     val scrolling = scrolls()
                     val artistColor = chromeWhite(0.55f)
-                    Column {
+                    Column(
+                        horizontalAlignment = if (titleAlignment == PlayerTitleAlignment.CENTER && !smallCover) Alignment.CenterHorizontally else Alignment.Start,
+                    ) {
                         MarqueeText(
                             text = song.title,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 20.sp,
+                                fontSize = when (titleSize) {
+                                    PlayerTitleSize.SMALL -> 17.sp
+                                    PlayerTitleSize.NORMAL -> 20.sp
+                                    PlayerTitleSize.LARGE -> 24.sp
+                                },
                             ),
                             color = Color.White,
                             enabled = scrolling,
@@ -153,7 +169,11 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                             },
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.W500,
-                                fontSize = 20.sp,
+                                fontSize = when (titleSize) {
+                                    PlayerTitleSize.SMALL -> 17.sp
+                                    PlayerTitleSize.NORMAL -> 20.sp
+                                    PlayerTitleSize.LARGE -> 24.sp
+                                },
                             ),
                             color = artistColor,
                             enabled = scrolling,
@@ -173,6 +193,16 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
             val menuLabel = stringResource(Res.string.more)
             Canvas(
                 modifier = Modifier
+                    .then(
+                        if (smallCover) {
+                            Modifier.background(
+                                Color.White.copy(alpha = 0.14f),
+                                RoundedCornerShape(percent = 50),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .size(44.dp)
                     .menuAnchor()
                     .semantics { contentDescription = menuLabel }
@@ -206,7 +236,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
             }
         }
 
-        val lyricsPanelVisible = lyricsOpen && collapseDone
+        val lyricsPanelVisible = (lyricsOpen && collapseDone) || (smallCover && !queueOpen)
         if (lyricsPanelVisible || playerPrewarmStage >= 2) {
                 LyricsTranslationMotion(
                     trigger = lyricsTranslation.transition,
@@ -228,7 +258,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                         isPlaying = isPlaying && position.advancing,
                         active = lyricsPanelVisible,
                         onSeekToLine = seekToLyric,
-                        controlsOpen = lyricsControlsOpen,
+                        controlsOpen = lyricsControlsOpen || smallCover,
                         onRevealControls = { lyricsControlsOpen = true },
                         onHideControls = { lyricsControlsOpen = false },
                         translationProgress = particleProgress,
@@ -244,7 +274,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                     )
                 }
 
-            val translateShown = lyricsPanelVisible && lyricsControlsOpen
+            val translateShown = lyricsPanelVisible && (lyricsControlsOpen || smallCover)
             val translateFade by animateFloatAsState(
                 targetValue = if (translateShown) 1f else 0f,
                 animationSpec = tween(if (translateShown) 220 else 160),

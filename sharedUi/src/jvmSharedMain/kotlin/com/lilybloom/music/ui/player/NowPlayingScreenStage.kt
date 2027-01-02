@@ -137,7 +137,12 @@ internal fun rememberNowPlayingScreenStage(
     val vinylRingShine by PlayerSettings.vinylRingShine.collectAsStateWithLifecycle()
     val vinylArtworkGlow by PlayerSettings.vinylArtworkGlow.collectAsStateWithLifecycle()
     val vinylRippleRings by PlayerSettings.vinylRippleRings.collectAsStateWithLifecycle()
-    val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
+    val customArtworkOn by PlayerSettings.customArtworkEnabled.collectAsStateWithLifecycle()
+    val customArtworkPath by PlayerSettings.customArtworkPath.collectAsStateWithLifecycle()
+    // A custom cover replaces the sleeve in every cover size, so the
+    // animated canvas must not paint over it.
+    val sessionCanvas = rememberCanvasArtwork(song)
+        ?.takeUnless { videoMode || (customArtworkOn && customArtworkPath.isNotBlank()) }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
         coverOccurrence(song, queue, queueIndex)

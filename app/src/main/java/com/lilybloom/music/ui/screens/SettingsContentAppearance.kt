@@ -389,6 +389,12 @@ internal fun SettingsContentAppearanceSections(
         }
     }
 
+    SettingsPlayerLayoutSection(
+        context = context,
+        search = search,
+        shows = shows,
+    )
+
     SettingsAppearanceArtworkSections(
         context = context,
         search = search,

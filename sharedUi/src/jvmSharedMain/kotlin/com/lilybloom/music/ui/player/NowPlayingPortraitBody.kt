@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
+import com.lilybloom.music.data.settings.ArtworkCornerStyle
+import com.lilybloom.music.data.settings.CoverSize
 import com.lilybloom.music.sharedui.resources.Res
 import com.lilybloom.music.sharedui.resources.mix_view_seconds
 import com.lilybloom.music.ui.haptics.Haptic
@@ -217,6 +219,10 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
         val versionAligning = showVersionAligning && versionAligningFlow
         val versionSwitching = versionAligning || audioVersionSwitching
         var controlSpread by remember { mutableStateOf(lastControlSpread) }
+        val coverSize by PlayerSettings.coverSize.collectAsStateWithLifecycle()
+        val artworkCornerStyle by PlayerSettings.artworkCornerStyle.collectAsStateWithLifecycle()
+        val smallCover = coverSize == CoverSize.SMALL && !videoMode && !vinylSleeve
+        val largeCover = coverSize == CoverSize.LARGE && !videoMode && !vinylSleeve
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
@@ -229,10 +235,16 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 maxWidth,
                 roomy - ART_TITLE_GAP - headerHeight,
             )
-            val fullArt = minOf(
-                wantArt,
-                maxHeight - ART_TITLE_GAP - headerHeight,
-            ).coerceAtLeast(THUMB_SIZE)
+            val fullArt = if (largeCover) {
+                // Nearly touching the stage edges, a small margin kept.
+                minOf(maxWidth - 8.dp, maxHeight - ART_TITLE_GAP - headerHeight)
+                    .coerceAtLeast(THUMB_SIZE)
+            } else {
+                minOf(
+                    wantArt,
+                    maxHeight - ART_TITLE_GAP - headerHeight,
+                ).coerceAtLeast(THUMB_SIZE)
+            }
             val slack = (roomy - wantArt - ART_TITLE_GAP - headerHeight)
                 .coerceAtLeast(0.dp)
             val controlDeckIsMeasured = !spotifyCanvasPresentation || playerDeckSettledOpen
@@ -262,9 +274,12 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 maxHeight - fullArt - ART_TITLE_GAP - headerHeight
                 ).coerceAtLeast(0.dp) / 2
             val expandedArtTop = groupTop + SLEEVE_DROP
-            fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
-            fun artTop(): Dp = lerp(expandedArtTop, 0.dp, p())
-            fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
+            // Small cover stands collapsed beside the title from the start,
+            // giving the stage below it to full lyrics.
+            fun coverP(): Float = if (smallCover) 1f else p()
+            fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, coverP())
+            fun artTop(): Dp = lerp(expandedArtTop, 0.dp, coverP())
+            fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, coverP())
             fun regularTitleTop(): Dp = lerp(
                 if (spotifyCanvasFullscreen) {
                     (maxHeight - headerHeight).coerceAtLeast(0.dp)
@@ -275,7 +290,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
             )
             fun currentTitleTop(): Dp = regularTitleTop()
             val thumbWidth = if (videoMode && !squareVideo) THUMB_SIZE * (16f / 9f) else THUMB_SIZE
-            fun titleStart(): Dp = lerp(0.dp, thumbWidth + 12.dp, p())
+            fun titleStart(): Dp = lerp(0.dp, thumbWidth + 12.dp, coverP())
 
             val bannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
                 expandedArtTop + fullArt + ART_TITLE_GAP / 2
@@ -372,7 +387,12 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 val corner = if (vinylSleeve) {
                     lerp(fullArt / 2, 8.dp, p())
                 } else {
-                    8.dp * (1f - sleeveShown())
+                    val base = when (artworkCornerStyle) {
+                        ArtworkCornerStyle.ROUNDED -> 8.dp
+                        ArtworkCornerStyle.SQUARE -> 0.dp
+                        ArtworkCornerStyle.SOFT -> 24.dp
+                    }
+                    base * (1f - sleeveShown())
                 }
                 val t = dockT()
                 return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)

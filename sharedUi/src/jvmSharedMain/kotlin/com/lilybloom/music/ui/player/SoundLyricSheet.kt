@@ -65,6 +65,7 @@ import com.lilybloom.music.playback.SOUND_SPEED_MIN
 import com.lilybloom.music.playback.SOUND_SPEED_STEP
 import com.lilybloom.music.playback.SoundOctave
 import com.lilybloom.music.playback.SoundRoom
+import com.lilybloom.music.data.settings.CoverSize
 import com.lilybloom.music.playback.SoundStyle
 import com.lilybloom.music.playback.clampSoundSpeed
 import com.lilybloom.music.playback.soundEffectsActive
@@ -99,6 +100,9 @@ internal fun SoundLyricSheet(
     val octave by PlayerSettings.soundOctave.collectAsStateWithLifecycle()
     val room by PlayerSettings.soundRoom.collectAsStateWithLifecycle()
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val coverSize by PlayerSettings.coverSize.collectAsStateWithLifecycle()
+    val customArtworkEnabled by PlayerSettings.customArtworkEnabled.collectAsStateWithLifecycle()
+    val customArtworkPath by PlayerSettings.customArtworkPath.collectAsStateWithLifecycle()
     val bitPerfectEnabled by PlayerSettings.bitPerfectEnabled.collectAsStateWithLifecycle()
     val party by PlayerPlatform.host.party.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
@@ -460,6 +464,50 @@ internal fun SoundLyricSheet(
                             style = MaterialTheme.typography.titleLarge,
                             color = Color.White.copy(alpha = 0.45f),
                         )
+                    }
+                }
+                SectionLabel(stringResource(Res.string.cover_size), null)
+                ChipRow {
+                    CoverSize.entries.forEach { entry ->
+                        SoundChip(
+                            label = stringResource(
+                                when (entry) {
+                                    CoverSize.SMALL -> Res.string.cover_size_small
+                                    CoverSize.MEDIUM -> Res.string.cover_size_medium
+                                    CoverSize.LARGE -> Res.string.cover_size_large
+                                },
+                            ),
+                            selected = coverSize == entry,
+                        ) {
+                            haptics.play(Haptic.Select)
+                            PlayerSettings.setCoverSize(entry)
+                        }
+                    }
+                }
+
+                SectionLabel(stringResource(Res.string.custom_artwork), null)
+                Text(
+                    text = stringResource(Res.string.custom_artwork_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                )
+                ChipRow {
+                    SoundChip(
+                        label = stringResource(Res.string.toggle_off),
+                        selected = !customArtworkEnabled,
+                    ) {
+                        haptics.play(Haptic.Select)
+                        PlayerSettings.setCustomArtworkEnabled(false)
+                    }
+                    SoundChip(
+                        label = stringResource(Res.string.toggle_on),
+                        selected = customArtworkEnabled,
+                    ) {
+                        haptics.play(Haptic.Select)
+                        if (customArtworkPath.isNotBlank()) {
+                            PlayerSettings.setCustomArtworkEnabled(true)
+                        }
                     }
                 }
                 Spacer(Modifier.height(4.dp))

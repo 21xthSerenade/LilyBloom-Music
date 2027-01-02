@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
+import com.lilybloom.music.data.settings.TransportIconStyle
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -93,6 +94,13 @@ internal fun TransportDock(
     modifier: Modifier = Modifier,
 ) {
     val ink = Color.White
+    val transportIconStyle by PlayerSettings.transportIconStyle.collectAsStateWithLifecycle()
+    val showShuffleRepeat by PlayerSettings.showShuffleRepeatButtons.collectAsStateWithLifecycle()
+    val glyphScale = when (transportIconStyle) {
+        TransportIconStyle.DEFAULT -> 1f
+        TransportIconStyle.COMPACT -> 0.82f
+        TransportIconStyle.LARGE -> 1.18f
+    }
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
@@ -112,7 +120,7 @@ internal fun TransportDock(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockModeGlyph(
+        if (showShuffleRepeat) DockModeGlyph(
             icon = LilyBloomIcons.Shuffle,
             contentDescription = stringResource(Res.string.queue_shuffle),
             stateDescription = stringResource(
@@ -123,12 +131,13 @@ internal fun TransportDock(
             haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
             tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
             onClick = onToggleShuffle,
+            glyphScale = glyphScale,
             modifier = Modifier.size(DOCK_HEIGHT),
-        )
+        ) else Box(Modifier.size(DOCK_HEIGHT))
         TransportGlyph(
             icon = Res.drawable.ic_player_previous,
             contentDescription = stringResource(Res.string.widget_previous),
-            size = DOCK_SKIP_GLYPH_SIZE,
+            size = DOCK_SKIP_GLYPH_SIZE * glyphScale,
             touchSize = DOCK_SKIP_TOUCH_SIZE,
             heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onPrevious,
@@ -151,7 +160,7 @@ internal fun TransportDock(
             TransportGlyph(
                 icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
                 contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = 56.dp,
+                size = 56.dp * glyphScale,
                 touchSize = DOCK_PLAY_DISC_SIZE,
                 onClick = onPlayPause,
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
@@ -163,7 +172,7 @@ internal fun TransportDock(
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
-            size = DOCK_SKIP_GLYPH_SIZE,
+            size = DOCK_SKIP_GLYPH_SIZE * glyphScale,
             touchSize = DOCK_SKIP_TOUCH_SIZE,
             heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onNext,
@@ -173,7 +182,7 @@ internal fun TransportDock(
             tint = ink,
             pressCircleDiameter = DOCK_PRESS_CIRCLE_DIAMETER,
         )
-        DockModeGlyph(
+        if (showShuffleRepeat) DockModeGlyph(
             icon = if (repeatMode == RepeatModes.ONE) {
                 LilyBloomIcons.QueueRepeatOne
             } else {
@@ -193,8 +202,9 @@ internal fun TransportDock(
                 else -> Haptic.Select
             },
             onClick = onCycleRepeat,
+            glyphScale = glyphScale,
             modifier = Modifier.size(DOCK_HEIGHT),
-        )
+        ) else Box(Modifier.size(DOCK_HEIGHT))
     }
     }
 }
@@ -212,6 +222,7 @@ private fun DockModeGlyph(
     modifier: Modifier = Modifier,
     /** Taps inside this window of the last accepted one are dropped. */
     tapWindowMs: Long = 0L,
+    glyphScale: Float = 1f,
 ) {
     val haptics = rememberHaptics()
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
@@ -252,7 +263,7 @@ private fun DockModeGlyph(
                 imageVector = glyph,
                 contentDescription = null,
                 tint = ink.copy(alpha = glyphAlpha),
-                modifier = Modifier.size(DOCK_MODE_GLYPH_SIZE),
+                modifier = Modifier.size(DOCK_MODE_GLYPH_SIZE * glyphScale),
             )
         }
         Box(

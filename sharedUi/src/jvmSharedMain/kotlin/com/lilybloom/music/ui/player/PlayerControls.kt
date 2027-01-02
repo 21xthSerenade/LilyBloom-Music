@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lilybloom.music.data.settings.VolumeBarStyle
 import com.lilybloom.music.ui.haptics.Haptic
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -66,6 +67,8 @@ fun PlayerScrubber(
     onScrubFinished: () -> Unit,
     /** The media-notification wave on the played stretch; see [ThinSlider.wavy]. */
     wavy: Boolean = false,
+    /** A straight bar drawn heavier than the thin style. */
+    thick: Boolean = false,
     isPlaying: Boolean = false,
     activeColor: Color? = null,
     inactiveColor: Color? = null,
@@ -92,8 +95,8 @@ fun PlayerScrubber(
             activeColor = activeColor ?: ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = inactiveColor ?: ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = activeColor?.copy(alpha = 0.5f) ?: ink?.marker ?: Color.White.copy(alpha = 0.5f),
-            idleHeight = if (wavy) 16.dp else 7.dp,
-            activeHeight = if (wavy) 18.dp else 12.dp,
+            idleHeight = if (wavy) 16.dp else if (thick) 12.dp else 7.dp,
+            activeHeight = if (wavy) 18.dp else if (thick) 16.dp else 12.dp,
             wavy = wavy,
             wavyPlaying = isPlaying,
         )
@@ -178,6 +181,7 @@ internal const val BADGE_SIZE_BUMP = 0.5f
 /** The player's volume slider, driving the current output route. */
 @Composable
 internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
+    val volumeBarStyle by PlayerSettings.volumeBarStyle.collectAsStateWithLifecycle()
     val volume = rememberPlayerVolume()
     val level = volume.level.value.coerceIn(0f, 1f)
     val ink = sliderInk()
@@ -197,7 +201,7 @@ internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.width(10.dp))
         val volumeRenderer = LocalVolumeGlassSliderRenderer.current
-        if (volumeRenderer != null) {
+        if (volumeRenderer != null && volumeBarStyle == VolumeBarStyle.GLASS) {
             volumeRenderer(
                 level,
                 volume::drag,
@@ -213,8 +217,8 @@ internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
                 value = level,
                 onValueChange = volume::drag,
                 onValueChangeFinished = volume::release,
-                idleHeight = 6.dp,
-                activeHeight = 10.dp,
+                idleHeight = if (volumeBarStyle == VolumeBarStyle.COMPACT) 4.dp else 6.dp,
+                activeHeight = if (volumeBarStyle == VolumeBarStyle.COMPACT) 7.dp else 10.dp,
                 activeColor = Color.White.copy(alpha = 0.92f),
                 inactiveColor = ink?.inactive?.copy(alpha = 0.30f)
                     ?: Color.White.copy(alpha = 0.26f),

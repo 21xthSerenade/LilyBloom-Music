@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.data.settings.CoverSize
+import com.lilybloom.music.data.settings.SeekBarStyle
 
 
 /** The sliding control deck: lyric strip, scrubber, transport and actions. */
@@ -74,7 +76,14 @@ internal fun NowPlayingPortraitDeck(
                 )
             }
         }
-        if (!lyricsOpen && !queueOpen && syncedLyricsEnabled && !hideLyricsPreview) {
+        val coverSize by PlayerSettings.coverSize.collectAsStateWithLifecycle()
+        val seekBarStyle by PlayerSettings.seekBarStyle.collectAsStateWithLifecycle()
+        val showPlayerStats by PlayerSettings.showPlayerStats.collectAsStateWithLifecycle()
+        // Small cover already shows full lyrics above; the strip would
+        // duplicate it and fight the lyric controls for the same tap.
+        if (!lyricsOpen && !queueOpen && syncedLyricsEnabled && !hideLyricsPreview &&
+            coverSize != CoverSize.SMALL
+        ) {
             CurrentLyricStrip(
                 lines = lyricsTranslation.displayedLyrics,
                 trackKey = song.videoId,
@@ -98,7 +107,8 @@ internal fun NowPlayingPortraitDeck(
                 ?.let { it.start..it.end },
             onScrub = onScrub,
             onScrubFinished = onScrubFinished,
-            wavy = true,
+            wavy = seekBarStyle == SeekBarStyle.WAVY,
+            thick = seekBarStyle == SeekBarStyle.THICK,
             isPlaying = isPlaying,
         ) {
             PlaybackQualityLabel(
@@ -128,7 +138,7 @@ internal fun NowPlayingPortraitDeck(
         )
         if (showPlayerVolume) {
             Spacer(Modifier.height(10.dp))
-            StreamStatsLine(song)
+            if (showPlayerStats) StreamStatsLine(song)
             Spacer(Modifier.height(4.dp))
             PlayerVolumeBar()
             Spacer(Modifier.height(controlSpread))

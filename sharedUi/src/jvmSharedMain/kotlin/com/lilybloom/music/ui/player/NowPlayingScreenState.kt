@@ -193,7 +193,13 @@ internal fun rememberNowPlayingHero(
 
     // The remote fallback only fills a missing cover; it must not
     // reintroduce a stated still the hierarchy just rejected.
-    val sleeveArt = if (videoMode) song.artworkAt(ART_PX)
+    val customArtworkEnabled by PlayerSettings.customArtworkEnabled.collectAsStateWithLifecycle()
+    val customArtworkPath by PlayerSettings.customArtworkPath.collectAsStateWithLifecycle()
+    // A listener-picked image stands in for every cover while enabled,
+    // across song changes; video keeps its own picture.
+    val sleeveArt = if (!videoMode && customArtworkEnabled && customArtworkPath.isNotBlank()) {
+        customArtworkPath
+    } else if (videoMode) song.artworkAt(ART_PX)
         else song.audioArtworkAt(ART_PX)
             ?: remoteArt?.takeIf { it != song.thumbnailUrl && !song.isVideo }
     val art = rememberPlayerArtwork(sleeveArt, trackKey = coverEntry ?: song.videoId)
