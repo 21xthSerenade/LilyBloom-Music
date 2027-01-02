@@ -424,4 +424,5 @@
     <string name="custom_artwork_subtitle">Görseliniz tüm şarkılarda kapak olarak kalır</string>
     <string name="toggle_on">Açık</string>
     <string name="toggle_off">Kapalı</string>
+    <string name="full_screen_cover_art">Tam ekran kapak resmi</string>
 </resources>

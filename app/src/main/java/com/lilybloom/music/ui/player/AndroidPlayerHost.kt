@@ -157,6 +157,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
         override fun setCoverSize(value: com.lilybloom.music.data.settings.CoverSize) =
             AppSettings.setCoverSize(value)
+        override fun setFullBleedArtwork(value: Boolean) =
+            AppSettings.setFullBleedArtwork(value)
         override fun setCustomArtworkEnabled(value: Boolean) =
             AppSettings.setCustomArtworkEnabled(value)
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)

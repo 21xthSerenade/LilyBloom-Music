@@ -421,4 +421,5 @@
     <string name="custom_artwork_subtitle">你的圖片將作為所有歌曲的封面</string>
     <string name="toggle_on">開</string>
     <string name="toggle_off">關</string>
+    <string name="full_screen_cover_art">全屏封面</string>
 </resources>

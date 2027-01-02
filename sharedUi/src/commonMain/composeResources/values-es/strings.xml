@@ -427,4 +427,5 @@
     <string name="custom_artwork_subtitle">Tu imagen se mantiene como portada en todas las canciones</string>
     <string name="toggle_on">Activado</string>
     <string name="toggle_off">Desactivado</string>
+    <string name="full_screen_cover_art">Portada a pantalla completa</string>
 </resources>

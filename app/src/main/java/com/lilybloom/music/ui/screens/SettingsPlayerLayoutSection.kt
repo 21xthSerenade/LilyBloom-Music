@@ -7,7 +7,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -23,7 +26,6 @@ import com.lilybloom.music.data.settings.TransportIconStyle
 import com.lilybloom.music.data.settings.VolumeBarStyle
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.icons.SfIcons
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,25 +53,34 @@ internal fun SettingsPlayerLayoutSection(
     val showShuffleRepeat by AppSettings.showShuffleRepeatButtons.collectAsStateWithLifecycle()
     val showPlayerStats by AppSettings.showPlayerStats.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var cropBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val copied = withContext(Dispatchers.IO) {
-                runCatching {
-                    val target = File(context.filesDir, "custom_artwork.img")
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
-                    } ?: error("unreadable image")
-                    target.absolutePath
-                }.getOrNull()
-            }
-            if (copied != null) {
-                AppSettings.setCustomArtworkPath(copied)
-                AppSettings.setCustomArtworkEnabled(true)
+            cropBitmap = withContext(Dispatchers.IO) {
+                decodeCustomArtwork(context, uri)
             }
         }
+    }
+    cropBitmap?.let { bitmap ->
+        CustomArtworkCropDialog(
+            bitmap = bitmap,
+            onCancel = { cropBitmap = null },
+            onSave = { cropped ->
+                cropBitmap = null
+                scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        saveCustomArtwork(context, cropped)
+                    }
+                    if (saved != null) {
+                        AppSettings.setCustomArtworkPath(saved)
+                        AppSettings.setCustomArtworkEnabled(true)
+                    }
+                }
+            },
+        )
     }
 
     SearchableSettingsGroup(

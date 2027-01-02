@@ -424,4 +424,5 @@
     <string name="custom_artwork_subtitle">Je afbeelding blijft de cover bij alle nummers</string>
     <string name="toggle_on">Aan</string>
     <string name="toggle_off">Uit</string>
+    <string name="full_screen_cover_art">Hoes op volledig scherm</string>
 </resources>

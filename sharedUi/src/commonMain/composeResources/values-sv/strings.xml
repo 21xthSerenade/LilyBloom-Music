@@ -424,4 +424,5 @@
     <string name="custom_artwork_subtitle">Din bild förblir omslag för alla låtar</string>
     <string name="toggle_on">På</string>
     <string name="toggle_off">Av</string>
+    <string name="full_screen_cover_art">Helskärms-omslag</string>
 </resources>

@@ -421,4 +421,5 @@
     <string name="custom_artwork_subtitle">รูปของคุณจะเป็นปกทุกเพลง</string>
     <string name="toggle_on">เปิด</string>
     <string name="toggle_off">ปิด</string>
+    <string name="full_screen_cover_art">ปกอัลบั้มเต็มจอ</string>
 </resources>

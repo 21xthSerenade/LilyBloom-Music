@@ -427,4 +427,5 @@
     <string name="custom_artwork_subtitle">La tua immagine resta la copertina per tutte le canzoni</string>
     <string name="toggle_on">Attivo</string>
     <string name="toggle_off">Disattivo</string>
+    <string name="full_screen_cover_art">Copertina a tutto schermo</string>
 </resources>

@@ -422,4 +422,5 @@
     <string name="custom_artwork_subtitle">선택한 이미지가 모든 곡의 커버로 유지됩니다</string>
     <string name="toggle_on">켬</string>
     <string name="toggle_off">끔</string>
+    <string name="full_screen_cover_art">전체화면 앨범 아트</string>
 </resources>

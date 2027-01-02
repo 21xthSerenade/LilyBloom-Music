@@ -424,4 +424,5 @@
     <string name="custom_artwork_subtitle">आपकी छवि सभी गानों में कवर बनी रहती है</string>
     <string name="toggle_on">चालू</string>
     <string name="toggle_off">बंद</string>
+    <string name="full_screen_cover_art">फ़ुल-स्क्रीन कवर आर्ट</string>
 </resources>

@@ -421,4 +421,5 @@
     <string name="custom_artwork_subtitle">あなたの画像が全曲でカバーになります</string>
     <string name="toggle_on">オン</string>
     <string name="toggle_off">オフ</string>
+    <string name="full_screen_cover_art">全画面カバーアート</string>
 </resources>

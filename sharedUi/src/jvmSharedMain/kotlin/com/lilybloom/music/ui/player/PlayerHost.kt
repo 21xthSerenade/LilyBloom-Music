@@ -401,6 +401,7 @@ interface PlayerSettingsSource {
     val karaokeStatus: StateFlow<KaraokeStatus>
 
     fun setCoverSize(value: CoverSize) { defaultCoverSize.value = value }
+    fun setFullBleedArtwork(value: Boolean) { defaultFullBleedArtwork.value = value }
     fun setCustomArtworkEnabled(value: Boolean) { defaultCustomArtworkOff.value = value }
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
@@ -442,6 +443,7 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultCoverSize = MutableStateFlow(CoverSize.MEDIUM)
+private val defaultFullBleedArtwork = MutableStateFlow(false)
 private val defaultCustomArtworkOff = MutableStateFlow(false)
 private val defaultCustomArtworkPath: StateFlow<String> = MutableStateFlow("")
 private val defaultSeekBarStyle: StateFlow<SeekBarStyle> = MutableStateFlow(SeekBarStyle.WAVY)

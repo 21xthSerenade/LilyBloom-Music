@@ -101,6 +101,7 @@ internal fun SoundLyricSheet(
     val room by PlayerSettings.soundRoom.collectAsStateWithLifecycle()
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val coverSize by PlayerSettings.coverSize.collectAsStateWithLifecycle()
+    val fullBleedArtwork by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val customArtworkEnabled by PlayerSettings.customArtworkEnabled.collectAsStateWithLifecycle()
     val customArtworkPath by PlayerSettings.customArtworkPath.collectAsStateWithLifecycle()
     val bitPerfectEnabled by PlayerSettings.bitPerfectEnabled.collectAsStateWithLifecycle()
@@ -482,6 +483,24 @@ internal fun SoundLyricSheet(
                             haptics.play(Haptic.Select)
                             PlayerSettings.setCoverSize(entry)
                         }
+                    }
+                }
+
+                SectionLabel(stringResource(Res.string.full_screen_cover_art), null)
+                ChipRow {
+                    SoundChip(
+                        label = stringResource(Res.string.toggle_off),
+                        selected = !fullBleedArtwork,
+                    ) {
+                        haptics.play(Haptic.Select)
+                        PlayerSettings.setFullBleedArtwork(false)
+                    }
+                    SoundChip(
+                        label = stringResource(Res.string.toggle_on),
+                        selected = fullBleedArtwork,
+                    ) {
+                        haptics.play(Haptic.Select)
+                        PlayerSettings.setFullBleedArtwork(true)
                     }
                 }
 

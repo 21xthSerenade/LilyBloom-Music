@@ -436,4 +436,5 @@
     <string name="custom_artwork_subtitle">تبقى صورتك غلافًا في كل الأغاني</string>
     <string name="toggle_on">تشغيل</string>
     <string name="toggle_off">إيقاف</string>
+    <string name="full_screen_cover_art">غلاف بملء الشاشة</string>
 </resources>

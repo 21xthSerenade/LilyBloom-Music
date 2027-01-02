@@ -430,4 +430,5 @@
     <string name="custom_artwork_subtitle">Ваша картинка остаётся обложкой для всех треков</string>
     <string name="toggle_on">Вкл.</string>
     <string name="toggle_off">Выкл.</string>
+    <string name="full_screen_cover_art">Обложка на весь экран</string>
 </resources>

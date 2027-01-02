@@ -427,4 +427,5 @@
     <string name="custom_artwork_subtitle">Votre image reste la pochette pour toutes les chansons</string>
     <string name="toggle_on">Activé</string>
     <string name="toggle_off">Désactivé</string>
+    <string name="full_screen_cover_art">Pochette plein écran</string>
 </resources>

@@ -430,4 +430,5 @@
     <string name="custom_artwork_subtitle">Twój obraz pozostaje okładką we wszystkich utworach</string>
     <string name="toggle_on">Wł.</string>
     <string name="toggle_off">Wył.</string>
+    <string name="full_screen_cover_art">Pełnoekranowa okładka</string>
 </resources>

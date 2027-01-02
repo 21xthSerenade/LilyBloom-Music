@@ -424,4 +424,5 @@
     <string name="custom_artwork_subtitle">Dein Bild bleibt bei allen Songs das Cover</string>
     <string name="toggle_on">An</string>
     <string name="toggle_off">Aus</string>
+    <string name="full_screen_cover_art">Vollbild-Cover</string>
 </resources>
