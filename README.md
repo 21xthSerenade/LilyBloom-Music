@@ -34,7 +34,35 @@ An elegant, unofficial YouTube Music client for Android.
 
 LilyBloom Music is a free and open-source Android client for YouTube Music, built with Kotlin and Jetpack Compose. It focuses on a calm, polished listening experience: a refined player, thoughtful typography, and personalization that lets the app feel like yours, without giving up the depth of the YouTube Music catalogue, your library, and your recommendations.
 
+## Screenshots
+
+### Dark
+
+<p align="center">
+  <img src="docs/screenshots/player.webp" alt="Player" width="24%" />
+  <img src="docs/screenshots/floating-lyrics.webp" alt="Floating Lyrics" width="24%" />
+  <img src="docs/screenshots/dynamic-island.webp" alt="Dynamic Island" width="24%" />
+  <img src="docs/screenshots/poster-studio.webp" alt="Poster Studio" width="24%" />
+</p>
+
+<p align="center"><sub>Player · Floating Lyrics · Dynamic Island · Poster Studio</sub></p>
+
+### Light
+
+<p align="center">
+  <img src="docs/screenshots/home-light.webp" alt="Home in light mode" width="24%" />
+  <img src="docs/screenshots/library-light.webp" alt="Library in light mode" width="24%" />
+  <img src="docs/screenshots/poster-studio-light.webp" alt="Poster Studio in light mode" width="24%" />
+  <img src="docs/screenshots/listen-together-light.webp" alt="Listen Together in light mode" width="24%" />
+</p>
+
+<p align="center"><sub>Home · Library · Poster Studio · Listen Together</sub></p>
+
+See more on the [website](https://lilybloom-music.vercel.app), and read the full guide in the [Wiki](https://lilybloom-music.vercel.app/wiki).
+
 ## Features
+
+### Listen
 
 - **Working video playback**, watch the video for a track, or switch back to audio-only playback whenever you prefer.
 - **Complete languages**, the interface is 100% translated across 22 supported languages, so nothing falls back to half-translated screens.
@@ -47,25 +75,23 @@ LilyBloom Music is a free and open-source Android client for YouTube Music, buil
 - **Background playback and picture-in-picture**, keep listening with the screen off or while using other apps.
 - **Built-in updater**, the app checks for new releases and helps you update without hunting for downloads yourself.
 - **Self-hosted models**, optional model-powered features can be pointed at a self-hosted model endpoint that you control.
+
+### Together and play
+
 - **Listen Together**, create a party, share its code, invite link, or QR code, and listen in sync with shared queue and chat. Rooms on the official LilyBloom server hold up to 30 members; a self-hosted party server has no per-room member limit unless its operator sets one.
-- **Liquid glass**, glass surfaces throughout the app, a glass lens selection pill on the bottom bar, Prismal glass sliders, and per-surface reduce-blur toggles for the bottom bar, dialogs, menus, top bar, popups, and aurora.
-- **Glass Stage**, a landscape glass stage with clock, date, and battery overlay, floating transport, and a music video, Canvas, or custom photo background that shifts with gyro.
 - **Guess the Song**, Solo mode with 10 rounds and A to E choices, plus a Duel pool race where each player contributes 1 to 5 songs, with 5 hints per game.
 - **Replay**, weekly to lifetime listening stats, top songs, listening patterns, streaks, and Replay Stories in Bloom Glass, Cover Story, and Editorial Mono styles.
+
+### Look and feel
+
+- **Liquid glass**, glass surfaces throughout the app, a glass lens selection pill on the bottom bar, Prismal glass sliders, and per-surface reduce-blur toggles for the bottom bar, dialogs, menus, top bar, popups, and aurora.
+- **Glass Stage**, a landscape glass stage with clock, date, and battery overlay, floating transport, and a music video, Canvas, or custom photo background that shifts with gyro.
+
+### Create
+
 - **Poster Studio and lyric video**, posters with up to 5 cards, split-layer photo posters, motion photo and GIF export, and lyric videos in 18 styles including Code with real syntax in 27 programming languages, typed through intros and instrumental sections, with its own lyric offset from -5 to +5 seconds.
 - **Mix between songs**, Sambung and Tumpuk transitions of 3, 5, 8, or 12 seconds, off by default.
 - **More essentials**, Android Auto support, synced lyrics, SponsorBlock, Return YouTube Dislike, Last.fm scrobbling, sleep timer, audio normalization, playback speed and pitch control, and Material You theming.
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/player.webp" alt="Player" width="24%" />
-  <img src="docs/screenshots/floating-lyrics.webp" alt="Floating Lyrics" width="24%" />
-  <img src="docs/screenshots/dynamic-island.webp" alt="Dynamic Island" width="24%" />
-  <img src="docs/screenshots/poster-studio.webp" alt="Poster Studio" width="24%" />
-</p>
-
-See more on the [website](https://lilybloom-music.vercel.app), and read the full guide in the [Wiki](https://lilybloom-music.vercel.app/wiki).
 
 ## Platforms
 
@@ -73,14 +99,20 @@ LilyBloom Music is made for Android phones and tablets (Android 8.0 and above).
 
 Android TV and Wear OS support exists in the codebase, but it is **untested** at this time. Please treat those form factors as experimental: things may be rough, and feedback from real devices is very welcome.
 
-There is no iOS or desktop version, and none is promised.
+There is no iOS version. A desktop version for Linux, Windows, and macOS is in development on its own branch; it is not released yet and no date is promised.
 
 ## Install
 
-1. Download the latest APK from the [Releases page](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest).
-   - **arm64-v8a**, recommended for most modern phones.
-   - **universal**, works on any device, with a larger file size.
-   - **x86_64**, for emulators and x86_64 devices.
+1. Download the latest APK from the [Releases page](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest), or from the [website](https://lilybloom-music.vercel.app).
+
+   | Platform | Build | Who it is for |
+   | --- | --- | --- |
+   | Android 8.0+ (64-bit) | `arm64-v8a` APK | Most modern phones, recommended |
+   | Android 8.0+ (32-bit) | `armeabi-v7a` APK | Older 32-bit phones |
+   | Android 8.0+ (x86_64) | `x86_64` APK | Emulators and x86_64 devices |
+   | Android 8.0+ (any) | `universal` APK | Any device, larger file size |
+   | Android TV, Wear OS | In the codebase | Experimental and untested, see [Platforms](#platforms) |
+   | Linux, Windows, macOS | In development | Not released yet, no download promised |
 2. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open the downloaded APK and install it. If you are coming from an earlier beta, read the [beta reinstall notice](#lilybloom-music) above first.
 4. Open LilyBloom Music, sign in with your Google account if you like, or continue as a guest.
@@ -119,6 +151,20 @@ Guides and answers live in the [Wiki](https://github.com/21xthSerenade/LilyBloom
 - [FAQ](https://github.com/21xthSerenade/LilyBloom-Music/wiki/FAQ)
 - [Troubleshooting](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Troubleshooting)
 - [Listen Together server](backend/README.md), official-server limits and self-hosting on Cloudflare Workers or a VPS.
+
+## Built with
+
+<p align="center">
+  <a href="https://skillicons.dev"><img src="https://skillicons.dev/icons?i=kotlin,androidstudio,gradle,materialui,cloudflare,github&theme=dark" alt="Kotlin, Android Studio, Gradle, Material UI, Cloudflare, GitHub" /></a>
+</p>
+
+Kotlin and Jetpack Compose on Android, Material You theming, and Cloudflare Workers with Durable Objects behind Listen Together and Guess the Song.
+
+## Stargazers
+
+<p align="center">
+  <a href="https://github.com/21xthSerenade/LilyBloom-Music/stargazers"><img src="https://api.star-history.com/svg?repos=21xthSerenade/LilyBloom-Music&type=Date" alt="Star history chart for LilyBloom Music" width="640" /></a>
+</p>
 
 ## Support
 
