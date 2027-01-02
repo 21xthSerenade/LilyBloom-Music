@@ -31,7 +31,6 @@ import com.lilybloom.music.ui.components.FloatingBottomBar
 import com.lilybloom.music.ui.components.FrostedTopBar
 import com.lilybloom.music.ui.components.MiniPlayer
 import com.lilybloom.music.ui.components.TopFadeBlur
-import com.lilybloom.music.ui.components.TopBarBlur
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.theme.LilyBloomTheme
 import dev.chrisbanes.haze.HazeState
@@ -96,8 +95,8 @@ private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
     ) {
         MockFeed(Modifier.hazeSource(hazeState))
 
-        TopBarBlur(
-            hazeState = hazeState,
+        TopFadeBlur(
+            pageColor = MaterialTheme.colorScheme.background,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         FrostedTopBar(
