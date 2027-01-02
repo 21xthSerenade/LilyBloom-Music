@@ -585,6 +585,7 @@ private fun WavySeek(fraction: Float, playing: Boolean, onSeek: (Float) -> Unit,
  * Android volume: Prismal glass capsule thumb. Idle it rests as a plain bar
  * tinted by the artwork; on hover or drag the glass capsule appears.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun VolumeGlass(fraction: Float, tint: Color, onVolume: (Float) -> Unit) {
     var hovering by remember { mutableStateOf(false) }
