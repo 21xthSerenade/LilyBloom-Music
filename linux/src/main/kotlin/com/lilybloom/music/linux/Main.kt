@@ -61,7 +61,7 @@ fun main(args: Array<String>) {
         val out = File(args.getOrNull(shot + 1) ?: "/tmp/lilybloom-linux.png")
         val scene = ImageComposeScene(1440, 900) { LilyLinuxApp() }
         val img = scene.render()
-        val data = SkiaImage.makeFromBitmap(img.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)
+        val data = img.encodeToData(EncodedImageFormat.PNG)
         out.parentFile?.mkdirs()
         out.writeBytes(data!!.bytes)
         println("screenshot: ${out.absolutePath} ${out.length()} bytes")
