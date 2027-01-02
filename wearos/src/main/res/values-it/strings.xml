@@ -46,7 +46,7 @@
     <string name="party_members_of">%1$d di %2$d in ascolto</string>
     <string name="party_host">Host</string>
     <string name="party_cohost">Co-host</string>
-    <string name="party_host_only">Controlla l'host</string>
+    <string name="party_host_only">Controlla l\'host</string>
     <string name="party_vote_skip">Vota salta</string>
     <string name="party_vote_skip_count">Vota salta · %1$d</string>
     <string name="party_leave">Lascia la festa</string>
