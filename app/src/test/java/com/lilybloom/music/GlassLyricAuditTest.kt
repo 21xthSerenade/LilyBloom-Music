@@ -66,9 +66,9 @@ class GlassLyricAuditTest {
         assertEquals(10_000L, glassNextLyricActivationMs(starts, 0))
         assertEquals(null, glassNextLyricActivationMs(starts, 2))
         assertEquals(null, glassNextLyricActivationMs(emptyList(), 0))
-        // Activation position is 10_000 + offset.
+        // Activation position is 10_000 - offset (LRC sign: + is faster).
         assertEquals(9_250L, glassLyricFrameDelayMs(10_000L, 0L, 0))
-        assertEquals(9_750L, glassLyricFrameDelayMs(10_000L, 0L, 500))
+        assertEquals(8_750L, glassLyricFrameDelayMs(10_000L, 0L, 500))
         // Inside the 750 ms window the frame clock runs.
         assertEquals(0L, glassLyricFrameDelayMs(10_000L, 9_250L, 0))
         assertEquals(0L, glassLyricFrameDelayMs(10_000L, 9_900L, 0))
@@ -79,9 +79,9 @@ class GlassLyricAuditTest {
     @Test
     fun `lyric tap seek adds the offset back`() {
         assertEquals(0.5f, glassLyricSeekFraction(50_000L, 0, 100_000L), 0.0001f)
-        assertEquals(0.51f, glassLyricSeekFraction(50_000L, 1_000, 100_000L), 0.0001f)
-        assertEquals(0.49f, glassLyricSeekFraction(50_000L, -1_000, 100_000L), 0.0001f)
-        assertEquals(0f, glassLyricSeekFraction(500L, -1_000, 100_000L), 0.0001f)
+        assertEquals(0.49f, glassLyricSeekFraction(50_000L, 1_000, 100_000L), 0.0001f)
+        assertEquals(0.51f, glassLyricSeekFraction(50_000L, -1_000, 100_000L), 0.0001f)
+        assertEquals(0f, glassLyricSeekFraction(500L, 1_000, 100_000L), 0.0001f)
         assertEquals(0f, glassLyricSeekFraction(50_000L, 0, 0L), 0.0001f)
     }
 

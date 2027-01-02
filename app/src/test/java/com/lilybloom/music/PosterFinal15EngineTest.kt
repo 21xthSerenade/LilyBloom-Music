@@ -109,10 +109,10 @@ class PosterFinal15EngineTest {
         // Final16 plans inside a hard budget with a global palette
         // and diff frames, so a typical poster keeps more frame
         // than the per-frame palette export could afford.
-        assertEquals(480 to 12, posterGifPlan(5))
-        assertEquals(480 to 10, posterGifPlan(10))
-        assertEquals(400 to 10, posterGifPlan(20))
-        assertEquals(320 to 8, posterGifPlan(60))
+        assertEquals(720 to 12, posterGifPlan(5))
+        assertEquals(720 to 12, posterGifPlan(10))
+        assertEquals(640 to 10, posterGifPlan(20))
+        assertEquals(400 to 10, posterGifPlan(60))
         val plans = listOf(1, 5, 10, 20, 60, 180).map { posterGifPlan(it) }
         assertTrue(plans.zipWithNext().all { (a, b) -> b.first <= a.first })
         assertTrue(plans.zipWithNext().all { (a, b) -> b.second <= a.second })

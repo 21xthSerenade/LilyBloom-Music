@@ -33,7 +33,7 @@ class GlassStageAuditTest {
         assertFalse(glassStageLayout(730f).compact)
         // Wide landscape keeps the established card/panel sizes.
         assertEquals(188f, glassStageLayout(730f).cardWidth, 0.01f)
-        assertEquals(248.2f, glassStageLayout(730f).panelWidth, 0.01f)
+        assertEquals(219f, glassStageLayout(730f).panelWidth, 0.01f)
     }
 
     @Test

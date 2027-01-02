@@ -27,7 +27,12 @@ class JamInviteLinkTest {
     @Test
     fun `rejects other hosts schemes paths and malformed codes`() {
         assertNull(JamInviteLink.parse("http://lilybloom.kushagrasingh.in/invite/ABC123"))
-        assertNull(JamInviteLink.parse("https://example.com/invite/ABC123"))
+        // A self-hosted party invite points at that server's own page.
+        assertEquals("ABC123", JamInviteLink.parse("https://example.com/invite/ABC123"))
+        assertEquals(
+            "https://example.com",
+            JamInviteLink.parseInvite("https://example.com/invite/ABC123")?.serverUrl,
+        )
         assertNull(JamInviteLink.parse("https://lilybloom.kushagrasingh.in/"))
         assertNull(JamInviteLink.parse("https://lilybloom.kushagrasingh.in/download"))
         assertNull(JamInviteLink.parse("https://lilybloom.kushagrasingh.in/invite/ABC123/"))

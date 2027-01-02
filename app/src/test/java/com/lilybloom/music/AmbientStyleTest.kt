@@ -405,7 +405,8 @@ class AmbientStyleTest {
             performanceMode = AmbientPerformanceMode.SAVER,
         )
         assertFalse(AmbientStyleRender.waveShouldAnimate(saver, true, true))
-        assertFalse(
+        // The wavy seek is on every layout now, not only iOS.
+        assertTrue(
             AmbientStyleRender.waveShouldAnimate(AmbientStyle(), true, true),
         )
         // Sine geometry: zero at the start, peak a quarter wave in.
