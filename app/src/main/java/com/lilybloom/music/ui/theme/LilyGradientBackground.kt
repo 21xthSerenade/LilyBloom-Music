@@ -130,7 +130,7 @@ private const val GRAIN_ALPHA_STEPS = 4
 
 /** Deterministic fine-grain points: x, y, strength, all in 0..1. */
 private fun grainPoints(): FloatArray {
-    val count = 900
+    val count = 400
     val points = FloatArray(count * 3)
     var seed = 0x2545F491
     fun next(): Float {
@@ -147,7 +147,7 @@ private fun grainPoints(): FloatArray {
 
 /** One balanced pass across the cloud field; it then drifts back. */
 private const val CLOUD_DRIFT_MS = 24_000
-private const val DRIFT_STEPS = 48f
+private const val DRIFT_STEPS = 16f
 
 private data class CloudAnchor(
     val x: Float,

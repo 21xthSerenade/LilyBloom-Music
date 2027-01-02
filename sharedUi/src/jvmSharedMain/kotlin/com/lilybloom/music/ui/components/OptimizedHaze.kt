@@ -18,7 +18,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 fun Modifier.optimizedHazeEffect(
     state: HazeState,
     style: HazeBlurStyle = HazeBlurStyle {},
-    performanceMode: HazePerformanceMode = HazePerformanceMode.Balanced,
+    performanceMode: HazePerformanceMode = HazePerformanceMode.Performance,
 ): Modifier = hazeBlur(
     input = HazeInput.Sources(state),
     style = style,
