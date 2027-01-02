@@ -338,9 +338,6 @@ fun FloatingBottomBar(
                                 .coerceIn(0f, currentLastIndex * step)
                         }
                         bubblePressed = true
-                        dragTargetPx = targetFor(down.position.x)
-                        lastHapticTab = (dragTargetPx / step).roundToInt()
-                            .coerceIn(0, currentLastIndex)
                         var dragging = false
                         var cancelled = false
                         while (true) {
@@ -367,6 +364,9 @@ fun FloatingBottomBar(
                                     abs(dx) >= abs(dy)
                                 ) {
                                     dragging = true
+                                    dragTargetPx = targetFor(change.position.x)
+                                    lastHapticTab = (dragTargetPx / step).roundToInt()
+                                        .coerceIn(0, currentLastIndex)
                                 } else if (abs(dy) > viewConfiguration.touchSlop &&
                                     abs(dy) > abs(dx)
                                 ) {
