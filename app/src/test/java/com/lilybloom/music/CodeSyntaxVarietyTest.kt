@@ -36,7 +36,13 @@ class CodeSyntaxVarietyTest {
             )
             val innerClose = codeScaffoldAfter(language, 4, totalLines = 12)
             val functionClose = codeScaffoldAfter(language, 5, totalLines = 12)
-            if (language == LyricCodeLanguage.PYTHON) {
+            if (language in setOf(
+                    LyricCodeLanguage.PYTHON, LyricCodeLanguage.SQL,
+                    LyricCodeLanguage.YAML, LyricCodeLanguage.ASSEMBLY,
+                    LyricCodeLanguage.HASKELL,
+                )
+            ) {
+                // Indentation and query languages have no closer row.
                 assertTrue(innerClose.isEmpty())
                 assertTrue(functionClose.last().segments.isEmpty())
             } else {
