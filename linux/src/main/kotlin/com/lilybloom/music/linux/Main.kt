@@ -52,7 +52,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.lilybloom.music.data.model.HomeShelf
+import com.lilybloom.music.data.model.ShelfItem
+import com.lilybloom.music.data.model.ShelfLayout
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.UiState
+import com.lilybloom.music.data.settings.LibrarySort
+import com.lilybloom.music.ui.AppUi
+import com.lilybloom.music.ui.AppUiHost
+import com.lilybloom.music.ui.screens.HomeScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.math.PI
@@ -96,7 +109,19 @@ private enum class LyricMotion(val label: String) {
     Typewriter("Typewriter"), Underline("Underline"),
 }
 
+/**
+ * Linux host for the shared pages, the same seam Android installs in
+ * LilyBloomApplication. No downloads or motion covers on desktop yet.
+ */
+private object LinuxAppUiHost : AppUiHost {
+    override val swipeToPlayNext: StateFlow<Boolean> = MutableStateFlow(false)
+    override val pinnedPlaylists: StateFlow<List<String>> = MutableStateFlow(emptyList())
+    override val librarySort: StateFlow<LibrarySort> = MutableStateFlow(LibrarySort.DEFAULT)
+    @Composable override fun downloadedIds(): Set<String> = emptySet()
+}
+
 fun main(args: Array<String>) {
+    AppUi.install(LinuxAppUiHost)
     val shot = args.indexOf("--screenshot")
     if (shot >= 0) {
         val out = File(args.getOrNull(shot + 1) ?: "/tmp/lilybloom-linux.png")
@@ -138,7 +163,7 @@ private fun LilyLinuxApp() {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     TopBar(page)
                     Row(Modifier.weight(1f)) {
-                        HomeContent(Modifier.weight(1f), current) { current = it; position = 0f; playing = true }
+                        DesktopHome(Modifier.weight(1f), current, playing) { current = it; position = 0f; playing = true }
                         LyricsPanel(current, position, playing)
                     }
                     PlayerBar(
@@ -208,9 +233,14 @@ private fun LilyMark(size: Int = 34) {
 
 @Composable
 private fun Sidebar(page: String, onPage: (String) -> Unit) {
+    // BitChord desktop destination order, then the LilyBloom-only rooms.
     val items = listOf(
         "Home" to Icons.Default.Home, "Explore" to Icons.Default.Explore,
-        "Search" to Icons.Default.Search, "Library" to Icons.Default.LibraryMusic,
+        "Library" to Icons.Default.LibraryMusic, "Search" to Icons.Default.Search,
+        "History" to Icons.Default.History, "Downloads" to Icons.Default.Download,
+        "Local Music" to Icons.Default.Folder,
+    )
+    val lilyItems = listOf(
         "Listen Together" to Icons.Default.Groups, "Guess the Song" to Icons.Default.Quiz,
         "Poster Studio" to Icons.Default.Image, "Lyric Video" to Icons.Default.Movie,
         "Replay" to Icons.Default.BarChart, "Equalizer" to Icons.Default.GraphicEq,
@@ -229,7 +259,11 @@ private fun Sidebar(page: String, onPage: (String) -> Unit) {
             }
         }
         Spacer(Modifier.height(18.dp))
-        items.forEach { (label, icon) ->
+        (items + listOf(null to null) + lilyItems).forEach { (label, icon) ->
+            if (label == null || icon == null) {
+                HorizontalDivider(color = Line, modifier = Modifier.padding(vertical = 8.dp))
+                return@forEach
+            }
             val selected = page == label
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
@@ -290,62 +324,47 @@ private fun Artwork(track: Track, modifier: Modifier) {
     }
 }
 
+/**
+ * Home is the shared Android page itself, as in BitChord desktop: the same
+ * HomeScreen from sharedUi, no page heading (desktop destinations carry
+ * none), shelves in the shared feed model. Sample shelves until the Linux
+ * data layer lands; tapping a card drives the player bar below.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeContent(modifier: Modifier, current: Track, onPlay: (Track) -> Unit) {
-    LazyColumn(modifier.padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        item {
-            // Android Home mood chips.
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("Relax", "Commute", "Sad", "Energize", "Feel good")) { mood ->
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50)).background(Glass)
-                            .border(1.dp, Line, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp),
-                    ) { Text(mood, color = Ink, fontSize = 12.sp) }
-                }
-            }
-        }
-        item {
-            Text("Continue Listening", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(14.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(tracks) { track ->
-                    Column(Modifier.width(168.dp).clickable { onPlay(track) }) {
-                        Artwork(track, Modifier.size(168.dp))
-                        Spacer(Modifier.height(10.dp))
-                        Text(track.title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-        item {
-            Text("Top Picks for You", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            tracks.forEachIndexed { i, track ->
-                val active = track == current
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .background(if (active) Glass else Color.Transparent)
-                        .clickable { onPlay(track) }.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${i + 1}", color = Muted, modifier = Modifier.width(28.dp))
-                    Artwork(track, Modifier.size(48.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(track.title, color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (active) Icon(Icons.Default.GraphicEq, null, tint = Accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(track.time, color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.MoreVert, null, tint = Muted, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-        item { Spacer(Modifier.height(10.dp)) }
+private fun DesktopHome(modifier: Modifier, current: Track, playing: Boolean, onPlay: (Track) -> Unit) {
+    val shelves = remember {
+        fun item(track: Track) = ShelfItem(
+            title = track.title, subtitle = track.artist,
+            thumbnailUrl = null, videoId = track.title, browseId = null,
+            durationText = track.time,
+        )
+        listOf(
+            HomeShelf("Continue Listening", tracks.map(::item)),
+            HomeShelf("Top Picks for You", tracks.map(::item), layout = ShelfLayout.LIST),
+            HomeShelf("Made for you", tracks.reversed().map(::item)),
+        )
     }
+    HomeScreen(
+        state = UiState.Success(shelves),
+        listState = rememberLazyListState(),
+        onItemClick = { item, _ -> tracks.firstOrNull { it.title == item.title }?.let(onPlay) },
+        onRetry = {},
+        refreshing = false,
+        onRefresh = {},
+        pullState = rememberPullToRefreshState(),
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+        title = null,
+        currentSong = Song(
+            videoId = current.title, title = current.title,
+            artist = current.artist, thumbnailUrl = null,
+        ),
+        isPlaying = playing,
+        chips = listOf("Relax", "Commute", "Sad", "Energize", "Feel good")
+            .map { com.lilybloom.music.data.model.HomeChip(it, it) },
+        onChipSelect = {},
+    )
 }
 
 /** Android lyric disc: 34dp glass circle, lit 0.34 when active, 0.18 idle. */
@@ -374,7 +393,7 @@ private fun LyricsPanel(track: Track, position: Float, playing: Boolean) {
     val lineProgress = ((position - activeLine.start) / (nextStart - activeLine.start).coerceAtLeast(1))
         .coerceIn(0f, 1f)
     Column(
-        Modifier.width(308.dp).fillMaxHeight().padding(end = 24.dp, bottom = 16.dp)
+        Modifier.width(360.dp).fillMaxHeight().padding(end = 24.dp, bottom = 16.dp)
             .clip(RoundedCornerShape(24.dp)).background(Color(0x1AFFFFFF))
             .border(1.dp, Line, RoundedCornerShape(24.dp)).padding(22.dp),
     ) {
