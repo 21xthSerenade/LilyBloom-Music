@@ -416,4 +416,12 @@
     <string name="sound_style_vocal">Vocaal</string>
     <string name="sound_style_warm">Warm</string>
     <string name="shelf_new_albums_singles">Nieuwe albums en singles</string>
+    <string name="cover_size">Covergrootte</string>
+    <string name="cover_size_small">Klein</string>
+    <string name="cover_size_medium">Middel</string>
+    <string name="cover_size_large">Groot</string>
+    <string name="custom_artwork">Aangepaste cover</string>
+    <string name="custom_artwork_subtitle">Je afbeelding blijft de cover bij alle nummers</string>
+    <string name="toggle_on">Aan</string>
+    <string name="toggle_off">Uit</string>
 </resources>

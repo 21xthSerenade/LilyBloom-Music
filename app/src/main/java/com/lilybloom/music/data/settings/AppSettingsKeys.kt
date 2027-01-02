@@ -233,6 +233,28 @@ internal const val KEY_SIGNATURE_API_URL = "signature_api_url"
 
 internal const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
 
+internal const val KEY_COVER_SIZE = "cover_size"
+
+internal const val KEY_CUSTOM_ARTWORK_ENABLED = "custom_artwork_enabled"
+
+internal const val KEY_CUSTOM_ARTWORK_PATH = "custom_artwork_path"
+
+internal const val KEY_SEEK_BAR_STYLE = "seek_bar_style"
+
+internal const val KEY_VOLUME_BAR_STYLE = "volume_bar_style"
+
+internal const val KEY_TRANSPORT_ICON_STYLE = "transport_icon_style"
+
+internal const val KEY_PLAYER_TITLE_ALIGNMENT = "player_title_alignment"
+
+internal const val KEY_PLAYER_TITLE_SIZE = "player_title_size"
+
+internal const val KEY_ARTWORK_CORNER_STYLE = "artwork_corner_style"
+
+internal const val KEY_SHOW_SHUFFLE_REPEAT_BUTTONS = "show_shuffle_repeat_buttons"
+
+internal const val KEY_SHOW_PLAYER_STATS = "show_player_stats"
+
 internal const val KEY_VINYL_ARTWORK = "vinyl_artwork"
 
 internal const val KEY_VINYL_BEAT_PULSE = "vinyl_beat_pulse"

@@ -306,6 +306,17 @@ object AppSettings : AppSettingsActions {
     val signatureApiEnabled get() = AppSettingsState.signatureApiEnabled
     val signatureApiUrl get() = AppSettingsState.signatureApiUrl
     val fullBleedArtwork get() = AppSettingsState.fullBleedArtwork
+    val coverSize get() = AppSettingsState.coverSize
+    val customArtworkEnabled get() = AppSettingsState.customArtworkEnabled
+    val customArtworkPath get() = AppSettingsState.customArtworkPath
+    val seekBarStyle get() = AppSettingsState.seekBarStyle
+    val volumeBarStyle get() = AppSettingsState.volumeBarStyle
+    val transportIconStyle get() = AppSettingsState.transportIconStyle
+    val playerTitleAlignment get() = AppSettingsState.playerTitleAlignment
+    val playerTitleSize get() = AppSettingsState.playerTitleSize
+    val artworkCornerStyle get() = AppSettingsState.artworkCornerStyle
+    val showShuffleRepeatButtons get() = AppSettingsState.showShuffleRepeatButtons
+    val showPlayerStats get() = AppSettingsState.showPlayerStats
     val vinylArtwork get() = AppSettingsState.vinylArtwork
     val vinylBeatPulse get() = AppSettingsState.vinylBeatPulse
     val vinylRingShine get() = AppSettingsState.vinylRingShine

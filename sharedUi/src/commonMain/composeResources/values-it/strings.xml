@@ -419,4 +419,12 @@
     <string name="sound_style_vocal">Voce</string>
     <string name="sound_style_warm">Caldo</string>
     <string name="shelf_new_albums_singles">Nuovi album e singoli</string>
+    <string name="cover_size">Dimensione copertina</string>
+    <string name="cover_size_small">Piccolo</string>
+    <string name="cover_size_medium">Medio</string>
+    <string name="cover_size_large">Grande</string>
+    <string name="custom_artwork">Copertina personalizzata</string>
+    <string name="custom_artwork_subtitle">La tua immagine resta la copertina per tutte le canzoni</string>
+    <string name="toggle_on">Attivo</string>
+    <string name="toggle_off">Disattivo</string>
 </resources>

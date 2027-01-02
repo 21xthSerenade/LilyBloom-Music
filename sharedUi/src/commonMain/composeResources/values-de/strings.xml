@@ -416,4 +416,12 @@
     <string name="sound_style_vocal">Gesang</string>
     <string name="sound_style_warm">Warm</string>
     <string name="shelf_new_albums_singles">Neue Alben &amp; Singles</string>
+    <string name="cover_size">Covergröße</string>
+    <string name="cover_size_small">Klein</string>
+    <string name="cover_size_medium">Mittel</string>
+    <string name="cover_size_large">Groß</string>
+    <string name="custom_artwork">Eigenes Cover</string>
+    <string name="custom_artwork_subtitle">Dein Bild bleibt bei allen Songs das Cover</string>
+    <string name="toggle_on">An</string>
+    <string name="toggle_off">Aus</string>
 </resources>

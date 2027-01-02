@@ -419,4 +419,12 @@
     <string name="sound_style_vocal">Voix</string>
     <string name="sound_style_warm">Chaleureux</string>
     <string name="shelf_new_albums_singles">Nouveaux albums &amp; singles</string>
+    <string name="cover_size">Taille de la pochette</string>
+    <string name="cover_size_small">Petit</string>
+    <string name="cover_size_medium">Moyen</string>
+    <string name="cover_size_large">Grand</string>
+    <string name="custom_artwork">Pochette personnalisée</string>
+    <string name="custom_artwork_subtitle">Votre image reste la pochette pour toutes les chansons</string>
+    <string name="toggle_on">Activé</string>
+    <string name="toggle_off">Désactivé</string>
 </resources>

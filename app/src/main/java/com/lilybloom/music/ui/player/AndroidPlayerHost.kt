@@ -88,6 +88,17 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val audioQualityWifi get() = AppSettings.audioQualityWifi
         override val canvasOverCellular get() = AppSettings.canvasOverCellular
         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
+        override val coverSize get() = AppSettings.coverSize
+        override val customArtworkEnabled get() = AppSettings.customArtworkEnabled
+        override val customArtworkPath get() = AppSettings.customArtworkPath
+        override val seekBarStyle get() = AppSettings.seekBarStyle
+        override val volumeBarStyle get() = AppSettings.volumeBarStyle
+        override val transportIconStyle get() = AppSettings.transportIconStyle
+        override val playerTitleAlignment get() = AppSettings.playerTitleAlignment
+        override val playerTitleSize get() = AppSettings.playerTitleSize
+        override val artworkCornerStyle get() = AppSettings.artworkCornerStyle
+        override val showShuffleRepeatButtons get() = AppSettings.showShuffleRepeatButtons
+        override val showPlayerStats get() = AppSettings.showPlayerStats
         override val vinylArtwork get() = AppSettings.vinylArtwork
         override val vinylBeatPulse get() = AppSettings.vinylBeatPulse
         override val vinylRingShine get() = AppSettings.vinylRingShine
@@ -144,6 +155,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val translationLanguage get() = AppSettings.translationLanguage
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
 
+        override fun setCoverSize(value: com.lilybloom.music.data.settings.CoverSize) =
+            AppSettings.setCoverSize(value)
+        override fun setCustomArtworkEnabled(value: Boolean) =
+            AppSettings.setCustomArtworkEnabled(value)
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
         override fun setPlaybackSpeed(value: Float) = AppSettings.setPlaybackSpeed(value)

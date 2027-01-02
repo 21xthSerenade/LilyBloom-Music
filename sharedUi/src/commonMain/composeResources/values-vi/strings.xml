@@ -413,4 +413,12 @@
     <string name="sound_style_vocal">Giọng hát</string>
     <string name="sound_style_warm">Ấm</string>
     <string name="shelf_new_albums_singles">Album &amp; đĩa đơn mới</string>
+    <string name="cover_size">Kích thước bìa</string>
+    <string name="cover_size_small">Nhỏ</string>
+    <string name="cover_size_medium">Vừa</string>
+    <string name="cover_size_large">Lớn</string>
+    <string name="custom_artwork">Ảnh bìa tùy chỉnh</string>
+    <string name="custom_artwork_subtitle">Ảnh của bạn giữ làm bìa cho mọi bài hát</string>
+    <string name="toggle_on">Bật</string>
+    <string name="toggle_off">Tắt</string>
 </resources>

@@ -19,7 +19,14 @@ import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AudioQuality
 import com.lilybloom.music.data.settings.LastPlayerScreen
+import com.lilybloom.music.data.settings.ArtworkCornerStyle
+import com.lilybloom.music.data.settings.CoverSize
 import com.lilybloom.music.data.settings.PlayerTheme
+import com.lilybloom.music.data.settings.PlayerTitleAlignment
+import com.lilybloom.music.data.settings.PlayerTitleSize
+import com.lilybloom.music.data.settings.SeekBarStyle
+import com.lilybloom.music.data.settings.TransportIconStyle
+import com.lilybloom.music.data.settings.VolumeBarStyle
 import com.lilybloom.music.data.settings.SmartAnalysis
 import com.lilybloom.music.data.settings.MixBlend
 import com.lilybloom.music.data.settings.MixTransitionView
@@ -286,6 +293,20 @@ interface PlayerSettingsSource {
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
     val fullBleedArtwork: StateFlow<Boolean>
+    /** Cover size in the portrait player. */
+    val coverSize: StateFlow<CoverSize> get() = defaultCoverSize
+    /** A listener-picked image standing in for every cover while enabled. */
+    val customArtworkEnabled: StateFlow<Boolean> get() = defaultCustomArtworkOff
+    val customArtworkPath: StateFlow<String> get() = defaultCustomArtworkPath
+    /** Custom player layout choices. */
+    val seekBarStyle: StateFlow<SeekBarStyle> get() = defaultSeekBarStyle
+    val volumeBarStyle: StateFlow<VolumeBarStyle> get() = defaultVolumeBarStyle
+    val transportIconStyle: StateFlow<TransportIconStyle> get() = defaultTransportIconStyle
+    val playerTitleAlignment: StateFlow<PlayerTitleAlignment> get() = defaultTitleAlignment
+    val playerTitleSize: StateFlow<PlayerTitleSize> get() = defaultTitleSize
+    val artworkCornerStyle: StateFlow<ArtworkCornerStyle> get() = defaultArtworkCorner
+    val showShuffleRepeatButtons: StateFlow<Boolean> get() = defaultShuffleRepeatOn
+    val showPlayerStats: StateFlow<Boolean> get() = defaultPlayerStatsOn
     /** Sleeve as a rotating vinyl disc instead of a square. */
     val vinylArtwork: StateFlow<Boolean> get() = defaultVinylOff
     /** Optional vinyl disc effects, each off by default. */
@@ -379,6 +400,8 @@ interface PlayerSettingsSource {
     val karaokeMix: StateFlow<KaraokeMix>
     val karaokeStatus: StateFlow<KaraokeStatus>
 
+    fun setCoverSize(value: CoverSize) { defaultCoverSize.value = value }
+    fun setCustomArtworkEnabled(value: Boolean) { defaultCustomArtworkOff.value = value }
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
     fun setPlaybackSpeed(value: Float) {
@@ -417,6 +440,21 @@ interface PlayerSettingsSource {
 /** The player's name for the installed host's settings, read where AppSettings used to be. */
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
+
+private val defaultCoverSize = MutableStateFlow(CoverSize.MEDIUM)
+private val defaultCustomArtworkOff = MutableStateFlow(false)
+private val defaultCustomArtworkPath: StateFlow<String> = MutableStateFlow("")
+private val defaultSeekBarStyle: StateFlow<SeekBarStyle> = MutableStateFlow(SeekBarStyle.WAVY)
+private val defaultVolumeBarStyle: StateFlow<VolumeBarStyle> = MutableStateFlow(VolumeBarStyle.GLASS)
+private val defaultTransportIconStyle: StateFlow<TransportIconStyle> =
+    MutableStateFlow(TransportIconStyle.DEFAULT)
+private val defaultTitleAlignment: StateFlow<PlayerTitleAlignment> =
+    MutableStateFlow(PlayerTitleAlignment.START)
+private val defaultTitleSize: StateFlow<PlayerTitleSize> = MutableStateFlow(PlayerTitleSize.NORMAL)
+private val defaultArtworkCorner: StateFlow<ArtworkCornerStyle> =
+    MutableStateFlow(ArtworkCornerStyle.ROUNDED)
+private val defaultShuffleRepeatOn: StateFlow<Boolean> = MutableStateFlow(true)
+private val defaultPlayerStatsOn: StateFlow<Boolean> = MutableStateFlow(true)
 
 private val defaultVinylOff: StateFlow<Boolean> = MutableStateFlow(false)
 

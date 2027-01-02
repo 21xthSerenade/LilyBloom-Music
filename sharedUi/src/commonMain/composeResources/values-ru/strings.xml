@@ -422,4 +422,12 @@
     <string name="sound_style_vocal">Вокал</string>
     <string name="sound_style_warm">Тёплый</string>
     <string name="shelf_new_albums_singles">Новые альбомы и синглы</string>
+    <string name="cover_size">Размер обложки</string>
+    <string name="cover_size_small">Малый</string>
+    <string name="cover_size_medium">Средний</string>
+    <string name="cover_size_large">Большой</string>
+    <string name="custom_artwork">Своя обложка</string>
+    <string name="custom_artwork_subtitle">Ваша картинка остаётся обложкой для всех треков</string>
+    <string name="toggle_on">Вкл.</string>
+    <string name="toggle_off">Выкл.</string>
 </resources>

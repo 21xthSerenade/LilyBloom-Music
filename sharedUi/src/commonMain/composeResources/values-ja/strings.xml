@@ -413,4 +413,12 @@
     <string name="sound_style_vocal">ボーカル</string>
     <string name="sound_style_warm">ウォーム</string>
     <string name="shelf_new_albums_singles">最新アルバム＆シングル</string>
+    <string name="cover_size">カバーサイズ</string>
+    <string name="cover_size_small">小</string>
+    <string name="cover_size_medium">中</string>
+    <string name="cover_size_large">大</string>
+    <string name="custom_artwork">カスタムアートワーク</string>
+    <string name="custom_artwork_subtitle">あなたの画像が全曲でカバーになります</string>
+    <string name="toggle_on">オン</string>
+    <string name="toggle_off">オフ</string>
 </resources>

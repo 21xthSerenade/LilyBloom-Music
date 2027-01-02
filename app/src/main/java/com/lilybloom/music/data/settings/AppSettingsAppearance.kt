@@ -227,3 +227,58 @@ internal fun AppSettings.setAudioCacheLimitBytesImpl(value: Long) {
     audioCacheLimitBytes.value = clamped
     prefs.edit().putLong(KEY_CACHE_LIMIT, clamped).apply()
 }
+
+internal fun AppSettings.setCoverSizeImpl(value: CoverSize) {
+    coverSize.value = value
+    prefs.edit().putString(KEY_COVER_SIZE, value.name).apply()
+}
+
+internal fun AppSettings.setCustomArtworkEnabledImpl(value: Boolean) {
+    customArtworkEnabled.value = value
+    prefs.edit().putBoolean(KEY_CUSTOM_ARTWORK_ENABLED, value).apply()
+}
+
+internal fun AppSettings.setCustomArtworkPathImpl(value: String) {
+    customArtworkPath.value = value
+    prefs.edit().putString(KEY_CUSTOM_ARTWORK_PATH, value).apply()
+}
+
+internal fun AppSettings.setSeekBarStyleImpl(value: SeekBarStyle) {
+    seekBarStyle.value = value
+    prefs.edit().putString(KEY_SEEK_BAR_STYLE, value.name).apply()
+}
+
+internal fun AppSettings.setVolumeBarStyleImpl(value: VolumeBarStyle) {
+    volumeBarStyle.value = value
+    prefs.edit().putString(KEY_VOLUME_BAR_STYLE, value.name).apply()
+}
+
+internal fun AppSettings.setTransportIconStyleImpl(value: TransportIconStyle) {
+    transportIconStyle.value = value
+    prefs.edit().putString(KEY_TRANSPORT_ICON_STYLE, value.name).apply()
+}
+
+internal fun AppSettings.setPlayerTitleAlignmentImpl(value: PlayerTitleAlignment) {
+    playerTitleAlignment.value = value
+    prefs.edit().putString(KEY_PLAYER_TITLE_ALIGNMENT, value.name).apply()
+}
+
+internal fun AppSettings.setPlayerTitleSizeImpl(value: PlayerTitleSize) {
+    playerTitleSize.value = value
+    prefs.edit().putString(KEY_PLAYER_TITLE_SIZE, value.name).apply()
+}
+
+internal fun AppSettings.setArtworkCornerStyleImpl(value: ArtworkCornerStyle) {
+    artworkCornerStyle.value = value
+    prefs.edit().putString(KEY_ARTWORK_CORNER_STYLE, value.name).apply()
+}
+
+internal fun AppSettings.setShowShuffleRepeatButtonsImpl(value: Boolean) {
+    showShuffleRepeatButtons.value = value
+    prefs.edit().putBoolean(KEY_SHOW_SHUFFLE_REPEAT_BUTTONS, value).apply()
+}
+
+internal fun AppSettings.setShowPlayerStatsImpl(value: Boolean) {
+    showPlayerStats.value = value
+    prefs.edit().putBoolean(KEY_SHOW_PLAYER_STATS, value).apply()
+}

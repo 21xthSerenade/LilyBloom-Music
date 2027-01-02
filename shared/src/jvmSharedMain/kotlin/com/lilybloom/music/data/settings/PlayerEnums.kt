@@ -26,6 +26,34 @@ enum class PlayerTheme {
     SIMPLE,
 }
 
+/** How much of the portrait player the cover takes. */
+enum class CoverSize {
+    /** Small cover beside the title, the top area given to full lyrics. */
+    SMALL,
+    /** The standard square sleeve. */
+    MEDIUM,
+    /** A much larger sleeve, nearly touching the player edges. */
+    LARGE,
+}
+
+/** The portrait player's seek bar drawing. */
+enum class SeekBarStyle { WAVY, STRAIGHT, THICK }
+
+/** The portrait player's volume bar drawing. */
+enum class VolumeBarStyle { GLASS, THIN, COMPACT }
+
+/** The portrait transport glyph scale. */
+enum class TransportIconStyle { DEFAULT, COMPACT, LARGE }
+
+/** Where the portrait title block sits. */
+enum class PlayerTitleAlignment { START, CENTER }
+
+/** The portrait title type scale. */
+enum class PlayerTitleSize { SMALL, NORMAL, LARGE }
+
+/** The sleeve corner treatment. */
+enum class ArtworkCornerStyle { ROUNDED, SQUARE, SOFT }
+
 /** The surface that was last open inside the expanded player. */
 enum class LastPlayerScreen {
     MAIN,

@@ -419,4 +419,12 @@
     <string name="sound_style_vocal">Vocal</string>
     <string name="sound_style_warm">Cálido</string>
     <string name="shelf_new_albums_singles">Nuevos álbumes y sencillos</string>
+    <string name="cover_size">Tamaño de portada</string>
+    <string name="cover_size_small">Pequeño</string>
+    <string name="cover_size_medium">Mediano</string>
+    <string name="cover_size_large">Grande</string>
+    <string name="custom_artwork">Portada personalizada</string>
+    <string name="custom_artwork_subtitle">Tu imagen se mantiene como portada en todas las canciones</string>
+    <string name="toggle_on">Activado</string>
+    <string name="toggle_off">Desactivado</string>
 </resources>

@@ -259,6 +259,32 @@ interface AppSettingsActions {
 
     fun setFullBleedArtwork(value: Boolean) = AppSettings.setFullBleedArtworkImpl(value)
 
+    fun setCoverSize(value: CoverSize) = AppSettings.setCoverSizeImpl(value)
+
+    fun setCustomArtworkEnabled(value: Boolean) = AppSettings.setCustomArtworkEnabledImpl(value)
+
+    fun setCustomArtworkPath(value: String) = AppSettings.setCustomArtworkPathImpl(value)
+
+    fun setSeekBarStyle(value: SeekBarStyle) = AppSettings.setSeekBarStyleImpl(value)
+
+    fun setVolumeBarStyle(value: VolumeBarStyle) = AppSettings.setVolumeBarStyleImpl(value)
+
+    fun setTransportIconStyle(value: TransportIconStyle) =
+        AppSettings.setTransportIconStyleImpl(value)
+
+    fun setPlayerTitleAlignment(value: PlayerTitleAlignment) =
+        AppSettings.setPlayerTitleAlignmentImpl(value)
+
+    fun setPlayerTitleSize(value: PlayerTitleSize) = AppSettings.setPlayerTitleSizeImpl(value)
+
+    fun setArtworkCornerStyle(value: ArtworkCornerStyle) =
+        AppSettings.setArtworkCornerStyleImpl(value)
+
+    fun setShowShuffleRepeatButtons(value: Boolean) =
+        AppSettings.setShowShuffleRepeatButtonsImpl(value)
+
+    fun setShowPlayerStats(value: Boolean) = AppSettings.setShowPlayerStatsImpl(value)
+
     fun setVinylArtwork(value: Boolean) = AppSettings.setVinylArtworkImpl(value)
 
     fun setVinylBeatPulse(value: Boolean) = AppSettings.setVinylBeatPulseImpl(value)

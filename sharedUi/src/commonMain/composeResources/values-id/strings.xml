@@ -413,4 +413,12 @@
     <string name="sound_style_original">Asli</string>
     <string name="sound_style_vocal">Vokal</string>
     <string name="sound_style_warm">Hangat</string>
+    <string name="cover_size">Ukuran cover</string>
+    <string name="cover_size_small">Kecil</string>
+    <string name="cover_size_medium">Sedang</string>
+    <string name="cover_size_large">Besar</string>
+    <string name="custom_artwork">Artwork kustom</string>
+    <string name="custom_artwork_subtitle">Gambar kamu tetap jadi cover di semua lagu</string>
+    <string name="toggle_on">Nyala</string>
+    <string name="toggle_off">Mati</string>
 </resources>

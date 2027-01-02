@@ -413,4 +413,12 @@
     <string name="sound_style_vocal">เสียงร้อง</string>
     <string name="sound_style_warm">อบอุ่น</string>
     <string name="shelf_new_albums_singles">อัลบั้มและซิงเกิลใหม่</string>
+    <string name="cover_size">ขนาดปก</string>
+    <string name="cover_size_small">เล็ก</string>
+    <string name="cover_size_medium">กลาง</string>
+    <string name="cover_size_large">ใหญ่</string>
+    <string name="custom_artwork">ภาพปกกำหนดเอง</string>
+    <string name="custom_artwork_subtitle">รูปของคุณจะเป็นปกทุกเพลง</string>
+    <string name="toggle_on">เปิด</string>
+    <string name="toggle_off">ปิด</string>
 </resources>

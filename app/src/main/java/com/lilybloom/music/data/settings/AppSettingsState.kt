@@ -123,6 +123,23 @@ internal object AppSettingsState {
     /** Blows the player's cover art out to a full-bleed banner running off the top of the. */
     val fullBleedArtwork = MutableStateFlow(false)
 
+    /** Cover size in the portrait player; see CoverSize. */
+    val coverSize = MutableStateFlow(CoverSize.MEDIUM)
+
+    /** A listener-picked image standing in for every cover while enabled. */
+    val customArtworkEnabled = MutableStateFlow(false)
+    val customArtworkPath = MutableStateFlow("")
+
+    /** Custom player layout choices, applied in the portrait player. */
+    val seekBarStyle = MutableStateFlow(SeekBarStyle.WAVY)
+    val volumeBarStyle = MutableStateFlow(VolumeBarStyle.GLASS)
+    val transportIconStyle = MutableStateFlow(TransportIconStyle.DEFAULT)
+    val playerTitleAlignment = MutableStateFlow(PlayerTitleAlignment.START)
+    val playerTitleSize = MutableStateFlow(PlayerTitleSize.NORMAL)
+    val artworkCornerStyle = MutableStateFlow(ArtworkCornerStyle.ROUNDED)
+    val showShuffleRepeatButtons = MutableStateFlow(true)
+    val showPlayerStats = MutableStateFlow(true)
+
     /** The player's sleeve as a vinyl record: circular, grooved. */
     val vinylArtwork = MutableStateFlow(false)
 

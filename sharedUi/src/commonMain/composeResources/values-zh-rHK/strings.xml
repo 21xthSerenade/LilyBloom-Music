@@ -413,4 +413,12 @@
     <string name="sound_style_vocal">人聲</string>
     <string name="sound_style_warm">溫暖</string>
     <string name="shelf_new_albums_singles">最新專輯與單曲</string>
+    <string name="cover_size">封面大小</string>
+    <string name="cover_size_small">小</string>
+    <string name="cover_size_medium">中</string>
+    <string name="cover_size_large">大</string>
+    <string name="custom_artwork">自訂封面</string>
+    <string name="custom_artwork_subtitle">你的圖片將作為所有歌曲的封面</string>
+    <string name="toggle_on">開</string>
+    <string name="toggle_off">關</string>
 </resources>

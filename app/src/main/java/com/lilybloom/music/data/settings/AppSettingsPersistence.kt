@@ -309,6 +309,31 @@ internal fun AppSettings.readAll() {
     signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
     signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
     fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
+    coverSize.value = runCatching {
+        CoverSize.valueOf(prefs.getString(KEY_COVER_SIZE, null).orEmpty())
+    }.getOrDefault(CoverSize.MEDIUM)
+    customArtworkEnabled.value = prefs.getBoolean(KEY_CUSTOM_ARTWORK_ENABLED, false)
+    customArtworkPath.value = prefs.getString(KEY_CUSTOM_ARTWORK_PATH, "").orEmpty()
+    seekBarStyle.value = runCatching {
+        SeekBarStyle.valueOf(prefs.getString(KEY_SEEK_BAR_STYLE, null).orEmpty())
+    }.getOrDefault(SeekBarStyle.WAVY)
+    volumeBarStyle.value = runCatching {
+        VolumeBarStyle.valueOf(prefs.getString(KEY_VOLUME_BAR_STYLE, null).orEmpty())
+    }.getOrDefault(VolumeBarStyle.GLASS)
+    transportIconStyle.value = runCatching {
+        TransportIconStyle.valueOf(prefs.getString(KEY_TRANSPORT_ICON_STYLE, null).orEmpty())
+    }.getOrDefault(TransportIconStyle.DEFAULT)
+    playerTitleAlignment.value = runCatching {
+        PlayerTitleAlignment.valueOf(prefs.getString(KEY_PLAYER_TITLE_ALIGNMENT, null).orEmpty())
+    }.getOrDefault(PlayerTitleAlignment.START)
+    playerTitleSize.value = runCatching {
+        PlayerTitleSize.valueOf(prefs.getString(KEY_PLAYER_TITLE_SIZE, null).orEmpty())
+    }.getOrDefault(PlayerTitleSize.NORMAL)
+    artworkCornerStyle.value = runCatching {
+        ArtworkCornerStyle.valueOf(prefs.getString(KEY_ARTWORK_CORNER_STYLE, null).orEmpty())
+    }.getOrDefault(ArtworkCornerStyle.ROUNDED)
+    showShuffleRepeatButtons.value = prefs.getBoolean(KEY_SHOW_SHUFFLE_REPEAT_BUTTONS, true)
+    showPlayerStats.value = prefs.getBoolean(KEY_SHOW_PLAYER_STATS, true)
     vinylArtwork.value = prefs.getBoolean(KEY_VINYL_ARTWORK, false)
     vinylBeatPulse.value = prefs.getBoolean(KEY_VINYL_BEAT_PULSE, false)
     vinylRingShine.value = prefs.getBoolean(KEY_VINYL_RING_SHINE, false)

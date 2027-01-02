@@ -428,4 +428,12 @@
     <string name="sound_style_vocal">غنائي</string>
     <string name="sound_style_warm">دافئ</string>
     <string name="shelf_new_albums_singles">ألبومات وأغانٍ منفردة جديدة</string>
+    <string name="cover_size">حجم الغلاف</string>
+    <string name="cover_size_small">صغير</string>
+    <string name="cover_size_medium">متوسط</string>
+    <string name="cover_size_large">كبير</string>
+    <string name="custom_artwork">عمل فني مخصص</string>
+    <string name="custom_artwork_subtitle">تبقى صورتك غلافًا في كل الأغاني</string>
+    <string name="toggle_on">تشغيل</string>
+    <string name="toggle_off">إيقاف</string>
 </resources>

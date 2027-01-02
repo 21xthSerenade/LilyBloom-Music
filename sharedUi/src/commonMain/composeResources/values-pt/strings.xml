@@ -419,4 +419,12 @@
     <string name="sound_style_vocal">Vocal</string>
     <string name="sound_style_warm">Quente</string>
     <string name="shelf_new_albums_singles">Novos álbuns e singles</string>
+    <string name="cover_size">Tamanho da capa</string>
+    <string name="cover_size_small">Pequeno</string>
+    <string name="cover_size_medium">Médio</string>
+    <string name="cover_size_large">Grande</string>
+    <string name="custom_artwork">Capa personalizada</string>
+    <string name="custom_artwork_subtitle">Sua imagem continua como capa em todas as músicas</string>
+    <string name="toggle_on">Ligado</string>
+    <string name="toggle_off">Desligado</string>
 </resources>

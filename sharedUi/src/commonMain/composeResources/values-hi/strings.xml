@@ -416,4 +416,12 @@
     <string name="sound_style_vocal">वोकल</string>
     <string name="sound_style_warm">वार्म</string>
     <string name="shelf_new_albums_singles">नए एल्बम और सिंगल्स</string>
+    <string name="cover_size">कवर आकार</string>
+    <string name="cover_size_small">छोटा</string>
+    <string name="cover_size_medium">मध्यम</string>
+    <string name="cover_size_large">बड़ा</string>
+    <string name="custom_artwork">कस्टम आर्टवर्क</string>
+    <string name="custom_artwork_subtitle">आपकी छवि सभी गानों में कवर बनी रहती है</string>
+    <string name="toggle_on">चालू</string>
+    <string name="toggle_off">बंद</string>
 </resources>

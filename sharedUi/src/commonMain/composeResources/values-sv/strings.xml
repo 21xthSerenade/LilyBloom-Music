@@ -416,4 +416,12 @@
     <string name="sound_style_vocal">Sång</string>
     <string name="sound_style_warm">Varm</string>
     <string name="shelf_new_albums_singles">Nya album &amp; singlar</string>
+    <string name="cover_size">Omslagsstorlek</string>
+    <string name="cover_size_small">Liten</string>
+    <string name="cover_size_medium">Medium</string>
+    <string name="cover_size_large">Stor</string>
+    <string name="custom_artwork">Eget omslag</string>
+    <string name="custom_artwork_subtitle">Din bild förblir omslag för alla låtar</string>
+    <string name="toggle_on">På</string>
+    <string name="toggle_off">Av</string>
 </resources>

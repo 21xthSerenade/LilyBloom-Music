@@ -414,4 +414,12 @@
     <string name="sound_style_vocal">보컬</string>
     <string name="sound_style_warm">따뜻하게</string>
     <string name="shelf_new_albums_singles">새 앨범 및 싱글</string>
+    <string name="cover_size">커버 크기</string>
+    <string name="cover_size_small">작게</string>
+    <string name="cover_size_medium">보통</string>
+    <string name="cover_size_large">크게</string>
+    <string name="custom_artwork">사용자 지정 아트워크</string>
+    <string name="custom_artwork_subtitle">선택한 이미지가 모든 곡의 커버로 유지됩니다</string>
+    <string name="toggle_on">켬</string>
+    <string name="toggle_off">끔</string>
 </resources>

@@ -416,4 +416,12 @@
     <string name="sound_style_vocal">Vokal</string>
     <string name="sound_style_warm">Sıcak</string>
     <string name="shelf_new_albums_singles">Yeni albümler ve tekliler</string>
+    <string name="cover_size">Kapak boyutu</string>
+    <string name="cover_size_small">Küçük</string>
+    <string name="cover_size_medium">Orta</string>
+    <string name="cover_size_large">Büyük</string>
+    <string name="custom_artwork">Özel kapak</string>
+    <string name="custom_artwork_subtitle">Görseliniz tüm şarkılarda kapak olarak kalır</string>
+    <string name="toggle_on">Açık</string>
+    <string name="toggle_off">Kapalı</string>
 </resources>
