@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.performance.GlassThermalLevel
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.playback.MusicOnlyPlayback
@@ -253,7 +254,10 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceBlurBottomBar.collectAsStateWithLifecycle()
+    val reduceDynamicBlurSetting by AppSettings.reduceBlurBottomBar.collectAsStateWithLifecycle()
+    val thermalLevel = rememberGlassThermalLevel()
+    val reduceDynamicBlur = reduceDynamicBlurSetting ||
+        thermalLevel == GlassThermalLevel.Hot
     val haptics = rememberHaptics()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)

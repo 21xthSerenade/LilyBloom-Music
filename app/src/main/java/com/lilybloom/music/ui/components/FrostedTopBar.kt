@@ -80,6 +80,7 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.LocalProfileAvatarStore
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.performance.GlassThermalLevel
 import com.lilybloom.music.ui.theme.stableStatusBarInsets
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
@@ -329,7 +330,10 @@ private fun artworkPageSurface(
     hazeState: HazeState?,
 ): Modifier {
     val container = MaterialTheme.colorScheme.surface
-    val reduceDynamicBlur by AppSettings.reduceBlurTopBar.collectAsStateWithLifecycle()
+    val reduceDynamicBlurSetting by AppSettings.reduceBlurTopBar.collectAsStateWithLifecycle()
+    val thermalLevel = rememberGlassThermalLevel()
+    val reduceDynamicBlur = reduceDynamicBlurSetting ||
+        thermalLevel == GlassThermalLevel.Hot
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
 
     return Modifier

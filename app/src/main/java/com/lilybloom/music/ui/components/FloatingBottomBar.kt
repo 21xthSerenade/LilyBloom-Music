@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.performance.GlassThermalLevel
 import com.styropyr0.prismal.components.PrismalGlassBottomTab
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
@@ -131,7 +132,13 @@ fun FloatingBottomBar(
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlurSetting by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val thermalLevel = rememberGlassThermalLevel()
+    // Hot takes the solid bar below, exactly like reduce-dynamic-blur;
+    // Warm keeps the glass bar at half refraction. Runtime only.
+    val reduceDynamicBlur = reduceDynamicBlurSetting ||
+        thermalLevel == GlassThermalLevel.Hot
+    val warmScale = if (thermalLevel == GlassThermalLevel.Warm) 0.5f else 1f
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val glassSpec: AnimationSpec<Float> = if (reduceAnimation) snap() else GlassSpring
@@ -220,11 +227,11 @@ fun FloatingBottomBar(
                 backdrop = prismalBackdrop,
                 tabsCount = tabs.size,
                 tintDropletContent = false,
-                refractionHeight = 24.dp,
-                refractionAmount = 44.dp,
-                dropletRefractionHeight = 20.dp,
-                dropletRefractionAmount = 24.dp,
-                dropletChromaticAberration = 2.0f,
+                refractionHeight = 24.dp * warmScale,
+                refractionAmount = 44.dp * warmScale,
+                dropletRefractionHeight = 20.dp * warmScale,
+                dropletRefractionAmount = 24.dp * warmScale,
+                dropletChromaticAberration = 2.0f * warmScale,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val highlighted =

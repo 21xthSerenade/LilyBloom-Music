@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.rememberGlassThermalLevel
+import com.lilybloom.music.ui.performance.GlassThermalLevel
 import kotlin.math.roundToInt
 
 /** How much taller than the bar the pill stands while it is lifted. */
@@ -76,7 +78,13 @@ internal fun GlassSelectionPill(
     recordingLens: Boolean = false,
 ) {
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val glassPerformanceSetting by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val thermalLevel = rememberGlassThermalLevel()
+    // Hot flattens the pill exactly like the glass-performance setting;
+    // Warm keeps the lens at half refraction. Cool changes nothing.
+    val glassPerformance = glassPerformanceSetting ||
+        thermalLevel == GlassThermalLevel.Hot
+    val warmScale = if (thermalLevel == GlassThermalLevel.Warm) 0.5f else 1f
     val fill = if (glassPerformance) fillColor
         else fillColor.copy(alpha = fillColor.alpha * (1f - 0.45f * motion.material))
     val fillSource = com.styropyr0.prismal.sources.rememberPrismalCanvasSource {
@@ -99,12 +107,12 @@ internal fun GlassSelectionPill(
                         prismalLens(
                             refractionHeight = with(density) {
                                 (if (recordingLens) 20.dp else LENS_HEIGHT).toPx()
-                            } * motion.material,
+                            } * motion.material * warmScale,
                             refractionAmount = with(density) {
                                 (if (recordingLens) 24.dp else LENS_AMOUNT).toPx()
-                            } * motion.material,
+                            } * motion.material * warmScale,
                             depthEffect = true,
-                            chromaticAberration = 1.2f,
+                            chromaticAberration = 1.2f * warmScale,
                         )
                     },
                     specular = {

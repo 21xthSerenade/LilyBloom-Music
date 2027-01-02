@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.performance.GlassThermalLevel
 import com.lilybloom.music.ui.player.PlayerBackHandler
 import com.lilybloom.music.ui.player.additiveChrome
 import com.lilybloom.music.ui.utils.containSheetGestures
@@ -92,7 +93,10 @@ fun <T : Any> HeldContextMenu(
         }.getOrDefault(false)
     }
     val reduceMotion = appReduceAnimation || systemAnimationsOff
-    val reduceDynamicBlur by AppSettings.reduceBlurMenu.collectAsStateWithLifecycle()
+    val reduceDynamicBlurSetting by AppSettings.reduceBlurMenu.collectAsStateWithLifecycle()
+    val thermalLevel = rememberGlassThermalLevel()
+    val reduceDynamicBlur = reduceDynamicBlurSetting ||
+        thermalLevel == GlassThermalLevel.Hot
 
     val progress = remember { Animatable(0f) }
     LaunchedEffect(open) {

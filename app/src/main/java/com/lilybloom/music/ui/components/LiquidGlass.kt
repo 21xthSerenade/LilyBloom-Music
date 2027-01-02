@@ -11,15 +11,19 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.performance.GlassThermalGovernor
+import com.lilybloom.music.ui.performance.GlassThermalLevel
 import com.styropyr0.prismal.drawPrismalGlass
 import com.styropyr0.prismal.effects.colorControls
 import com.styropyr0.prismal.effects.prismalBlur
@@ -34,6 +38,25 @@ val LocalPrismalBackdrop = staticCompositionLocalOf<com.styropyr0.prismal.source
 
 /** The backdrop blur pipeline requires [android.graphics.RenderEffect] on a [android.graphics.RenderNode], available from Android 12 (API 31). */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
+
+/**
+ * The thermal governor's level, starting its listener on first use.
+ *
+ * Every glass surface reads the level through here, so the governor runs
+ * whenever glass is on screen and stays runtime-only: it degrades rendering
+ * while the phone is hot and hands the user's own settings back untouched
+ * once it cools. [GlassThermalLevel.Cool] changes nothing.
+ */
+@Composable
+internal fun rememberGlassThermalLevel(): GlassThermalLevel {
+    val context = LocalContext.current
+    SideEffect { GlassThermalGovernor.ensureStarted(context) }
+    val level by GlassThermalGovernor.level.collectAsStateWithLifecycle()
+    return level
+}
+
+/** Blur and refraction scale while [GlassThermalLevel.Warm]. */
+private const val WARM_GLASS_SCALE = 0.5f
 
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
 private const val VIBRANCY = 1f
@@ -81,7 +104,9 @@ fun Modifier.lightweightLiquidGlass(
     fallbackColor: Color,
     glassAlpha: Float = SURFACE_OPACITY,
 ): Modifier {
-    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val thermalLevel = rememberGlassThermalLevel()
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
+        thermalLevel != GlassThermalLevel.Hot
     val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
@@ -132,23 +157,27 @@ fun Modifier.liquidGlass(
     surface: GlassSurface = GlassSurface.OTHER,
 ): Modifier {
     if (!isGlassSupported()) return this
+    // Collected before any branch so the slot table stays stable when the
+    // governor or a setting flips a surface between glass and solid.
+    val thermalLevel = rememberGlassThermalLevel()
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val reduceDynamicBlur = surface.blurReduced()
     val backdrop = backdropOverride ?: LocalPrismalBackdrop.current
-    if (reduceDynamicBlur || backdrop == null) {
+    if (reduceDynamicBlur || thermalLevel == GlassThermalLevel.Hot || backdrop == null) {
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val warmScale = if (thermalLevel == GlassThermalLevel.Warm) WARM_GLASS_SCALE else 1f
     val density = LocalDensity.current
     val blurRadiusDp = when {
         glassPerformance -> FROST_BLUR_RADIUS_DP
         surface == GlassSurface.DIALOG || surface == GlassSurface.MENU ||
             surface == GlassSurface.POPUP -> READING_BLUR_RADIUS_DP
         else -> BLUR_RADIUS_DP
-    }
+    } * warmScale
     val blurPx = with(density) { blurRadiusDp.dp.toPx() }
-    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() }
-    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() }
+    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP * warmScale).dp.toPx() }
+    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP * warmScale).dp.toPx() }
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
@@ -160,14 +189,14 @@ fun Modifier.liquidGlass(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            colorControls(saturation = 1f + 0.5f * VIBRANCY)
+            colorControls(saturation = 1f + 0.5f * VIBRANCY * warmScale)
             prismalBlur(blurPx)
             if (!glassPerformance) {
                 prismalLens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
                     depthEffect = true,
-                    chromaticAberration = 1.2f,
+                    chromaticAberration = 1.2f * warmScale,
                 )
             }
         },
