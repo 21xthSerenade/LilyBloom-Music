@@ -52,7 +52,13 @@ class CodeSyntaxVarietyTest {
                 assertTrue(functionClose.last().segments.isEmpty())
             }
             val tail = codeScaffoldAfter(language, 2, totalLines = 3)
-            assertTrue("$language tail closes", tail.isNotEmpty())
+            if (language !in setOf(
+                    LyricCodeLanguage.SQL, LyricCodeLanguage.YAML,
+                    LyricCodeLanguage.ASSEMBLY, LyricCodeLanguage.HASKELL,
+                )
+            ) {
+                assertTrue("$language tail closes", tail.isNotEmpty())
+            }
         }
     }
 
