@@ -129,10 +129,10 @@
         android:usesCleartextTraffic="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_lily_5"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_lily_5"
         android:supportsRtl="true"
         android:theme="@style/Theme.LilyBloomMusic"
         tools:targetApi="34">
@@ -368,7 +368,7 @@
         -->
         <activity-alias
             android:name=".LauncherLily1"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_lily_1"
             android:roundIcon="@mipmap/ic_lily_1"
@@ -424,7 +424,7 @@
 
         <activity-alias
             android:name=".LauncherLily5"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_lily_5"
             android:roundIcon="@mipmap/ic_lily_5"

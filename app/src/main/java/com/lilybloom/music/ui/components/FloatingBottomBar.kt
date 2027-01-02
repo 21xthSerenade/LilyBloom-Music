@@ -172,19 +172,25 @@ fun FloatingBottomBar(
         }
         var travel: kotlinx.coroutines.Job? = null
         snapshotFlow { dragTargetPx }.collect { target ->
-            val destination = if (target.isNaN()) selectedIndex * tabStepPx else target
             travel?.cancel()
-            travel = launch { pillOffset.animateTo(destination, currentGlassSpec) }
+            if (target.isNaN()) {
+                travel = launch {
+                    pillOffset.animateTo(selectedIndex * tabStepPx, currentGlassSpec)
+                }
+            } else {
+                // Follow the finger directly; restarting a spring on every move
+                // event leaves the pill behind until the finger stops.
+                travel = launch { pillOffset.snapTo(target) }
+            }
         }
     }
     val previewIndex by remember {
         derivedStateOf {
-            val target = dragTargetPx
             val step = currentTabStepPx
-            if (target.isNaN() || step <= 0f) {
+            if (step <= 0f) {
                 currentSelectedIndex
             } else {
-                (target / step).roundToInt().coerceIn(0, currentLastIndex)
+                (pillOffset.value / step).roundToInt().coerceIn(0, currentLastIndex)
             }
         }
     }
@@ -438,7 +444,7 @@ private fun BottomBarItem(
         } else {
             unselectedTint ?: MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(200),
+        animationSpec = tween(80),
         label = "tabTint",
     )
 
