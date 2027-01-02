@@ -65,7 +65,7 @@ LilyBloom Music is a free and open-source Android client for YouTube Music, buil
   <img src="docs/screenshots/poster-studio.webp" alt="Poster Studio" width="24%" />
 </p>
 
-See more on the [website](https://lilybloom-music.vercel.app), and read the full guide in the [Wiki](https://lilybloom-music.vercel.app/wiki). If LilyBloom keeps your songs close, you can support development on [Trakteer](https://trakteer.id/21xthserenade) or [GitHub Sponsors](https://github.com/sponsors/21xthSerenade).
+See more on the [website](https://lilybloom-music.vercel.app), and read the full guide in the [Wiki](https://lilybloom-music.vercel.app/wiki).
 
 ## Platforms
 
@@ -119,6 +119,15 @@ Guides and answers live in the [Wiki](https://github.com/21xthSerenade/LilyBloom
 - [FAQ](https://github.com/21xthSerenade/LilyBloom-Music/wiki/FAQ)
 - [Troubleshooting](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Troubleshooting)
 - [Listen Together server](backend/README.md), official-server limits and self-hosting on Cloudflare Workers or a VPS.
+
+## Support
+
+LilyBloom Music is free and always will be. If it has earned a spot in your rotation, you can chip in here:
+
+<p align="center">
+  <a href="https://trakteer.id/21xthserenade"><img src="docs/support-trakteer.png" alt="Support me on Trakteer" width="300" /></a>
+  <a href="https://github.com/sponsors/21xthSerenade"><img src="docs/support-github-sponsors.png" alt="Support me on GitHub Sponsors" width="300" /></a>
+</p>
 
 ## Disclaimer
 
