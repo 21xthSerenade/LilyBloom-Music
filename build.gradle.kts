@@ -6,10 +6,10 @@ buildscript {
         classpath("com.android.tools:r8:9.5.26")
     }
 }
-extra["lilybloomVersionCode"] = 65
-extra["lilybloomVersionName"] = "2.0.1"
+extra["lilybloomVersionCode"] = 100
+extra["lilybloomVersionName"] = "3.0.0"
 
-extra["lilybloomBetaSuffix"] = "beta1"
+extra["lilybloomBetaSuffix"] = ""
 
 plugins {
     id("com.android.application") version "9.4.1" apply false
