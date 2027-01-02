@@ -2,15 +2,10 @@ package com.lilybloom.music.widget
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ComposeShader
 import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -31,7 +26,6 @@ import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /** The single image a widget draws: the album cover, filling it edge to edge. */
 internal object MediaWidgetArt {
@@ -427,234 +421,6 @@ internal object MediaWidgetArt {
         else -> PLAYER_ART_PX
     }
 
-    /** Fills the canvas with [src], cropped from its centre rather than squashed. */
-    private fun Canvas.fillCentreCropped(src: Bitmap) {
-        val scale = maxOf(width.toFloat() / src.width, height.toFloat() / src.height)
-        val sampleW = (width / scale).coerceAtMost(src.width.toFloat())
-        val sampleH = (height / scale).coerceAtMost(src.height.toFloat())
-        val left = (src.width - sampleW) / 2f
-        val top = (src.height - sampleH) / 2f
-        drawBitmap(
-            src,
-            Rect(
-                left.toInt(),
-                top.toInt(),
-                (left + sampleW).toInt(),
-                (top + sampleH).toInt(),
-            ),
-            Rect(0, 0, width, height),
-            Paint().apply { isFilterBitmap = true },
-        )
-    }
-
-    /** What stands in for a cover there isn't one of: a track with no artwork. */
-    private fun Canvas.fillPlaceholder(darkMode: Boolean = true) {
-        val stops = if (darkMode) {
-            intArrayOf(0xFF2E3446.toInt(), 0xFF1B2130.toInt(), 0xFF07090E.toInt())
-        } else {
-            intArrayOf(0xFFD8DEEA.toInt(), 0xFFB9C2D6.toInt(), 0xFF8E9BB8.toInt())
-        }
-        drawRect(
-            0f,
-            0f,
-            width.toFloat(),
-            height.toFloat(),
-            Paint().apply {
-                shader = LinearGradient(
-                    0f, 0f, 0f, height.toFloat(),
-                    stops,
-                    floatArrayOf(0f, 0.45f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            },
-        )
-    }
-
-    // ---- the blur ----
-
-    /** Blurs the bottom [regionPx] of [source], accelerating downwards. */
-    private fun Canvas.blurBottom(source: Bitmap, regionPx: Int, bandPx: Int) {
-        val top = source.height - regionPx
-        val region = runCatching {
-            Bitmap.createBitmap(source, 0, top, source.width, regionPx)
-        }.getOrNull() ?: return
-
-        val floorPx = regionPx * MIN_WORKING_SIGMA / (BLUR_SIGMAS.first() * bandPx)
-        val small = region.halvedTo(floorPx)
-        val w = small.width
-        val h = small.height
-        val pixels = IntArray(w * h)
-        if (w >= 2 && h >= 2) small.getPixels(pixels, 0, w, 0, 0, w, h)
-        if (small !== region) small.recycle()
-        if (region !== source) region.recycle()
-        if (w < 2 || h < 2) return
-
-        val toWorking = h.toFloat() / regionPx
-
-        val scratch = IntArray(pixels.size)
-        val level = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val paint = Paint().apply { isFilterBitmap = true }
-
-        var applied = 0f
-        for (index in BLUR_SIGMAS.indices) {
-            val target = BLUR_SIGMAS[index] * bandPx * toWorking
-            val radius = boxRadiusFor(sqrt((target * target - applied * applied).coerceAtLeast(0f)))
-            if (radius >= 1) {
-                blurInPlace(pixels, scratch, w, h, radius)
-                val step = sigmaOf(radius)
-                applied = sqrt(applied * applied + step * step)
-            }
-            level.setPixels(pixels, 0, w, 0, 0, w, h)
-
-            val soft = BitmapShader(level, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                setLocalMatrix(
-                    Matrix().apply {
-                        setScale(
-                            source.width.toFloat() / w,
-                            regionPx.toFloat() / h,
-                        )
-                        postTranslate(0f, top.toFloat())
-                    },
-                )
-            }
-            val start = top + STOPS[index] * regionPx
-            val end = top + (STOPS[index] + STOP_FEATHER).coerceAtMost(1f) * regionPx
-            val mask = LinearGradient(
-                0f, start, 0f, maxOf(end, start + 1f),
-                Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP,
-            )
-            paint.shader = ComposeShader(soft, mask, PorterDuff.Mode.DST_IN)
-            drawRect(0f, top.toFloat(), source.width.toFloat(), source.height.toFloat(), paint)
-        }
-        level.recycle()
-    }
-
-    /** [this] halved until another halving would take it below [target] pixels tall. */
-    private fun Bitmap.halvedTo(target: Float): Bitmap {
-        var current = this
-        while (current.height / 2 >= target && current.width / 2 >= 2) {
-            val next = Bitmap.createScaledBitmap(
-                current,
-                current.width / 2,
-                current.height / 2,
-                true,
-            )
-            if (current !== this) current.recycle()
-            current = next
-        }
-        return current
-    }
-
-    /** Blurs [pixels] in place, using [scratch] as the intermediate. */
-    private fun blurInPlace(pixels: IntArray, scratch: IntArray, w: Int, h: Int, radius: Int) {
-        val r = radius.coerceAtMost(maxOf(1, minOf(w, h) - 1))
-        repeat(BLUR_PASSES) {
-            boxPass(pixels, scratch, lines = h, lineStride = w, span = w, step = 1, radius = r)
-            boxPass(scratch, pixels, lines = w, lineStride = 1, span = h, step = w, radius = r)
-        }
-    }
-
-    /** One box-filter pass from [src] to [dst], along whichever axis the strides describe. */
-    private fun boxPass(
-        src: IntArray,
-        dst: IntArray,
-        lines: Int,
-        lineStride: Int,
-        span: Int,
-        step: Int,
-        radius: Int,
-    ) {
-        val window = radius * 2 + 1
-        for (line in 0 until lines) {
-            val base = line * lineStride
-            var r = 0
-            var g = 0
-            var b = 0
-            for (i in -radius..radius) {
-                val c = src[base + i.coerceIn(0, span - 1) * step]
-                r += (c shr 16) and 0xFF
-                g += (c shr 8) and 0xFF
-                b += c and 0xFF
-            }
-            for (i in 0 until span) {
-                dst[base + i * step] =
-                    OPAQUE or ((r / window) shl 16) or ((g / window) shl 8) or (b / window)
-                val gone = src[base + (i - radius).coerceIn(0, span - 1) * step]
-                val come = src[base + (i + radius + 1).coerceIn(0, span - 1) * step]
-                r += ((come shr 16) and 0xFF) - ((gone shr 16) and 0xFF)
-                g += ((come shr 8) and 0xFF) - ((gone shr 8) and 0xFF)
-                b += (come and 0xFF) - (gone and 0xFF)
-            }
-        }
-    }
-
-    /** The Gaussian sigma that [BLUR_PASSES] box passes of this radius add up to. */
-    private fun sigmaOf(radius: Int): Float =
-        sqrt(BLUR_PASSES * (radius.toFloat() * radius + radius) / 3f)
-
-    /** [sigmaOf] backwards: the radius to pass to reach this sigma. */
-    private fun boxRadiusFor(sigma: Float): Int =
-        ((-1f + sqrt(1f + 12f * sigma * sigma / BLUR_PASSES)) / 2f).roundToInt()
-
-    /** Poster edges: a radial falloff so the sleeve reads as a print. */
-    private fun Canvas.posterVignette() {
-        val radius = maxOf(width, height) * 0.72f
-        drawRect(0f, 0f, width.toFloat(), height.toFloat(), Paint().apply {
-            shader = RadialGradient(
-                width / 2f, height * 0.42f, radius,
-                intArrayOf(Color.TRANSPARENT, 0x59000000.toInt()),
-                floatArrayOf(0.55f, 1f), Shader.TileMode.CLAMP,
-            )
-        })
-    }
-
-    // ---- scrim and corners ----
-
-    /** The darkening under the transport. */
-    private fun Canvas.scrimBottom(bandPx: Int, darkMode: Boolean = true, clearGlass: Boolean = false) {
-        val top = (height - bandPx * SCRIM_SCALE).coerceAtLeast(0f)
-        val stops = when {
-            clearGlass && darkMode ->
-                intArrayOf(Color.TRANSPARENT, 0x14000000.toInt(), 0x47000000)
-            clearGlass ->
-                intArrayOf(Color.TRANSPARENT, 0x14FFFFFF.toInt(), 0x47FFFFFF)
-            darkMode ->
-                intArrayOf(Color.TRANSPARENT, 0x40000000.toInt(), 0xB8000000.toInt())
-            else ->
-                intArrayOf(Color.TRANSPARENT, 0x40FFFFFF, 0xC7FFFFFF.toInt())
-        }
-        drawRect(
-            0f,
-            top,
-            width.toFloat(),
-            height.toFloat(),
-            Paint().apply {
-                shader = LinearGradient(
-                    0f, top, 0f, height.toFloat(),
-                    stops,
-                    floatArrayOf(0f, 0.45f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            },
-        )
-    }
-
-    /** The same bitmap with its corners rounded off. */
-    private fun Bitmap.withRoundedCorners(radiusPx: Float, alpha: Int = 255): Bitmap {
-        if (radiusPx <= 0f && alpha == 255) return this
-        val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(out).drawRoundRect(
-            RectF(0f, 0f, width.toFloat(), height.toFloat()),
-            radiusPx,
-            radiusPx,
-            Paint().apply {
-                isAntiAlias = true
-                this.alpha = alpha
-                shader = BitmapShader(this@withRoundedCorners, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            },
-        )
-        return out
-    }
 
     // ---- tuning ----
 
@@ -662,22 +428,22 @@ internal object MediaWidgetArt {
     private const val BLUR_REGION_SCALE = 2
 
     /** The four blur strengths, as Gaussian sigmas in fractions of the transport band's height. */
-    private val BLUR_SIGMAS = floatArrayOf(0.035f, 0.070f, 0.110f, 0.155f)
+    internal val BLUR_SIGMAS = floatArrayOf(0.035f, 0.070f, 0.110f, 0.155f)
 
     /** The least sigma, in working-image pixels, the mildest level is allowed to come out at. */
-    private const val MIN_WORKING_SIGMA = 1.6f
+    internal const val MIN_WORKING_SIGMA = 1.6f
 
     /** Box-filter passes per level. */
-    private const val BLUR_PASSES = 3
+    internal const val BLUR_PASSES = 3
 
     /** Alpha channel for the opaque pixels [boxPass] writes. */
-    private const val OPAQUE = 0xFF shl 24
+    internal const val OPAQUE = 0xFF shl 24
 
     /** Where each level of [BLUR_SIGMAS] begins, as a fraction of the blur region. */
-    private val STOPS = floatArrayOf(0.28f, 0.50f, 0.70f, 0.86f)
+    internal val STOPS = floatArrayOf(0.28f, 0.50f, 0.70f, 0.86f)
 
     /** How far below its stop a level takes to arrive in full. */
-    private const val STOP_FEATHER = 0.26f
+    internal const val STOP_FEATHER = 0.26f
 
     /** [pill]'s opacity: mostly the blurred cover, with some wallpaper through it. */
     private const val PILL_ALPHA = 210
@@ -689,7 +455,7 @@ internal object MediaWidgetArt {
     private const val PILL_BLUR_FRACTION = 0.1f
 
     /** How far above the band the scrim starts, in bands. */
-    private const val SCRIM_SCALE = 1.2f
+    internal const val SCRIM_SCALE = 1.2f
 
     /** The black centre hub's radius as a fraction of the disc's radius. */
     private const val VINYL_CENTRE_FRACTION = 0.10f

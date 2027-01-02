@@ -100,3 +100,33 @@ enum class Link {
 /** One of the phone's outputs, as its player lists them. */
 @Immutable
 data class PhoneOutput(val id: Int, val name: String, val kind: String, val active: Boolean)
+
+/** The phone's Listen Together room and the lyric line being sung. */
+@Immutable
+data class PartyState(
+    val code: String?,
+    val members: Int,
+    val maxMembers: Int,
+    val isHost: Boolean,
+    val isCoHost: Boolean,
+    val hostOnly: Boolean,
+    val skipVotes: Int,
+    val lyricLine: String,
+    val lyricNext: String,
+) {
+    val inParty: Boolean get() = !code.isNullOrBlank()
+
+    companion object {
+        fun from(map: DataMap): PartyState = PartyState(
+            code = map.getString(P.KEY_PARTY_CODE)?.takeIf { it.isNotBlank() },
+            members = map.getInt(P.KEY_PARTY_MEMBERS),
+            maxMembers = map.getInt(P.KEY_PARTY_MAX_MEMBERS),
+            isHost = map.getBoolean(P.KEY_PARTY_IS_HOST),
+            isCoHost = map.getBoolean(P.KEY_PARTY_IS_COHOST),
+            hostOnly = map.getBoolean(P.KEY_PARTY_HOST_ONLY),
+            skipVotes = map.getInt(P.KEY_PARTY_SKIP_VOTES),
+            lyricLine = map.getString(P.KEY_LYRIC_LINE).orEmpty(),
+            lyricNext = map.getString(P.KEY_LYRIC_NEXT).orEmpty(),
+        )
+    }
+}

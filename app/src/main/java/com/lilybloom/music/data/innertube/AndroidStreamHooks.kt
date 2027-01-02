@@ -7,6 +7,7 @@ import android.util.Log
 import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.data.MonotonicClock
 import com.lilybloom.music.data.TrackLog
+import com.lilybloom.music.data.YouTubeAddressFamily
 import android.webkit.CookieManager
 import com.lilybloom.music.data.innertube.potoken.PoTokenGenerator
 import com.lilybloom.music.data.innertube.potoken.PoTokenWebView
@@ -47,6 +48,12 @@ object AndroidStreamHooks {
     /** What `InnerTubeXResolver.init(context)` did when it lived in the app. */
     fun initInnerTubeX(context: Context) {
         val app = context.applicationContext
+        val networkPrefs = app.getSharedPreferences("youtube_network", Context.MODE_PRIVATE)
+        YouTubeAddressFamily.install(object : YouTubeAddressFamily.Store {
+            override fun read(): String? = networkPrefs.getString("ipv4_networks", null)
+            override fun write(value: String) = networkPrefs.edit().putString("ipv4_networks", value).apply()
+        })
+        AndroidNetworkKey.install(app)
         val prefs = app.getSharedPreferences("innertubex_player_config", Context.MODE_PRIVATE)
         val webViewSupported by lazy { runCatching { CookieManager.getInstance() }.isSuccess }
         val poTokens = PoTokenGenerator(

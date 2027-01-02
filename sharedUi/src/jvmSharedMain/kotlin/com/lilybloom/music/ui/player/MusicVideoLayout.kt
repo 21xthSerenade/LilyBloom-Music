@@ -100,7 +100,15 @@ internal fun FullscreenVideoPlayer(
                 indication = null,
             ) { controlsShown = !controlsShown },
     ) {
-        if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
+        if (!rendered) {
+            AsyncImage(
+                model = artRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            VideoLoadingBackdrop(Modifier.fillMaxSize())
+        }
         MusicVideoSurface(
             videoId = song.videoId,
             fit = true,
@@ -179,7 +187,7 @@ internal fun FullscreenVideoPlayer(
     }
 }
 
-/** What stands in for a music video until its first frame lands: black, with a spinner. */
+/** Black video frame with a centred spinner until the first frame lands. */
 @Composable
 internal fun VideoLoadingBackdrop(modifier: Modifier = Modifier) {
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
@@ -191,12 +199,12 @@ internal fun VideoLoadingBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
-/** The two glass boxes in a music video's top-right corner: the quality box. */
+/** Top-right fullscreen box, with the quality box where the surface offers it. */
 @Composable
 internal fun VideoCornerControls(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
-    onOpenQuality: () -> Unit,
+    onOpenQuality: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -204,7 +212,7 @@ internal fun VideoCornerControls(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        VideoQualityBox(onClick = onOpenQuality)
+        onOpenQuality?.let { VideoQualityBox(onClick = it) }
         Box(
             modifier = Modifier
                 .size(30.dp)

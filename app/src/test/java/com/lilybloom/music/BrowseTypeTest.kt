@@ -3,6 +3,7 @@ package com.lilybloom.music
 import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.ui.MainViewModel
+import com.lilybloom.music.ui.browseTypeOf
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

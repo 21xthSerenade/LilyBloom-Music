@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.utils.containSheetGestures
-import com.lilybloom.music.ui.player.LocalPlayerFrost
 import dev.chrisbanes.haze.HazeState
 
 private val POPUP_CARD_SHAPE = RoundedCornerShape(ALERT_CORNER)
@@ -49,8 +48,7 @@ internal fun AudioPopupCard(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val frost = LocalPlayerFrost.current
+    val reduceDynamicBlur by AppSettings.reduceBlurPopup.collectAsStateWithLifecycle()
 
     Box(
         modifier = modifier
@@ -69,12 +67,10 @@ internal fun AudioPopupCard(
                 .width(POPUP_WIDTH)
                 .clip(POPUP_CARD_SHAPE)
                 .then(
-                    when {
-                        reduceDynamicBlur -> Modifier.background(MenuFrostDark)
-                        frost != null -> with(frost) {
-                            Modifier.frostPanel(POPUP_CARD_SHAPE, MenuFrostDark.copy(alpha = MENU_FROST_ALPHA))
-                        }
-                        else -> Modifier.liveMenuFrost(hazeState, MenuFrostDark)
+                    if (reduceDynamicBlur) {
+                        Modifier.background(MenuFrostDark)
+                    } else {
+                        Modifier.translucentMask(MenuFrostDark, alpha = 0.88f)
                     }
                 )
                 .clickable(

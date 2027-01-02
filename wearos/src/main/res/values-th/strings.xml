@@ -40,4 +40,16 @@
     <string name="update_channel">อัปเดต</string>
     <string name="update_ready">อัปเดต LilyBloom Music พร้อมแล้ว</string>
     <string name="update_tap">แตะเพื่อติดตั้งอัปเดตจากโทรศัพท์ของคุณ</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">ไม่ได้อยู่ในปาร์ตี้</string>
+    <string name="party_members">%1$d คนกำลังฟัง</string>
+    <string name="party_members_of">%1$d จาก %2$d คนกำลังฟัง</string>
+    <string name="party_host">โฮสต์</string>
+    <string name="party_cohost">โคโฮสต์</string>
+    <string name="party_host_only">โฮสต์ควบคุม</string>
+    <string name="party_vote_skip">โหวตข้าม</string>
+    <string name="party_vote_skip_count">โหวตข้าม · %1$d</string>
+    <string name="party_leave">ออกจากปาร์ตี้</string>
+    <string name="party_leave_confirm">แตะอีกครั้งเพื่อออก</string>
+    <string name="party_react">แสดงปฏิกิริยา</string>
 </resources>

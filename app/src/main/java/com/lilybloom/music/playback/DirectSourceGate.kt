@@ -61,12 +61,21 @@ object DirectSourceGate {
 
     /** Blocks a resolve for [mediaId] until it is playing or next inside the window. */
     suspend fun awaitOpen(mediaId: String) {
-        if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) return
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) {
+            AudioStartupTelemetry.stage("direct-gate-open", mediaId, "waitMs=0")
+            return
+        }
         TrackLog.d(TAG, "holding $mediaId until it is within ${WINDOW_MS / 1000}s of playing", about = mediaId)
         combine(open, AppSettings.directSourceStream, ListenTogether.state) { state, on, party ->
             !on || party.inParty || state.admits(mediaId)
         }
             .first { it }
+        AudioStartupTelemetry.stage(
+            "direct-gate-open",
+            mediaId,
+            "waitMs=${android.os.SystemClock.elapsedRealtime() - startedAt}",
+        )
         TrackLog.d(TAG, "released $mediaId", about = mediaId)
     }
 

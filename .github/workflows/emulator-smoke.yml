@@ -1,0 +1,85 @@
+name: Android Emulator Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      zenitsu_image_url:
+        description: >-
+          Optional URL of a Zenitsu image to seed as
+          /sdcard/Pictures/zenitsu.webp for depth evidence.
+          The image is downloaded on the runner only, never committed.
+        required: false
+        type: string
+  push:
+    branches: [feature]
+    paths:
+      - '.github/workflows/emulator-smoke.yml'
+      - '.github/scripts/emulator-smoke.sh'
+      - 'app/src/main/**'
+      - 'app/src/androidTest/**'
+      - 'shared/src/**'
+      - 'sharedUi/src/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install Pillow for video frame comparison
+        run: python3 -m pip install --user --quiet pillow || true
+      - name: Install Android SDK 37.1
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0"
+      - name: Build x86_64 debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleProdDebug --stacktrace
+          find app/build/outputs/apk/prod/debug -name '*.apk' -print -exec ls -lh {} \;
+      - name: Run emulator smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ZENITSU_IMAGE_URL: ${{ inputs.zenitsu_image_url }}
+          VIDEO_FOCUS: "1"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          heap-size: 1024M
+          disk-size: 8192M
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back none -camera-front none -no-snapshot-save
+          disable-animations: true
+          script: bash .github/scripts/emulator-smoke.sh
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-evidence-${{ github.sha }}
+          path: emulator-evidence/**
+          if-no-files-found: warn
+          retention-days: 14

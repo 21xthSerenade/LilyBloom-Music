@@ -3,8 +3,7 @@ package com.lilybloom.music.ui.replay.year
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.lilybloom.music.ui.components.IosBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,12 +29,11 @@ fun ReplayYearHost(year: ReplayYear?, open: Boolean, onClose: () -> Unit) {
         )
     }
     sharing?.let { slide ->
-        ModalBottomSheet(
-            onDismissRequest = { sharing = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        IosBottomSheet(
+            onDismiss = { sharing = null },
             containerColor = MaterialTheme.colorScheme.background,
-        ) {
-            ReplayYearShareSheet(year = year, slide = slide, onDismiss = { sharing = null })
+        ) { dismiss ->
+            ReplayYearShareSheet(year = year, slide = slide, onDismiss = { dismiss {} })
         }
     }
 }

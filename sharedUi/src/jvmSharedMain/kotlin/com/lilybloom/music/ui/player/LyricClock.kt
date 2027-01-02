@@ -174,7 +174,13 @@ internal class LyricClock(startMs: Long) {
     private fun anchor(atMs: Double, positionMs: Long, continues: Boolean = false) {
         anchorAtMs = atMs
         anchorMs = positionMs.toDouble()
-        if (!continues) historySize = 0
+        if (!continues) {
+            // A jump starts a new run: a rate learned on the old stretch
+            // must not steer the new one.
+            historySize = 0
+            rate = 1.0
+            rateSettled = false
+        }
         if (historySize == HISTORY) {
             historyAt.copyInto(historyAt, 0, 1, HISTORY)
             historyMs.copyInto(historyMs, 0, 1, HISTORY)

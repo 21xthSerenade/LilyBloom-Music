@@ -2,10 +2,12 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Context
 import com.lilybloom.music.data.ArtworkPrefetch
+import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricWord
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.data.model.durationMillis
 import java.io.File
 import java.security.MessageDigest
@@ -35,13 +37,15 @@ internal fun prefetchLyricVideo(
     val appContext = context.applicationContext
     ArtworkPrefetch.enqueue(
         appContext,
-        rest.map { it.thumbnailUrl?.artworkAt(COVER_PX) },
+        rest.map { it.audioArtworkAt(COVER_PX) ?: it.artworkAt(COVER_PX) },
         COVER_PX,
     )
     LyricVideoLyricsCache.scope.launch {
         val staged = lyricVideoSongWithMetadata(selected, selected.durationMillis())
         val artwork = async {
-            staged.thumbnailUrl?.let { loadLyricVideoCover(appContext, it) }
+            (staged.audioArtworkAt(COVER_PX) ?: staged.artworkAt(COVER_PX))?.let {
+                loadLyricVideoCover(appContext, it)
+            }
         }
         val lyrics = async { warmLyricVideoLyrics(appContext, staged) }
         artwork.await()
@@ -75,6 +79,18 @@ internal suspend fun fetchAndCacheLyricVideoLyrics(
     onSource: (String?) -> Unit,
 ): List<LyricLine>? {
     val key = LyricVideoLyricsCache.key(song, title, artist)
+    // The player may already hold these exact lyrics from playback. Use
+    // that settled answer before the studio cache or any network source.
+    LyricsRepository.cached(
+        videoId = song.videoId,
+        sources = com.lilybloom.music.data.settings.AppSettings.lyricsSources.value,
+        order = com.lilybloom.music.data.settings.AppSettings.lyricsSourceOrder.value,
+        prioritizeSyllableSync =
+            com.lilybloom.music.data.settings.AppSettings.prioritizeSyllableSync.value,
+        title = title,
+        artist = artist,
+        durationMs = lengthMs,
+    )?.lines?.takeIf { lines -> lines.any { it.text.isNotBlank() } }?.let { return it }
     return LyricVideoLyricsCache.getOrFetch(context, key) {
         fetchLyricVideoLyrics(song, title, artist, lengthMs, onSource)
     }

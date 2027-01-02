@@ -30,24 +30,19 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.dash.DashMediaSource
-import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
-import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
+import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.ChunkedDataSource
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.toSong
-import com.lilybloom.music.ui.player.MusicVideoDiagnosticsUi
+import com.lilybloom.music.data.innertube.newPipeVideo
 import com.lilybloom.music.ui.rememberIsForeground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -61,10 +56,14 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** A music video's picture, the way the web player's videoDeck plays one. */
+/** A music video's picture, the way the web player's videoDeck plays one: a second ExoPlayer, video only and silent, held to the main player's clock. */
 @OptIn(UnstableApi::class)
 object MusicVideoEngine {
 
@@ -101,26 +100,6 @@ object MusicVideoEngine {
     /** The video loaded (or loading) into [player]. */
     private var loadedId: String? = null
     private var loadJob: Job? = null
-    private var watchdogJob: Job? = null
-
-    /** Which load attempt is current, bumped by every [load] and [unload]. */
-    private var loadGeneration = 0
-
-    /** The [loadGeneration] whose media source is actually set on [player]. */
-    private var sourceGeneration = -1
-
-    /** Whether [player]'s callbacks right now belong to the current load. */
-    private fun sourceIsCurrent(): Boolean =
-        loadedId != null && sourceGeneration == loadGeneration
-
-    /** The video the controller last wanted a picture of. */
-    private var lastWantedId: String? = null
-
-    /** Videos the first-frame watchdog has already retried, by retry count. */
-    private val watchdogRetried = HashMap<String, Int>()
-
-    /** Videos whose resolve already got its one network retry. */
-    private val networkRetried = HashSet<String>()
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
     private var lastSeekAt = 0L
@@ -132,7 +111,7 @@ object MusicVideoEngine {
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
 
-    /** Tracks with no picture to show on this play of them. */
+    /** Tracks with no picture to show, so a track change back to one doesn't ask again — until the session changes, which can open an age gate. */
     private val noPicture = HashSet<String>()
 
     /** Videos the age gate stopped, asked as age-restricted from the start. */
@@ -145,11 +124,11 @@ object MusicVideoEngine {
     private var loadedProfile: String? = null
 
     init {
+        // Signing in is what opens an age gate, so every "no picture" verdict
+        // and every URL minted for the old session is owed a fresh ask.
         scope.launch {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
                 noPicture.clear()
-                watchdogRetried.clear()
-                networkRetried.clear()
                 _unavailable.value = emptySet()
                 streams.clear()
                 refused.clear()
@@ -160,6 +139,8 @@ object MusicVideoEngine {
             AppSettings.preferMusicOnly.drop(1).collect { refresh() }
         }
         scope.launch {
+            // A held video that found no audio version settles as itself
+            // without a media item change, so its picture is asked for here.
             MusicOnlyPlayback.pictureChanges.drop(1).collect { refresh() }
         }
     }
@@ -174,57 +155,6 @@ object MusicVideoEngine {
     /** The surface the last frame was drawn to. */
     internal val frameOn: StateFlow<TextureView?> = _frameOn.asStateFlow()
 
-    private val _unavailable = MutableStateFlow<Set<String>>(emptySet())
-
-    /** The video given up on, so the player shows artwork instead of loading forever. */
-    val unavailable: StateFlow<Set<String>> = _unavailable.asStateFlow()
-
-    private val _diagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
-
-    /** Last load stage/failure, drawn in the player for a screenshot verdict. */
-    val diagnostics: StateFlow<MusicVideoDiagnosticsUi?> = _diagnostics.asStateFlow()
-
-    /** Stage the current load last reached, so the watchdog can name where it hung. */
-    private var loadStage = "idle"
-
-    /** Caps and resolver profiles tried for the current video, for the log. */
-    private val triedFormats = LinkedHashSet<String>()
-    private var triedForId: String? = null
-
-    /** Full failure log for a screenshot/copy verdict: app version, video, stage, error. */
-    private fun diag(videoId: String, stage: String, detail: String) {
-        loadStage = stage
-        if (triedForId != videoId) {
-            triedForId = videoId
-            triedFormats.clear()
-        }
-        val exo = player
-        val title = controller?.currentMediaItem?.mediaMetadata?.title
-        val text = buildString {
-            append(detail)
-            append("\napp=").append(BuildConfig.VERSION_NAME)
-            append(" (").append(BuildConfig.VERSION_CODE).append(")")
-            append(" time=").append(java.time.Instant.now().toString())
-            append("\nvideoId=").append(videoId).append(" title=").append(title)
-            append("\nstage=").append(stage)
-            append(" cap=").append(loadedCap).append("p")
-            append(" tried=").append(triedFormats.toString())
-            append("\nwatchdogTimeoutMs=").append(FIRST_FRAME_TIMEOUT_MS)
-            append(" surfaces=").append(surfaces.map { it.priority }.toString())
-            append(" frameOnSurface=").append(_frameOn.value != null)
-            append("\ndecoderState=").append(exo?.playbackState ?: -1)
-            append(" playWhenReady=").append(exo?.playWhenReady)
-            append(" bufferedMs=").append(exo?.bufferedPosition ?: -1L)
-            append(" videoSize=").append(exo?.videoSize?.width).append("x")
-            append(exo?.videoSize?.height)
-            append("\nreplaceVideo=").append(AppSettings.preferMusicOnly.value)
-            append(" disableArtistVideo=").append(AppSettings.disableArtistVideo.value)
-        }
-        val next = MusicVideoDiagnosticsUi(videoId, stage, text)
-        if (_diagnostics.value != next) _diagnostics.value = next
-        TrackLog.w(TAG, "video diag [$stage] $detail", about = videoId)
-    }
-
     private val _quality = MutableStateFlow(MusicVideoQualityUi())
 
     /** The heights the loaded video offers, the held one, and the one on screen. */
@@ -235,8 +165,8 @@ object MusicVideoEngine {
     /** What the loaded stream was asked for, so a failed high one can step down once. */
     private var loadedCap = 0
 
-    /** Videos stepped down after a decode/stream failure: the cap to stay at or under. */
-    private val stepDown = HashMap<String, Int>()
+    /** Videos whose held height wouldn't decode here, played at [AUTO_HEIGHT] instead. */
+    private val stepDown = HashSet<String>()
 
     private val _playing = MutableStateFlow(false)
 
@@ -248,8 +178,30 @@ object MusicVideoEngine {
     /** The picture's width over its height. */
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
+    private val _unavailable = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Videos whose picture could not be shown in this session. */
+    val unavailable: StateFlow<Set<String>> = _unavailable.asStateFlow()
+
+    private val _diagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
+    val diagnostics: StateFlow<MusicVideoDiagnosticsUi?> = _diagnostics.asStateFlow()
+
+    private fun markNoPicture(videoId: String) {
+        noPicture += videoId
+        _unavailable.value = noPicture.toSet()
+    }
+
+    private fun clearNoPicture(videoId: String) {
+        noPicture -= videoId
+        _unavailable.value = noPicture.toSet()
+    }
+
+    private fun diagnose(videoId: String, stage: String, detail: String) {
+        _diagnostics.value = MusicVideoDiagnosticsUi(videoId, stage, detail)
+    }
+
     private val controllerListener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh(newPlay = true)
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playing.value = isPlaying
             sync()
@@ -260,6 +212,7 @@ object MusicVideoEngine {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
+            // A seek on the audio: follow it at once rather than on the next tick.
             lastSeekAt = 0L
             sync()
         }
@@ -267,16 +220,12 @@ object MusicVideoEngine {
 
     private val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            if (!sourceIsCurrent()) return
             _frameOn.value = top()
             _shownVideoId.value = loadedId
-            loadedId?.let { diag(it, "first-frame", "frame rendered ${player?.videoSize?.width}x${player?.videoSize?.height}") }
-            loadedId?.let { watchdogRetried.remove(it) }
-            watchdogJob?.cancel()
+            loadedId?.let { diagnose(it, "first-frame", "rendered") }
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
-            if (!sourceIsCurrent()) return
             val width = videoSize.width * videoSize.pixelWidthHeightRatio
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
@@ -285,7 +234,6 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (!sourceIsCurrent()) return
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
@@ -294,16 +242,11 @@ object MusicVideoEngine {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            if (!sourceIsCurrent()) return
             val id = loadedId ?: return
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
-            diag(
-                id, "player-error",
-                "${error.errorCodeName} ${error.message} cause=" +
-                    generateSequence<Throwable>(error) { it.cause }.drop(1)
-                        .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
-            )
             streams.remove(id)
+            // googlevideo turned this client's URL away: the next client in
+            // InnerTubeX's catalog gets a turn, as the audio's probe does.
             val profile = loadedProfile
             if (profile != null && isRefusal(error)) {
                 val skip = refused.getOrPut(id) { HashSet() }
@@ -314,40 +257,19 @@ object MusicVideoEngine {
                     return
                 }
             }
-            val nextCap = LADDER.firstOrNull { it < loadedCap }
-            if (nextCap != null && (stepDown[id] ?: Int.MAX_VALUE) > nextCap) {
-                stepDown[id] = nextCap
-                TrackLog.w(TAG, "video: stepping down to ${nextCap}p", about = id)
+            // Above 1080p YouTube serves VP9 and AV1, which not every phone
+            // decodes: one more try on the H.264 ladder before giving up.
+            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
                 load(id)
                 return
             }
-            giveUp(id)
+            markNoPicture(id)
+            diagnose(id, "playback-error", error.errorCodeName)
+            unload()
         }
     }
 
-    /** No picture for [id] on this play: remember it and tell the player to show artwork. */
-    private fun rememberNoPicture(id: String) {
-        noPicture += id
-        _unavailable.value = _unavailable.value + id
-    }
-
-    /** [id] is owed a fresh ask: its fallback verdict and the retry budgets spent reaching it. */
-    private fun forgetVerdict(id: String) {
-        noPicture -= id
-        watchdogRetried.remove(id)
-        networkRetried.remove(id)
-        if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
-    }
-
-    /** No picture for [id]: remember it and tell the player to show artwork. */
-    private fun giveUp(id: String) {
-        val prior = _diagnostics.value?.takeIf { it.videoId == id }
-        diag(id, "give-up", "artwork fallback after [${prior?.stage}] ${prior?.detail}")
-        rememberNoPicture(id)
-        unload()
-    }
-
-    /** The app's MediaController, whose position the picture follows. */
+    /** The app's MediaController, whose position the picture follows. Main thread. */
     fun attach(controller: Player?) {
         if (this.controller === controller) return
         this.controller?.removeListener(controllerListener)
@@ -374,7 +296,6 @@ object MusicVideoEngine {
             _frameOn.value = null
             exo.setVideoTextureView(view)
             repaint()
-            markFrameWhenReady(view, exo)
         }
         refresh()
         return release@{
@@ -386,7 +307,6 @@ object MusicVideoEngine {
             if (next != null) {
                 exo.setVideoTextureView(next)
                 repaint()
-                markFrameWhenReady(next, exo)
             } else {
                 exo.clearVideoTextureView(view)
                 releaseJob = scope.launch {
@@ -397,35 +317,7 @@ object MusicVideoEngine {
         }
     }
 
-    /** A decoder handed a new surface mid-stream may not re-fire onRenderedFirstFrame. */
-    private fun markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
-        val id = loadedId ?: return
-        val generation = loadGeneration
-        scope.launch {
-            repeat(20) {
-                delay(300L)
-                if (top() !== view || _frameOn.value === view) return@launch
-                if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) return@launch
-                if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
-                    _frameOn.value = view
-                    _shownVideoId.value = id
-                    watchdogJob?.cancel()
-                    return@launch
-                }
-            }
-        }
-    }
-
-    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(
-        context,
-        DefaultRenderersFactory(context).setEnableDecoderFallback(true),
-    )
-        .setLoadControl(
-            DefaultLoadControl.Builder()
-                .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build(),
-        )
+    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
         .build()
         .apply {
             volume = 0f
@@ -439,54 +331,35 @@ object MusicVideoEngine {
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
         val exo = player ?: return
-        if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE &&
-            _shownVideoId.value == loadedId
-        ) {
+        if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE) {
             exo.seekTo(exo.currentPosition)
         }
     }
 
-    /** The track the picture should be of, before this play's verdict: the controller's. */
-    private fun rawWanted(): Song? {
+    /** The track the picture should be of: the controller's, when it is a music video. */
+    private fun wanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
-        if (!song.isVideo) return null
-        if (!MusicOnlyPlayback.showsPicture(song.videoId)) {
-            diag(song.videoId, "blocked-toggle", "Replace videos with tracks is holding this video as audio")
-            return null
+        return song.takeIf {
+            it.isVideo && it.videoId !in noPicture && MusicOnlyPlayback.showsPicture(it.videoId)
         }
-        return song
     }
 
-    /** [raw], unless this play of it already settled on the artwork. */
-    private fun wanted(raw: Song?): Song? {
-        if (raw != null && raw.videoId in noPicture) {
-            if (_diagnostics.value?.videoId != raw.videoId) {
-                diag(raw.videoId, "blocked-cache", "no-picture verdict for this play of the video")
-            }
-            return null
-        }
-        return raw
-    }
-
-    private fun refresh(newPlay: Boolean = false) {
-        val raw = rawWanted()
-        if (newPlay || raw?.videoId != lastWantedId) {
-            lastWantedId = raw?.videoId
-            raw?.let { forgetVerdict(it.videoId) }
-        }
-        val song = if (surfaces.isEmpty()) null else wanted(raw)
+    fun refresh() {
+        val song = if (surfaces.isEmpty()) null else wanted()
         if (song == null) {
-            if (surfaces.isNotEmpty() || raw?.videoId != loadedId) unload()
+            // The picture is kept through the grace period after its last
+            // surface goes; a track change to one with none drops it now.
+            if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
             return
         }
         if (song.videoId == loadedId) {
-            if (capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
+            startSync()
             return
         }
         load(song.videoId)
     }
 
-    /** Holds the picture at [height] from now on, or lets it choose with null. */
+    /** Holds the picture at [height] from now on, or lets it choose with null — the web player's quality box. */
     fun setQuality(height: Int?) {
         prefs?.edit()?.apply {
             if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
@@ -498,14 +371,21 @@ object MusicVideoEngine {
         load(id)
     }
 
+    /** Explicit Video tap: forget this session's verdict and ask again. */
+    fun retryExplicit(videoId: String) {
+        clearNoPicture(videoId)
+        streams.remove(videoId)
+        refused.remove(videoId)
+        stepDown.remove(videoId)
+        if (wanted()?.videoId == videoId) load(videoId) else refresh()
+    }
+
     /** The height asked for: the held one, else what Auto opens at for this connection. */
     private fun capFor(videoId: String): Int {
-        if (surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) return MINI_HEIGHT
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val ceiling = stepDown[videoId]
-        val held = _quality.value.held ?: return if (ceiling != null) minOf(auto, ceiling) else auto
-        return if (ceiling != null) minOf(held, ceiling) else held
+        val held = _quality.value.held ?: return auto
+        return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
     }
 
     /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
@@ -514,9 +394,93 @@ object MusicVideoEngine {
             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
             .any { it.responseCode in REFUSAL_CODES }
 
-    /** [videoId]'s picture, asked plainly and then — when that found nothing. */
+    /** [videoId]'s picture, asked plainly and then — when that found nothing — as age-restricted, which InnerTubeX needs told. */
     private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
-        val skip = refused[videoId].orEmpty().toSet()
+        val refusedHere = refused[videoId].orEmpty()
+        return try {
+            withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
+        } catch (e: StreamResolveException) {
+            // Every client InnerTubeX may take a picture from was turned away.
+            if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
+            TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
+            val fallback = try {
+                StreamResolver.newPipeVideo(videoId, cap)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (n: Exception) {
+                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+                null
+            }
+            fallback ?: throw e
+        }
+    }
+
+    /** InnerTubeX's usual ask for the picture, with the visionOS client ([InnerTubeXResolver.VISIONOS_CLIENT]) as its fallback. */
+    private suspend fun withVisionOsFallback(
+        videoId: String,
+        cap: Int,
+        skip: Set<String>,
+    ): InnerTubeXResolver.VideoStream? = coroutineScope {
+        val usual = async { attempt { innerTubeXPicture(videoId, cap, skip) } }
+        if (skip.any { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
+            return@coroutineScope usual.await().getOrThrow()
+        }
+        val early = withTimeoutOrNull(VISIONOS_DELAY_MS) { usual.await() }
+        // Found, or found there is none: either way the usual answer stands.
+        if (early?.isSuccess == true) return@coroutineScope early.getOrThrow()
+
+        TrackLog.d(
+            TAG,
+            if (early == null) "video: nothing after ${VISIONOS_DELAY_MS}ms; asking visionOS alongside"
+            else "video: usual clients failed; asking visionOS",
+            about = videoId,
+        )
+        val vision = async {
+            attempt {
+                withContext(Dispatchers.IO) {
+                    InnerTubeXResolver.extractVideo(
+                        videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT,
+                    )
+                }
+            }
+        }
+        val usualFirst = early == null && select {
+            usual.onAwait { true }
+            vision.onAwait { false }
+        }
+        if (usualFirst) {
+            val result = usual.await()
+            if (result.isSuccess) {
+                vision.cancel()
+                return@coroutineScope result.getOrThrow()
+            }
+        }
+        // The usual ask failed, or visionOS answered first.
+        val found = vision.await().getOrNull()
+        if (found != null) {
+            usual.cancel()
+            TrackLog.d(TAG, "video: visionOS found the picture", about = videoId)
+            return@coroutineScope found
+        }
+        // visionOS had nothing: the usual ask's answer is the one to act on.
+        usual.await().getOrThrow()
+    }
+
+    /** [block]'s outcome, with cancellation still cancelling. */
+    private suspend inline fun <T> attempt(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private suspend fun innerTubeXPicture(
+        videoId: String,
+        cap: Int,
+        skip: Set<String>,
+    ): InnerTubeXResolver.VideoStream? {
         if (videoId !in ageGated) {
             val plain = try {
                 withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
@@ -533,15 +497,11 @@ object MusicVideoEngine {
     }
 
     private fun load(videoId: String) {
+        diagnose(videoId, "load", "surface-driven")
         unload()
-        val generation = loadGeneration
-        if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
         loadedId = videoId
         val cap = capFor(videoId)
         loadedCap = cap
-        triedFormats += "cap=${cap}p"
-        diag(videoId, "resolving", "asking InnerTubeX for a video stream")
-        startWatchdog(videoId, generation)
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)
@@ -549,119 +509,53 @@ object MusicVideoEngine {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StreamResolveException) {
-                if (generation != loadGeneration) return@launch
                 TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
-                val attempts = e.diagnostics?.attempts.orEmpty()
-                attempts.forEach { a ->
-                    TrackLog.w(TAG, "video: ${a.profileId} (${a.clientName}): ${a.outcome}", about = videoId)
-                }
-                diag(
-                    videoId, "resolve-failed",
-                    "${e.reason}: ${e.message}" +
-                        if (attempts.isEmpty()) "\nno client attempts recorded"
-                        else attempts.joinToString("") { "\n${it.profileId} (${it.clientName}): ${it.outcome}" },
-                )
-                loadedId = null
-                if (e.reason != StreamResolveException.Reason.NETWORK) {
-                    rememberNoPicture(videoId)
-                } else if (networkRetried.add(videoId)) {
-                    TrackLog.w(TAG, "video: resolve hit the network; retrying once", about = videoId)
-                    delay(1_500L)
-                    if (generation == loadGeneration && loadedId == null &&
-                        surfaces.isNotEmpty() && rawWanted()?.videoId == videoId
-                    ) {
-                        load(videoId)
+                // InnerTubeX's message is generic; what each client was told is
+                // only in its diagnostics, and it's what says why.
+                e.diagnostics?.let { d ->
+                    d.attempts.forEach { a ->
+                        TrackLog.w(TAG, "video: ${a.profileId} (${a.clientName}): ${a.outcome}", about = videoId)
                     }
-                } else {
-                    _unavailable.value = _unavailable.value + videoId
+                    if (d.attempts.isEmpty()) {
+                        TrackLog.w(TAG, "video: no client attempts recorded", about = videoId)
+                    }
                 }
+                if (loadedId != videoId) return@launch
+                loadedId = null
+                // Settled until something changes it: the age gate by a sign-in (which
+                // clears [noPicture]), the rest not at all.
+                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
                 return@launch
             } catch (e: Exception) {
-                if (generation != loadGeneration) return@launch
+                // Not remembered as pictureless: the next surface or track
+                // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
-                diag(videoId, "resolve-error", "${e.javaClass.simpleName}: ${e.message}")
-                loadedId = null
-                _unavailable.value = _unavailable.value + videoId
+                if (loadedId == videoId) loadedId = null
                 return@launch
             }
-            if (generation != loadGeneration) return@launch
+            if (loadedId != videoId) return@launch
+            // A catalogue track's "video" is its cover held still; nothing to show.
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
-                diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
-                rememberNoPicture(videoId)
+                markNoPicture(videoId)
+                diagnose(videoId, "no-picture", "stream=${stream != null} aspect=${stream?.aspect}")
                 loadedId = null
                 return@launch
             }
             val exo = player ?: return@launch
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
-            val mediaItem = MediaItem.Builder().setUri(stream.url)
-                .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
-                .build()
-            val source: MediaSource = when {
-                stream.mimeType.contains("mpegurl", ignoreCase = true) ||
-                    stream.url.contains(".m3u8") ->
-                    HlsMediaSource.Factory(upstream).createMediaSource(mediaItem)
-                stream.mimeType.contains("dash", ignoreCase = true) ||
-                    stream.url.contains(".mpd") ->
-                    DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
-                else -> ProgressiveMediaSource.Factory(
-                    ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
-                ).createMediaSource(mediaItem)
-            }
+            val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
+                .createMediaSource(MediaItem.fromUri(stream.url))
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-            triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
-            diag(
-                videoId, "decoding",
-                "stream ${stream.height}p ${stream.mimeType} profile=${stream.profileId} " +
-                    "aspect=${stream.aspect} heights=${stream.heights} start=${start}ms",
-            )
-            sourceGeneration = generation
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
             startSync()
-        }
-    }
-
-    /** First-frame watchdog: a picture that has not landed in time is asked for once more with. */
-    private fun startWatchdog(videoId: String, generation: Int) {
-        watchdogJob?.cancel()
-        watchdogJob = scope.launch {
-            delay(FIRST_FRAME_TIMEOUT_MS)
-            if (generation != loadGeneration || loadedId != videoId ||
-                _shownVideoId.value == videoId
-            ) {
-                return@launch
-            }
-            if (surfaces.isEmpty()) return@launch
-            diag(
-                videoId, "watchdog-timeout",
-                "no first frame in ${FIRST_FRAME_TIMEOUT_MS}ms; hung at stage=$loadStage " +
-                    "exoState=${player?.playbackState} buffered=${player?.bufferedPosition}",
-            )
-            val retries = watchdogRetried[videoId] ?: 0
-            val nextCap = LADDER.firstOrNull { it < loadedCap }
-            if (retries < LADDER.size && nextCap != null) {
-                watchdogRetried[videoId] = retries + 1
-                loadedProfile?.let { refused.getOrPut(videoId) { HashSet() } += it }
-                stepDown[videoId] = nextCap
-                TrackLog.w(TAG, "video: no first frame; retrying at ${nextCap}p with a fresh stream", about = videoId)
-                streams.remove(videoId)
-                load(videoId)
-            } else if (retries == 0) {
-                watchdogRetried[videoId] = 1
-                TrackLog.w(TAG, "video: no first frame; retrying with a fresh stream", about = videoId)
-                streams.remove(videoId)
-                load(videoId)
-            } else {
-                TrackLog.w(TAG, "video: no first frame after retry; showing artwork", about = videoId)
-                giveUp(videoId)
-            }
         }
     }
 
@@ -675,20 +569,14 @@ object MusicVideoEngine {
     }
 
     private fun unload() {
-        loadGeneration++
-        sourceGeneration = -1
-        watchdogJob?.cancel()
-        watchdogJob = null
         loadJob?.cancel()
         loadJob = null
         syncJob?.cancel()
         syncJob = null
         loadedId = null
         loadedProfile = null
-        loadedCap = 0
         _shownVideoId.value = null
         _frameOn.value = null
-        _aspect.value = 16f / 9f
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
         player?.let {
             it.stop()
@@ -711,26 +599,25 @@ object MusicVideoEngine {
     private fun sync() {
         val audio = controller ?: return
         val exo = player ?: return
-        if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+        if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
         val speed = audio.playbackParameters.speed
         val audioPos = audio.currentPosition
         val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
-            if (_shownVideoId.value == loadedId &&
-                abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L
-            ) seek(exo, audioPos)
+            // Paused: the exact frame, so a scrub shows where it lands.
+            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
             return
         }
         exo.playWhenReady = true
-        if (_shownVideoId.value != loadedId) return
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
         }
+        // Catch up (or wait) over about a second, rather than jumping.
         val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
         setSpeed(exo, speed * (1f + nudge))
     }
@@ -750,15 +637,8 @@ object MusicVideoEngine {
     /** Narrower than this is a cover held still, not a picture worth showing. */
     private const val MIN_VIDEO_ASPECT = 1.2f
 
-    /** How long a picture gets to land its first frame before the watchdog acts. */
-    private const val FIRST_FRAME_TIMEOUT_MS = 20_000L
-
-    /** Heights to walk down when a picture will not decode or land. */
-    private val LADDER = listOf(720, 480)
-
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 720
-    private const val MINI_HEIGHT = 144
+    private const val AUTO_HEIGHT = 1080
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 
@@ -768,14 +648,25 @@ object MusicVideoEngine {
     /** How many refused clients a picture is worth before it's given up — the audio's three. */
     private const val MAX_REFUSED_CLIENTS = 3
 
-    /** What the plain ask fails with when the age gate is why. */
+    /** What the plain ask fails with when the age gate is why: InnerTubeX names the gate only when no client answered at all. */
     private val ESCALATED_REASONS = setOf(
         StreamResolveException.Reason.AGE_RESTRICTED,
         StreamResolveException.Reason.NO_PLAYABLE_STREAM,
     )
+
+    /** What InnerTubeX fails with when its video clients were turned away rather than the video having no picture: worth NewPipe's second opinion. */
+    /** How long the usual picture ask has before visionOS starts beside it. */
+    private const val VISIONOS_DELAY_MS = 2_000L
+
+    private val NEWPIPE_REASONS = setOf(
+        StreamResolveException.Reason.UNAVAILABLE,
+        StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+        StreamResolveException.Reason.UNKNOWN,
+    )
 }
 
-/** Where the playing music video shows: [videoId]'s picture. */
+/** Where the playing music video shows: [videoId]'s picture, fitted into or cropped to these bounds. */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun AndroidMusicVideo(
@@ -800,6 +691,8 @@ internal fun AndroidMusicVideo(
     val rendered = view != null && frameOn === view && shown == videoId
     val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
 
+    // A video being watched keeps the screen awake, as any video player does —
+    // only while it plays, and only on the surface its frames are reaching.
     val awake = rendered && playing
     LaunchedEffect(view, awake) { view?.keepScreenOn = awake }
 
@@ -821,6 +714,8 @@ internal fun AndroidMusicVideo(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
+                    // Blend rather than punch a hole: the still art stays
+                    // visible underneath for the length of the fade.
                     isOpaque = false
                     this.alpha = 0f
                     view = this
@@ -828,6 +723,8 @@ internal fun AndroidMusicVideo(
             },
             update = { it.alpha = alpha },
             onRelease = { if (view === it) view = null },
+            // The picture at its own shape: letterboxed into the bounds, or
+            // overflowing them and cropped by the clip above.
             modifier = Modifier.layout { measurable, constraints ->
                 val width = constraints.maxWidth
                 val height = if (constraints.hasBoundedHeight) {

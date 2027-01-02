@@ -2,13 +2,18 @@ package com.lilybloom.music.data.lyrics
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Where the player gets its lyrics. */
 object LyricsRepository {
@@ -16,8 +21,119 @@ object LyricsRepository {
     /** Lyrics, and which source they turned out to come from. */
     data class Result(val source: LyricsSource, val lines: List<LyricLine>)
 
+    private val flightScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** One shared lookup; every subscriber hears every provider event. */
+    private class Flight {
+        val subscribers = mutableListOf<Subscriber>()
+        val started = mutableListOf<LyricsSource>()
+        val finished = mutableListOf<Pair<LyricsSource, Result?>>()
+        val cancelled = mutableListOf<LyricsSource>()
+        lateinit var deferred: Deferred<Result?>
+    }
+
+    private class Subscriber(
+        val onStarted: ((LyricsSource) -> Unit)?,
+        val onResult: ((LyricsSource, Result?) -> Unit)?,
+        val onCancelled: ((LyricsSource) -> Unit)?,
+    )
+
+    private val inFlight = ConcurrentHashMap<String, Flight>()
+
     /** [sources] is the user's pick from Settings; anything not in it is not contacted at all. */
     suspend fun lyrics(
+        videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        album: String? = null,
+        sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
+        order: List<LyricsSource> = LyricsSource.entries,
+        prioritizeSyllableSync: Boolean = false,
+        isrc: String? = null,
+        onSourceStarted: ((LyricsSource) -> Unit)? = null,
+        onSourceResult: ((LyricsSource, Result?) -> Unit)? = null,
+        onSourceCancelled: ((LyricsSource) -> Unit)? = null,
+    ): Result? {
+        val key = cacheKey(
+            videoId, title, artist, durationMs, sequence(sources, order), prioritizeSyllableSync,
+        ) ?: return lyricsRace(
+            videoId, title, artist, durationMs, album, sources, order,
+            prioritizeSyllableSync, isrc, onSourceStarted, onSourceResult, onSourceCancelled,
+        )
+        val subscriber = Subscriber(onSourceStarted, onSourceResult, onSourceCancelled)
+        val flight = synchronized(inFlight) {
+            inFlight.getOrPut(key) {
+                val created = Flight()
+                created.deferred = flightScope.async {
+                    lyricsRace(
+                        videoId, title, artist, durationMs, album, sources, order,
+                        prioritizeSyllableSync, isrc,
+                        onSourceStarted = { source -> publishStarted(created, source) },
+                        onSourceResult = { source, result ->
+                            publishFinished(created, source, result)
+                        },
+                        onSourceCancelled = { source -> publishCancelled(created, source) },
+                    )
+                }
+                created.deferred.invokeOnCompletion {
+                    synchronized(inFlight) {
+                        if (inFlight[key] === created) inFlight.remove(key)
+                    }
+                }
+                created
+            }.also { existing ->
+                // Replay events a late subscriber missed, then join the fan-out.
+                val replayStarted: List<LyricsSource>
+                val replayFinished: List<Pair<LyricsSource, Result?>>
+                val replayCancelled: List<LyricsSource>
+                synchronized(existing) {
+                    replayStarted = existing.started.toList()
+                    replayFinished = existing.finished.toList()
+                    replayCancelled = existing.cancelled.toList()
+                    existing.subscribers += subscriber
+                }
+                replayStarted.forEach { subscriber.onStarted?.invoke(it) }
+                replayFinished.forEach { (source, result) ->
+                    subscriber.onResult?.invoke(source, result)
+                }
+                replayCancelled.forEach { subscriber.onCancelled?.invoke(it) }
+            }
+        }
+        return try {
+            // The flight runs on a supervisor scope: one caller cancelling
+            // never cancels the lookup for the subscribers still waiting.
+            flight.deferred.await()
+        } finally {
+            synchronized(flight) { flight.subscribers.remove(subscriber) }
+        }
+    }
+
+    private fun publishStarted(flight: Flight, source: LyricsSource) {
+        val targets = synchronized(flight) {
+            flight.started += source
+            flight.subscribers.toList()
+        }
+        targets.forEach { it.onStarted?.invoke(source) }
+    }
+
+    private fun publishFinished(flight: Flight, source: LyricsSource, result: Result?) {
+        val targets = synchronized(flight) {
+            flight.finished += source to result
+            flight.subscribers.toList()
+        }
+        targets.forEach { it.onResult?.invoke(source, result) }
+    }
+
+    private fun publishCancelled(flight: Flight, source: LyricsSource) {
+        val targets = synchronized(flight) {
+            flight.cancelled += source
+            flight.subscribers.toList()
+        }
+        targets.forEach { it.onCancelled?.invoke(source) }
+    }
+
+    private suspend fun lyricsRace(
         videoId: String,
         title: String,
         artist: String,
@@ -36,12 +152,18 @@ object LyricsRepository {
     ): Result? = coroutineScope {
         val sequence = sequence(sources, order)
 
-        val cacheKey = cacheKey(videoId, sequence, prioritizeSyllableSync)
+        val cacheKey = cacheKey(
+            videoId, title, artist, durationMs, sequence, prioritizeSyllableSync,
+        )
         if (cacheKey != null) {
             results[cacheKey]?.let { cached ->
-                onSourceStarted?.invoke(cached.source)
-                onSourceResult?.invoke(cached.source, cached)
-                return@coroutineScope cached
+                if (fitsTrack(cached.lines, durationMs)) {
+                    onSourceStarted?.invoke(cached.source)
+                    onSourceResult?.invoke(cached.source, cached)
+                    return@coroutineScope cached
+                }
+                // A hit that cannot belong to this cut is not served.
+                results.remove(cacheKey)
             }
         }
 
@@ -49,12 +171,13 @@ object LyricsRepository {
         val searchArtist = artist.artistForLyricsSearch()
 
         val known = isrc?.takeIf { it.isNotBlank() } ?: isrcs[videoId]
-        val hit = if (known == null) {
-            identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
+        val identifyJob = if (known == null) {
+            async(Dispatchers.IO) {
+                identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
+            }
         } else {
             null
         }
-        val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
         val documents = SharedDocuments(this)
 
         val racing: List<Pair<LyricsSource, Deferred<Result?>>> = sequence.map { source ->
@@ -62,6 +185,12 @@ object LyricsRepository {
             source to async(Dispatchers.IO, start = startMode) {
                 onSourceStarted?.invoke(source)
                 try {
+                    val hit = if (source == LyricsSource.BINI_LYRICS) {
+                        identifyJob?.await()
+                    } else {
+                        null
+                    }
+                    val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
                     val found = withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
                         fetch(
                             source,
@@ -88,14 +217,13 @@ object LyricsRepository {
         }
 
         try {
-            pick(
-                racing.map { (source, job) -> source to suspend { job.await() } },
-                prioritizeSyllableSync,
-                durationMs,
-            ).also { picked ->
-                if (cacheKey != null && picked != null) results[cacheKey] = picked
+            pick(racing, prioritizeSyllableSync, durationMs).also { picked ->
+                if (cacheKey != null && picked != null && fitsTrack(picked.lines, durationMs)) {
+                    results[cacheKey] = picked
+                }
             }
         } finally {
+            identifyJob?.cancel()
             racing.forEach { it.second.cancel() }
             documents.cancel()
         }
@@ -109,58 +237,128 @@ object LyricsRepository {
         .distinct()
         .filter { it in sources && !it.hidden }
 
+    /** Identity of one ask: track, stated metadata, duration bucket, and source policy. */
+    fun cacheKeyFor(
+        videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
+        order: List<LyricsSource> = LyricsSource.entries,
+        prioritizeSyllableSync: Boolean = false,
+    ): String? = cacheKey(
+        videoId, title, artist, durationMs, sequence(sources, order), prioritizeSyllableSync,
+    )
+
     private fun cacheKey(
         videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
         sequence: List<LyricsSource>,
         prioritizeSyllableSync: Boolean,
     ): String? = if (videoId.isEmpty()) {
         null
     } else {
-        "$videoId|${sequence.joinToString(",") { it.name }}|$prioritizeSyllableSync"
+        val durationBucket = if (durationMs > 0L) (durationMs + 1_000L) / 2_000L else 0L
+        listOf(
+            videoId,
+            title.trim().lowercase(),
+            artist.trim().lowercase(),
+            durationBucket.toString(),
+            sequence.joinToString(",") { it.name },
+            prioritizeSyllableSync.toString(),
+        ).joinToString("|")
     }
 
-    /** The settled answer for this exact ask, if one is already in hand. */
+    /** The settled answer for this exact ask, if one is already in hand and fits. */
     fun cached(
         videoId: String,
         sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
         order: List<LyricsSource> = LyricsSource.entries,
         prioritizeSyllableSync: Boolean = false,
-    ): Result? = cacheKey(videoId, sequence(sources, order), prioritizeSyllableSync)
-        ?.let { results[it] }
-
-    /** The first word-synced result in [racing] order. */
-    internal suspend fun pick(
-        racing: List<Pair<LyricsSource, suspend () -> Result?>>,
-        prioritizeSyllableSync: Boolean,
+        title: String = "",
+        artist: String = "",
         durationMs: Long = 0L,
     ): Result? {
+        val exact = cacheKeyFor(
+            videoId, title, artist, durationMs, sources, order, prioritizeSyllableSync,
+        )?.let { results[it] }
+        if (exact != null) return exact.takeIf { fitsTrack(it.lines, durationMs) }
+        if (title.isNotEmpty() || artist.isNotEmpty() || durationMs > 0L) return null
+        // Legacy callers without metadata: only an unambiguous fitting hit.
+        val prefix = "$videoId|"
+        val matches = synchronized(results) {
+            results.entries.filter { it.key.startsWith(prefix) }.map { it.value }
+        }
+        return matches.singleOrNull()
+    }
+
+    /** The winner in completion order, never list order: the first plausible word-synced result wins outright (any plausible synced result does. */
+    internal suspend fun pick(
+        racing: List<Pair<LyricsSource, Deferred<Result?>>>,
+        prioritizeSyllableSync: Boolean,
+        durationMs: Long = 0L,
+        geniusGraceMs: Long = GENIUS_GRACE_MS,
+    ): Result? = coroutineScope {
         var lineSynced: Result? = null
         var wordSyncedImplausible: Result? = null
         var lineSyncedImplausible: Result? = null
         var plain: Result? = null
-        for ((source, await) in racing) {
-            if ((lineSynced ?: plain) != null && source == LyricsSource.GENIUS) continue
+        fun fallback(): Result? =
+            lineSynced ?: wordSyncedImplausible ?: lineSyncedImplausible ?: plain
 
-            val found = runCatching { await() }.getOrNull() ?: continue
-            val plausible = fitsTrack(found.lines, durationMs)
-            when {
-                found.lines.any { it.isWordSynced } ->
-                    if (plausible) return found
-                    else if (wordSyncedImplausible == null) wordSyncedImplausible = found
-                found.lines.any { it.timeMs > 0 } -> when {
-                    !plausible ->
-                        if (lineSyncedImplausible == null) lineSyncedImplausible = found
-                    !prioritizeSyllableSync -> return found
-                    lineSynced == null -> lineSynced = found
-                }
-                plain == null -> plain = found
+        val pending = racing.toMutableList()
+        val genius = racing.firstOrNull { it.first == LyricsSource.GENIUS }?.second
+        val foundAny = AtomicBoolean(false)
+        val geniusStarter = if (genius != null && pending.size > 1) {
+            launch {
+                delay(geniusGraceMs)
+                if (!foundAny.get()) genius.start()
             }
+        } else {
+            null
         }
-        return lineSynced ?: wordSyncedImplausible ?: lineSyncedImplausible ?: plain
+        try {
+            while (pending.isNotEmpty()) {
+                if (pending.all { it.first == LyricsSource.GENIUS }) {
+                    fallback()?.let { return@coroutineScope it }
+                    genius?.start()
+                }
+                // An unstarted Genius must not be selected on: registering
+                // onAwait is not what starts it, the grace starter is.
+                val selectable = pending.filter {
+                    it.first != LyricsSource.GENIUS || it.second.isActive || it.second.isCompleted
+                }
+                val done = select {
+                    selectable.forEach { (_, job) -> job.onAwait { job } }
+                }
+                pending.removeAll { it.second === done }
+                val found = runCatching { done.await() }.getOrNull() ?: continue
+                foundAny.set(true)
+                val plausible = fitsTrack(found.lines, durationMs)
+                when {
+                    found.lines.any { it.isWordSynced } -> when {
+                        plausible -> return@coroutineScope found
+                        wordSyncedImplausible == null -> wordSyncedImplausible = found
+                    }
+                    found.lines.any { it.timeMs > 0 } -> when {
+                        !plausible ->
+                            if (lineSyncedImplausible == null) lineSyncedImplausible = found
+                        !prioritizeSyllableSync -> return@coroutineScope found
+                        lineSynced == null -> lineSynced = found
+                    }
+                    plain == null -> plain = found
+                }
+            }
+            fallback()
+        } finally {
+            geniusStarter?.cancel()
+        }
     }
 
     /** Whether timed [lines] can belong to a track of [durationMs]. */
-    internal fun fitsTrack(lines: List<LyricLine>, durationMs: Long): Boolean {
+    fun fitsTrack(lines: List<LyricLine>, durationMs: Long): Boolean {
         if (durationMs <= 0) return true
         val lastMs = lines.maxOfOrNull { line ->
             maxOf(
@@ -190,6 +388,9 @@ object LyricsRepository {
 
     /** Longest one source may take before it counts as a miss. */
     private const val SOURCE_TIMEOUT_MS = 10_000L
+
+    /** How long Genius waits for a synced winner before starting in parallel. */
+    private const val GENIUS_GRACE_MS = 750L
 
     private suspend fun fetch(
         source: LyricsSource,

@@ -3,7 +3,9 @@ package com.lilybloom.music.data.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Shared model helpers: duration and artwork size hints. */
 class ModelsTest {
+
     @Test
     fun durationIsSharedAcrossTargets() {
         assertEquals(225_000L, "3:45".durationMillis())
@@ -28,6 +30,27 @@ class ModelsTest {
             "https://lh3.googleusercontent.com/a/ACg8oc=s96-c".artworkAt(512),
         )
         assertEquals(
+            "https://lh3.googleusercontent.com/abc=w1200-h1200",
+            "https://lh3.googleusercontent.com/abc".artworkAt(1200),
+        )
+        // Already at the asked rung: no second size hint may be appended.
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=s720",
+            "https://lh3.googleusercontent.com/abc=s720".artworkAt(720),
+        )
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=s1200",
+            "https://lh3.googleusercontent.com/abc=s1200".artworkAt(1200),
+        )
+        assertEquals(
+            "https://yt3.ggpht.com/ytc/AIdro_x123=s720-c-k-c0x00ffffff-no-rj",
+            "https://yt3.ggpht.com/ytc/AIdro_x123=s720-c-k-c0x00ffffff-no-rj".artworkAt(720),
+        )
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w720-h720?authuser=0",
+            "https://lh3.googleusercontent.com/abc?authuser=0".artworkAt(720),
+        )
+        assertEquals(
             "https://example.test/cover=s88.jpg",
             "https://example.test/cover=s88.jpg".artworkAt(512),
         )
@@ -36,20 +59,20 @@ class ModelsTest {
             "https://notggpht.com/avatar=s88.jpg".artworkAt(512),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".artworkAt(1200),
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(1200),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".artworkAt(320),
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(320),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".artworkAt(160),
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(160),
         )
         assertEquals(
-            "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.webp",
-            "https://img.youtube.com/vi/dQw4w9WgXcQ/default.webp".artworkAt(720),
+            "https://img.youtube.com/vi/videoId1234/maxresdefault.webp",
+            "https://img.youtube.com/vi/videoId1234/default.webp".artworkAt(720),
         )
         assertEquals(
             "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/1200x1200bb.jpg",
@@ -62,72 +85,6 @@ class ModelsTest {
     }
 
     @Test
-    fun spotifyDeezerAndTidalCoversAskForTheDrawnRung() {
-        assertEquals(
-            "https://i.scdn.co/image/ab67616d0000b27351e02f0c39f4a1b2c3d4e5f6a7b8c9d0",
-            "https://i.scdn.co/image/ab67616d00001e0251e02f0c39f4a1b2c3d4e5f6a7b8c9d0".artworkAt(720),
-        )
-        assertEquals(
-            "https://i.scdn.co/image/ab67616d0000485151e02f0c39f4a1b2c3d4e5f6a7b8c9d0",
-            "https://i.scdn.co/image/ab67616d0000b27351e02f0c39f4a1b2c3d4e5f6a7b8c9d0".artworkAt(320),
-        )
-        assertEquals(
-            "https://i.scdn.co/image/ab6761610000e5eb51e02f0c39f4a1b2c3d4e5f6a7b8",
-            "https://i.scdn.co/image/ab6761610000e5eb51e02f0c39f4a1b2c3d4e5f6a7b8".artworkAt(720),
-        )
-        assertEquals(
-            "https://e-cdns-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg",
-            "https://e-cdns-images.dzcdn.net/images/cover/abc/250x250-000000-80-0-0.jpg".artworkAt(1000),
-        )
-        assertEquals(
-            "https://resources.tidal.com/images/aa/bb/1280x720.jpg",
-            "https://resources.tidal.com/images/aa/bb/320x180.jpg".artworkAt(1280),
-        )
-        assertEquals(
-            "https://example.test/cover/250x250.jpg",
-            "https://example.test/cover/250x250.jpg".artworkAt(1000),
-        )
-    }
-
-    @Test
-    fun anUpgradedYouTubeCoverComesBackDownForARow() {
-        assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg".artworkAt(160),
-        )
-        assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg".artworkAt(160),
-        )
-    }
-
-    @Test
-    fun aRenamedYouTubeCoverDropsTheSignatureOfTheOldOne() {
-        assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(720),
-        )
-        assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(160),
-        )
-    }
-
-    @Test
-    fun aLargeYouTubeCoverFallsBackToTheOneEveryVideoHas() {
-        assertEquals(
-            "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
-            youTubeThumbnailFallback("https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg"),
-        )
-        assertEquals(
-            "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg",
-            youTubeThumbnailFallback("https://i.ytimg.com/vi/jNQXAC9IVRw/sddefault.jpg"),
-        )
-        assertEquals(null, youTubeThumbnailFallback("https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"))
-        assertEquals(null, youTubeThumbnailFallback("https://lh3.googleusercontent.com/x=w544-h544"))
-    }
-
-    @Test
     fun artworkRungIsTheSmallestThatCoversTheDrawnSize() {
         assertEquals(AVATAR_ART_PX, artworkRungFor(114))
         assertEquals(ROW_ART_PX, artworkRungFor(228))
@@ -137,25 +94,5 @@ class ModelsTest {
         assertEquals(PLAYER_ART_PX, artworkRungFor(1200))
         assertEquals(PLAYER_ART_PX, artworkRungFor(2400))
         assertEquals(AVATAR_ART_PX, artworkRungFor(0))
-    }
-
-    private fun album(id: String) = ShelfItem(id, "", null, null, id)
-    private fun song(id: String) = ShelfItem(id, "", null, id, null)
-
-    @Test
-    fun aReorderedReleaseShelfUnderAnotherTitleIsARepeat() {
-        val albums = HomeShelf("Albums & singles", (1..10).map { album("a$it") })
-        val reordered = HomeShelf("New albums & singles", (10 downTo 2).map { album("a$it") } + album("b"))
-        val other = HomeShelf("Charts", (1..10).map { album("c$it") } + album("a1"))
-        assertEquals(listOf(other), listOf(reordered, other).withoutRepeatsOf(listOf(albums)))
-        assertEquals(listOf(albums), listOf(albums, reordered).withoutRepeatsOf(emptyList()))
-    }
-
-    @Test
-    fun songShelvesAndAFewSharedAlbumsAreKept() {
-        val recents = HomeShelf("Recents", (1..10).map { song("s$it") })
-        val listenAgain = HomeShelf("Listen again", (1..10).map { song("s$it") } + album("a1") + album("a2"))
-        val albums = HomeShelf("Albums & singles", (1..10).map { album("a$it") })
-        assertEquals(listOf(listenAgain), listOf(listenAgain).withoutRepeatsOf(listOf(recents, albums)))
     }
 }

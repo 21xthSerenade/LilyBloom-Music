@@ -1,0 +1,93 @@
+# Pull request labels based on the paths changed in the pull request.
+# Label names must match labels that already exist in the repository.
+
+android:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/**'
+
+shared:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'shared/**'
+          - 'sharedUi/**'
+
+tv:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'tv/**'
+
+wear-os:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'wearos/**'
+
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'backend/**'
+
+web:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'web/**'
+
+website:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'website/**'
+
+native:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'native/**'
+          - 'app/src/main/cpp/**'
+          - 'app/src/main/jniLibs/**'
+          - 'models/**'
+
+i18n:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/res/values-*/**'
+          - '**/strings.xml'
+          - '**/res/xml/locales_config.xml'
+          - 'website/src/translations.js'
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.md'
+          - 'docs/**'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/build.gradle.kts'
+          - 'settings.gradle.kts'
+          - 'gradle.properties'
+          - 'gradle/**'
+          - 'gradlew'
+          - 'gradlew.bat'
+          - '**/package.json'
+          - '**/package-lock.json'
+          - '**/pnpm-lock.yaml'
+          - '**/pnpm-workspace.yaml'
+          - 'backend/go.mod'
+          - 'backend/go.sum'
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/src/test/**'
+          - '**/src/androidTest/**'
+          - '**/*_test.go'
+
+security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'SECURITY.md'

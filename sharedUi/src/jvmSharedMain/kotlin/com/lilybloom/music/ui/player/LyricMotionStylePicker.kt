@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -43,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
@@ -68,6 +73,7 @@ import com.lilybloom.music.sharedui.resources.lyric_motion_glitch
 import com.lilybloom.music.sharedui.resources.lyric_motion_karaoke_sweep
 import com.lilybloom.music.sharedui.resources.lyric_motion_particles
 import com.lilybloom.music.sharedui.resources.lyric_motion_preview_text
+import com.lilybloom.music.sharedui.resources.lyric_motion_save
 import com.lilybloom.music.sharedui.resources.lyric_motion_rotate
 import com.lilybloom.music.sharedui.resources.lyric_motion_split_letters
 import com.lilybloom.music.sharedui.resources.lyric_motion_style
@@ -126,20 +132,24 @@ internal val LyricMotionStyle.labelRes: StringResource
 
 /** The motion style's disc, sized and lit like the translate disc beside it. */
 @Composable
-internal fun LyricMotionStyleButton(
+fun LyricMotionStyleButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     discSize: Dp = 34.dp,
     iconSize: Dp = 19.dp,
+    themeAware: Boolean = false,
+    showActiveState: Boolean = true,
+    surface: LyricMotionStylePickerSurface = LyricMotionStylePickerSurface.PortraitPlayer,
+    onOpenRequest: (() -> Unit)? = null,
 ) {
     val settings = PlayerSettings
     val selected by settings.lyricMotionStyle.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    var open by remember { mutableStateOf(false) }
-    val active = selected != LyricMotionStyle.KaraokeSweep
+    var open by rememberSaveable(surface.name) { mutableStateOf(false) }
+    val active = showActiveState && selected != LyricMotionStyle.KaraokeSweep
     val chrome = LocalPlayerChrome.current
     val discAlpha by animateFloatAsState(
-        targetValue = if (active) 0.34f else 0.18f,
+        targetValue = if (!showActiveState) 0f else if (active) 0.34f else 0.18f,
         label = "lyricMotionDisc",
     )
     val description = stringResource(Res.string.lyric_motion_style)
@@ -148,14 +158,17 @@ internal fun LyricMotionStyleButton(
             .size(discSize)
             .clip(CircleShape)
             .additiveChrome(chrome)
-            .background(Color.White.copy(alpha = discAlpha))
+            .background(
+                if (themeAware) MaterialTheme.colorScheme.onSurface.copy(alpha = discAlpha)
+                else Color.White.copy(alpha = discAlpha),
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) {
                 haptics.play(Haptic.Select)
-                open = true
+                if (onOpenRequest != null) onOpenRequest() else open = true
             }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -163,7 +176,9 @@ internal fun LyricMotionStyleButton(
         Icon(
             imageVector = Icons.Rounded.Animation,
             contentDescription = null,
-            tint = when {
+            tint = if (themeAware) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = if (!enabled) 0.42f else if (active) 1f else 0.78f)
+            } else when {
                 !enabled -> chromeWhite(0.42f)
                 active -> Color.White.copy(
                     alpha = if (chrome) CHROME_FULL_ALPHA else 1f,
@@ -173,8 +188,9 @@ internal fun LyricMotionStyleButton(
             modifier = Modifier.size(iconSize),
         )
     }
-    if (open) {
+    if (open && onOpenRequest == null) {
         LyricMotionStylePickerDialog(
+            surface = surface,
             selected = selected,
             onSelect = { settings.setLyricMotionStyle(it) },
             onDismiss = { open = false },
@@ -182,27 +198,148 @@ internal fun LyricMotionStyleButton(
     }
 }
 
+enum class LyricMotionStylePickerSurface {
+    PortraitPlayer,
+    GlassStage,
+    ListenTogether,
+    FloatingLyrics,
+}
+
+internal data class LyricMotionStylePickerPolicy(
+    val surface: LyricMotionStylePickerSurface,
+    val maxWidth: Dp = 560.dp,
+    val maxHeight: Dp = 694.dp,
+    val gridMaxHeight: Dp = 520.dp,
+) {
+    val sessionKey: String get() = "lyric-motion-picker-${surface.name}"
+
+    fun glassAlpha(light: Boolean): Float = if (light) 0.72f else 0.42f
+
+    companion object {
+        fun forSurface(surface: LyricMotionStylePickerSurface) =
+            LyricMotionStylePickerPolicy(surface)
+    }
+}
+
+internal data class LyricMotionStylePickerSession(
+    val surface: LyricMotionStylePickerSurface,
+    val selected: LyricMotionStyle,
+    val pending: LyricMotionStyle = selected,
+    val open: Boolean = true,
+) {
+    fun select(style: LyricMotionStyle) = copy(pending = style)
+    fun save(): Pair<LyricMotionStyle, LyricMotionStylePickerSession> =
+        pending to copy(selected = pending, open = false)
+    fun cancel() = copy(pending = selected, open = false)
+    fun reopen() = copy(pending = selected, open = true)
+}
+
+@Composable
+fun PortraitLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.PortraitPlayer, selected, onSelect, onDismiss,
+)
+
+@Composable
+fun GlassStageLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.GlassStage, selected, onSelect, onDismiss,
+)
+
+@Composable
+fun ListenTogetherLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.ListenTogether, selected, onSelect, onDismiss,
+)
+
+@Composable
+fun FloatingLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.FloatingLyrics, selected, onSelect, onDismiss,
+)
+
 /** The style grid: every style staging the same short line, live. */
 @Composable
 fun LyricMotionStylePickerDialog(
+    surface: LyricMotionStylePickerSurface,
     selected: LyricMotionStyle,
     onSelect: (LyricMotionStyle) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val policy = LyricMotionStylePickerPolicy.forSurface(surface)
     val haptics = rememberHaptics()
     val previewText = stringResource(Res.string.lyric_motion_preview_text)
     val clock = rememberPreviewClock()
     val previewLine = remember(previewText) { previewLine(previewText) }
     val codeLine = remember { codePreviewLine() }
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth(),
+    var session by rememberSaveable(
+        policy.sessionKey,
+        selected,
+        saver = listSaver(
+            save = { state ->
+                with(state.value) {
+                    listOf(surface.name, selected.name, pending.name, open.toString())
+                }
+            },
+            restore = {
+                mutableStateOf(
+                    LyricMotionStylePickerSession(
+                        surface = LyricMotionStylePickerSurface.valueOf(it[0]),
+                        selected = LyricMotionStyle.valueOf(it[1]),
+                        pending = LyricMotionStyle.valueOf(it[2]),
+                        open = it[3].toBoolean(),
+                    ),
+                )
+            },
+        ),
+    ) { mutableStateOf(LyricMotionStylePickerSession(surface, selected)) }
+    val pending = session.pending
+    val shape = RoundedCornerShape(28.dp)
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            shape = shape,
+            color = Color.Transparent,
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .widthIn(max = policy.maxWidth)
+                .fillMaxWidth()
+                .heightIn(max = policy.maxHeight)
+                .then(
+                    with(PlayerPlatform.host) {
+                        Modifier.liquidGlassSurface(
+                            shape = shape,
+                            fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                            glassAlpha = policy.glassAlpha(light),
+                        )
+                    },
+                ),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(Res.string.lyric_motion_style),
@@ -250,7 +387,7 @@ fun LyricMotionStylePickerDialog(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.heightIn(max = 520.dp),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = policy.gridMaxHeight),
                 ) {
                     items(LyricMotionStyle.entries) { style ->
                         MotionStyleCell(
@@ -261,10 +398,10 @@ fun LyricMotionStylePickerDialog(
                                 previewLine
                             },
                             clock = clock,
-                            selected = style == selected,
+                            selected = style == pending,
                             onSelect = {
                                 haptics.play(Haptic.Select)
-                                onSelect(style)
+                                session = session.select(style)
                             },
                         )
                     }
@@ -280,19 +417,25 @@ fun LyricMotionStylePickerDialog(
                                 MutableInteractionSource()
                             },
                             indication = null,
-                            onClick = onDismiss,
+                            onClick = {
+                                val (style, saved) = session.save()
+                                session = saved
+                                onSelect(style)
+                                onDismiss()
+                            },
                         )
                         .padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(Res.string.lyric_motion_done),
+                        text = stringResource(Res.string.lyric_motion_save),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.surface,
                     )
                 }
             }
+        }
         }
     }
 }
@@ -310,7 +453,7 @@ private fun MotionStyleCell(
     Column(
         modifier = Modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f))
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) {

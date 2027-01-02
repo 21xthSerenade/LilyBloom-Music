@@ -1,0 +1,161 @@
+package com.lilybloom.music.data
+
+import okhttp3.Dns
+import okhttp3.Interceptor
+import java.net.ConnectException
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NoRouteToHostException
+import java.util.concurrent.ConcurrentHashMap
+
+/** Whether YouTube is reached over IPv4 only, network by network. */
+object YouTubeAddressFamily {
+
+    /** Where the networks that need IPv4 are kept between launches. */
+    interface Store {
+        fun read(): String?
+        fun write(value: String)
+    }
+
+    /** The network currently in use, as an opaque key. */
+    @Volatile
+    var networkKey: () -> String = { UNKNOWN_NETWORK }
+
+    /** The key for a network not known yet: before the platform first says, or between two networks. */
+    const val UNKNOWN_NETWORK = "unknown"
+
+    @Volatile
+    private var store: Store? = null
+
+    /** Networks YouTube is pinned to IPv4 on, oldest first; a trial in progress is among them. */
+    private val ipv4Networks = LinkedHashSet<String>()
+
+    /** Networks a trial is running on, which [ipv4Networks] holds without having persisted. */
+    private val trials = HashSet<String>()
+
+    /** When IPv4 last failed to help on a network. */
+    private val noHelpAt = ConcurrentHashMap<String, Long>()
+
+    fun install(store: Store) {
+        this.store = store
+        val saved = runCatching { store.read() }.getOrNull().orEmpty()
+            .lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        synchronized(this) { ipv4Networks.addAll(saved) }
+    }
+
+    /** Whether YouTube goes over IPv4 only on the network in use. */
+    fun ipv4Only(): Boolean {
+        val key = networkKey()
+        return synchronized(this) { key in ipv4Networks }
+    }
+
+    fun isYouTubeHost(host: String): Boolean {
+        val h = host.lowercase()
+        return YOUTUBE_DOMAINS.any { h == it || h.endsWith(".$it") }
+    }
+
+    /** The system resolver, with YouTube's answers cut to their IPv4 addresses while [ipv4Only]. */
+    val dns = Dns { host -> addressesFor(host, Dns.SYSTEM.lookup(host)) }
+
+    internal fun addressesFor(host: String, all: List<InetAddress>): List<InetAddress> {
+        if (!isYouTubeHost(host) || !ipv4Only()) return all
+        return all.filter { it is Inet4Address }.ifEmpty { all }
+    }
+
+    /** Unpins a network whose IPv4 cannot connect at all. */
+    val connectGuard = Interceptor { chain ->
+        try {
+            chain.proceed(chain.request())
+        } catch (e: ConnectException) {
+            onConnectFailed(chain.request().url.host)
+            throw e
+        } catch (e: NoRouteToHostException) {
+            onConnectFailed(chain.request().url.host)
+            throw e
+        }
+    }
+
+    /** A googlevideo link was refused. */
+    fun beginTrial(): String? {
+        val key = networkKey()
+        val now = MonotonicClock.nowMs()
+        noHelpAt[key]?.let { if (now - it < TRIAL_COOLDOWN_MS) return null }
+        synchronized(this) {
+            if (key in ipv4Networks) return null
+            ipv4Networks += key
+            trials += key
+        }
+        Http.evictConnections()
+        TrackLog.w(TAG, "link refused; asking again with YouTube on IPv4 only for this network (${short(key)})")
+        return key
+    }
+
+    /** How the link minted during [beginTrial]'s trial on [key] fared. */
+    fun endTrial(key: String, played: Boolean) {
+        if (played) {
+            val saved = synchronized(this) {
+                if (!trials.remove(key)) return
+                confirmed()
+            }
+            persist(saved)
+            TrackLog.w(TAG, "IPv4 fixed the refusal; YouTube stays on IPv4 for this network (${short(key)})")
+        } else {
+            synchronized(this) {
+                if (!trials.remove(key)) return
+                ipv4Networks -= key
+            }
+            noHelpAt[key] = MonotonicClock.nowMs()
+            Http.evictConnections()
+            TrackLog.w(TAG, "refused over IPv4 too; not the address family on this network (${short(key)})")
+        }
+    }
+
+    private fun onConnectFailed(host: String) {
+        if (!isYouTubeHost(host)) return
+        val key = networkKey()
+        val saved = synchronized(this) {
+            if (key !in ipv4Networks) return
+            ipv4Networks -= key
+            trials -= key
+            confirmed()
+        }
+        persist(saved)
+        noHelpAt[key] = MonotonicClock.nowMs()
+        TrackLog.w(TAG, "IPv4 could not connect to $host; YouTube back on either family here (${short(key)})")
+    }
+
+    /** The pinned networks a trial has finished on; under the lock. */
+    private fun confirmed(): String = (ipv4Networks - trials - UNKNOWN_NETWORK).joinToString("\n")
+
+    private fun persist(joined: String) {
+        // Oldest first, so the cap forgets the networks least recently found.
+        val kept = joined.lines().filter(String::isNotEmpty).takeLast(MAX_REMEMBERED)
+        runCatching { store?.write(kept.joinToString("\n")) }
+    }
+
+    /** Enough of a key to tell networks apart in a log, and nothing of what it was made from. */
+    private fun short(key: String) = key.hashCode().toUInt().toString(16)
+
+    /** For tests: every network forgotten. */
+    internal fun reset() {
+        synchronized(this) {
+            ipv4Networks.clear()
+            trials.clear()
+        }
+        noHelpAt.clear()
+        networkKey = { UNKNOWN_NETWORK }
+        store = null
+    }
+
+    private const val TAG = "YouTubeIPv4"
+    private const val TRIAL_COOLDOWN_MS = 30 * 60 * 1000L
+    private const val MAX_REMEMBERED = 16
+
+    /** The player request's hosts and the media's: the two that must leave by the same family. */
+    private val YOUTUBE_DOMAINS = listOf(
+        "googlevideo.com",
+        "youtube.com",
+        "youtubei.googleapis.com",
+        "youtube-nocookie.com",
+    )
+}

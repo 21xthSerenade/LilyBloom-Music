@@ -3,6 +3,7 @@ package com.lilybloom.music
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricWord
 import com.lilybloom.music.ui.lyricvideo.LyricVideoBackground
+import com.lilybloom.music.ui.lyricvideo.LyricVideoCustomImageStyle
 import com.lilybloom.music.ui.lyricvideo.LyricVideoDuration
 import com.lilybloom.music.ui.lyricvideo.LyricVideoFrameRate
 import com.lilybloom.music.ui.lyricvideo.LyricVideoOptions
@@ -15,7 +16,10 @@ import com.lilybloom.music.ui.lyricvideo.LyricVideoFont
 import com.lilybloom.music.ui.lyricvideo.LyricVideoStyle
 import com.lilybloom.music.ui.lyricvideo.catalogId
 import com.lilybloom.music.ui.lyricvideo.lyricVideoFontForCatalogId
+import com.lilybloom.music.ui.lyricvideo.TimedWord
 import com.lilybloom.music.ui.lyricvideo.activeLineIndex
+import com.lilybloom.music.ui.lyricvideo.codeDisplayLineIndex
+import com.lilybloom.music.ui.lyricvideo.formatLyricVideoOffset
 import com.lilybloom.music.ui.lyricvideo.timedWords
 import com.lilybloom.music.ui.player.LyricsShareLine
 import org.junit.Assert.assertEquals
@@ -24,6 +28,13 @@ import org.junit.Test
 
 /** The lyric video studio's timing and sizing rules, without a canvas. */
 class LyricVideoOptionsTest {
+
+    @Test fun customImageDefaultsToBlurred() {
+        assertEquals(
+            LyricVideoCustomImageStyle.BLUR,
+            LyricVideoOptions().customImageStyle,
+        )
+    }
 
     @Test fun wordStampsAreUsedAsTheyAre() {
         val line = LyricsShareLine(
@@ -62,6 +73,38 @@ class LyricVideoOptionsTest {
         assertEquals(6_000L, words[1].endMs)
     }
 
+    @Test fun sungEndWinsOverContinuousBound() {
+        val line = LyricsShareLine(
+            text = "last line before the break",
+            subText = null,
+            startMs = 1_000L,
+            endMs = 14_000L,
+            timing = LyricLine(
+                timeMs = 1_000L,
+                text = "last line before the break",
+                sungUntilMs = 6_000L,
+            ),
+        )
+        val words = timedWords(line)
+        assertEquals(1_000L, words.first().startMs)
+        assertEquals(6_000L, words.last().endMs)
+    }
+
+    @Test fun codeScreenMovesToNextLineForInstrumental() {
+        val timed = listOf(
+            listOf(TimedWord("before", 1_000L, 6_000L)),
+            listOf(TimedWord("after", 14_000L, 18_000L)),
+        )
+        assertEquals(0, codeDisplayLineIndex(0, timed, 5_999f))
+        assertEquals(1, codeDisplayLineIndex(0, timed, 6_000f))
+        assertEquals(1, codeDisplayLineIndex(0, timed, 13_999f))
+        val shortGap = listOf(
+            listOf(TimedWord("before", 1_000L, 6_000L)),
+            listOf(TimedWord("after", 7_000L, 9_000L)),
+        )
+        assertEquals(0, codeDisplayLineIndex(0, shortGap, 6_500f))
+    }
+
     @Test fun unsyncedWordsCarryNoTime() {
         val line = LyricsShareLine(text = "no timing here", subText = null)
         assertTrue(timedWords(line).all { it.startMs == 0L && it.endMs == 0L })
@@ -80,8 +123,9 @@ class LyricVideoOptionsTest {
     }
 
     @Test fun stylesIncludeTheFullScreenCard() {
-        assertEquals(4, LyricVideoStyle.entries.size)
-        assertEquals(LyricVideoStyle.CARD, LyricVideoStyle.entries.last())
+        assertEquals(5, LyricVideoStyle.entries.size)
+        assertTrue(LyricVideoStyle.CARD in LyricVideoStyle.entries)
+        assertEquals(LyricVideoStyle.CODE_EDITOR, LyricVideoStyle.entries.last())
         LyricVideoRatio.entries.forEach { ratio ->
             LyricVideoQuality.entries.forEach { quality ->
                 val options = LyricVideoOptions(
@@ -197,9 +241,25 @@ class LyricVideoOptionsTest {
         // at all, which is what keeps an empty selection silent.
         val later = passage().drop(1)
         val timeline = lyricVideoTimeline(later, targetDurationMs = null)
-        assertEquals(4_000L, timeline?.segments?.first()?.first)
-        assertEquals(12_000L, timeline?.segments?.last()?.second)
+        assertEquals(3_850L, timeline?.segments?.first()?.first)
+        assertEquals(12_300L, timeline?.segments?.last()?.second)
+        assertEquals(8_450L, timeline?.durationMs)
         assertEquals(null, lyricVideoTimeline(emptyList(), targetDurationMs = null))
+    }
+
+    @Test fun videoOffsetIsItsOwnAndDelayedLyricsStillFinish() {
+        assertEquals(0, LyricVideoOptions().lyricsOffsetMs)
+        assertEquals("+1.2 s", formatLyricVideoOffset(1_200))
+        assertEquals("-0.3 s", formatLyricVideoOffset(-300))
+        val delayed = lyricVideoTimeline(
+            passage(), targetDurationMs = null, lyricsOffsetMs = -2_000,
+        )
+        assertEquals(14_300L, delayed?.durationMs)
+        assertEquals(14_300L, delayed?.segments?.last()?.second)
+        val advanced = lyricVideoTimeline(
+            passage(), targetDurationMs = null, lyricsOffsetMs = 2_000,
+        )
+        assertEquals(12_300L, advanced?.durationMs)
     }
 
     @Test fun songDurationParsesStatedLengths() {

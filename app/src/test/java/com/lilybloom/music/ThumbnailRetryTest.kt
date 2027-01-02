@@ -39,9 +39,10 @@ class ThumbnailRetryTest {
         }
         assertTrue(waits.all { it != null })
         val values = waits.filterNotNull()
-        assertTrue(values[0] in 700L..1_050L)
-        assertTrue(values[1] in 1_800L..2_150L)
-        assertTrue(values[2] in 4_000L..4_350L)
+        assertTrue(values[0] in 250L..450L)
+        assertTrue(values[1] in 600L..800L)
+        assertTrue(values[2] in 1_200L..1_400L)
+        assertTrue(values[3] in 2_500L..2_700L)
     }
 
     @Test
@@ -51,9 +52,32 @@ class ThumbnailRetryTest {
     }
 
     @Test
-    fun `retries stop after the bound`() {
+    fun `bounded retries stop after the bound`() {
         assertNull(thumbnailRetryDelayMs(MAX_RETRIES, IOException(), url))
         assertNull(thumbnailRetryDelayMs(MAX_RETRIES + 5, http(503), url))
+    }
+
+    @Test
+    fun `visible artwork keeps a five second retry chance`() {
+        val wait = thumbnailRetryDelayMs(
+            attempt = 20,
+            throwable = IOException(),
+            url = url,
+            persistent = true,
+        )
+        assertTrue(wait != null && wait in 5_000L..5_200L)
+    }
+
+    @Test
+    fun `visible artwork still stops on permanent errors`() {
+        assertNull(
+            thumbnailRetryDelayMs(
+                attempt = 20,
+                throwable = http(404),
+                url = url,
+                persistent = true,
+            ),
+        )
     }
 
     @Test

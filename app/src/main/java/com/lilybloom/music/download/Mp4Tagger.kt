@@ -157,9 +157,8 @@ object Mp4Tagger {
     private fun box(type: String, payload: ByteArray): ByteArray {
         val out = ByteArray(8 + payload.size)
         writeU32(out, 0, (8 + payload.size).toLong())
-        // ISO-8859-1, not ASCII: the iTunes item names below carry the 0xA9
-        // "copyright" byte, which plain ASCII can't encode and would replace
-        // with '?' — corrupting the very atom type a player looks up by.
+        // ISO-8859-1, not ASCII: the iTunes item names below carry the 0xA9 "copyright"
+        // byte.
         type.toByteArray(Charsets.ISO_8859_1).copyInto(out, 4)
         payload.copyInto(out, 8)
         return out

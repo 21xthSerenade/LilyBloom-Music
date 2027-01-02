@@ -40,4 +40,16 @@
     <string name="volume">音量</string>
     <string name="watch_speaker">ウォッチのスピーカーまたはヘッドホン</string>
     <string name="wired_headphones">有線ヘッドホン</string>
+    <string name="party_chip">%1$s · %2$d</string>
+    <string name="party_none">パーティーに参加していません</string>
+    <string name="party_members">%1$d人が再生中</string>
+    <string name="party_members_of">%2$d人中%1$d人が再生中</string>
+    <string name="party_host">ホスト</string>
+    <string name="party_cohost">共同ホスト</string>
+    <string name="party_host_only">ホストが操作</string>
+    <string name="party_vote_skip">スキップ投票</string>
+    <string name="party_vote_skip_count">スキップ投票 · %1$d</string>
+    <string name="party_leave">パーティーを退出</string>
+    <string name="party_leave_confirm">もう一度タップで退出</string>
+    <string name="party_react">リアクション</string>
 </resources>

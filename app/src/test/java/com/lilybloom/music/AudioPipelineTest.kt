@@ -145,10 +145,10 @@ class AudioPipelineTest {
     }
 
     @Test
-    fun `AC-4 carries the Dolby Atmos tag like E-AC-3`() {
+    fun `only E-AC-3 JOC carries the Dolby Atmos tag`() {
         assertTrue(NerdStats.isDolbyAtmosMime("audio/eac3-joc"))
-        assertTrue(NerdStats.isDolbyAtmosMime("audio/eac3"))
-        assertTrue(NerdStats.isDolbyAtmosMime("audio/ac4"))
+        assertFalse(NerdStats.isDolbyAtmosMime("audio/eac3"))
+        assertFalse(NerdStats.isDolbyAtmosMime("audio/ac4"))
         assertFalse(NerdStats.isDolbyAtmosMime("audio/flac"))
         assertFalse(NerdStats.isDolbyAtmosMime(null))
     }

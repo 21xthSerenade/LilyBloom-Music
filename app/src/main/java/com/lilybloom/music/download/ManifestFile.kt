@@ -91,12 +91,7 @@ internal object ManifestFile {
         return init to media
     }
 
-    /**
-     * FLAC-in-MP4 to native FLAC. The frames go to a temporary file first
-     * because STREAMINFO, which comes before them, carries a total that is
-     * only known once the last fragment is in — and a hi-res track is too
-     * large to hold in memory while waiting for it.
-     */
+    /** FLAC-in-MP4 to native FLAC. */
     private fun writeFlac(cacheDir: File, init: ByteArray, media: Sequence<ByteArray>, sink: OutputStream) {
         val trak = find(init, "moov", "trak") ?: error("Not an MP4 initialisation segment")
         val trackId = readU32(init, (child(init, trak, "tkhd") ?: error("No track header")).let {

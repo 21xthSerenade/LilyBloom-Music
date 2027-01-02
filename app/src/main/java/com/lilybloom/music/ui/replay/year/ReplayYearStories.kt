@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -48,7 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,7 +72,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
@@ -79,8 +79,10 @@ import com.lilybloom.music.ui.player.MeshGradientBackground
 import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.ui.replay.BACK_ZONE
 import com.lilybloom.music.ui.replay.Segment
-import com.lilybloom.music.ui.replay.StoryFrame
+import com.lilybloom.music.ui.replay.StoryDecor
 import com.lilybloom.music.ui.replay.rotated
+import com.lilybloom.music.ui.replay.storyAccent
+import com.lilybloom.music.ui.replay.storyFloat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -111,7 +113,7 @@ fun ReplayYearStories(
     var progress by remember { mutableFloatStateOf(0f) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val onScreen by lifecycle.currentStateFlow.collectAsState()
+    val onScreen by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val hidden = !onScreen.isAtLeast(Lifecycle.State.STARTED)
 
     // ── The soundtrack ──
@@ -135,19 +137,19 @@ fun ReplayYearStories(
         withTimeoutOrNull(BUILD_MAX_MS) {
             while (first != null && first.videoId !in starts) delay(50)
         }
-        clipOf(player, first, starts, slides.first())?.let(player::prime)
+        if (!hidden) clipOf(player, first, starts, slides.first())?.let(player::prime)
         delay((BUILD_MIN_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
         ready = true
     }
 
     val slide = slides[index.coerceIn(0, slides.lastIndex)]
 
-    LaunchedEffect(index, ready) {
-        if (!ready) return@LaunchedEffect
+    LaunchedEffect(index, ready, hidden) {
+        if (!ready || hidden) return@LaunchedEffect
         player.play(clipOf(player, year.clips[slide], starts, slide))
         slides.getOrNull(index + 1)?.let { next ->
             delay(PRIME_AFTER_MS)
-            player.prime(clipOf(player, year.clips[next], starts, next))
+            if (!hidden) player.prime(clipOf(player, year.clips[next], starts, next))
         }
     }
     LaunchedEffect(held, paused, hidden) { player.hold(held || paused || hidden) }
@@ -191,17 +193,13 @@ fun ReplayYearStories(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
+            .background(Color(0xFF17171A)),
     ) {
-        StoryFrame {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF17171A))
-                    .pointerInput(Unit) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF17171A))
+                .pointerInput(Unit) {
                         detectTapGestures(
                             onPress = {
                                 held = true
@@ -226,7 +224,7 @@ fun ReplayYearStories(
                         )
                     },
             ) {
-                YearBackdrop(slide, palette)
+                YearBackdrop(slide, palette, reduceMotion)
 
                 if (!ready) {
                     Building()
@@ -264,10 +262,13 @@ fun ReplayYearStories(
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
                             .padding(end = 20.dp, bottom = 18.dp)
                             .size(44.dp)
                             .clip(CircleShape)
+                            .storyFloat(slide.ordinal + 101, reduceMotion, amount = 3.dp, periodMillis = 3_800)
                             .background(Color.White.copy(alpha = 0.18f))
+                            .border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape)
                             .clickable { onShare(slide) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -279,7 +280,6 @@ fun ReplayYearStories(
                         )
                     }
                 }
-            }
         }
     }
 }
@@ -352,7 +352,12 @@ private fun YearChrome(
     still: Boolean = false,
 ) {
     val controls = if (still) Modifier.alpha(0f) else Modifier
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp).then(controls),
             horizontalArrangement = Arrangement.End,
@@ -362,14 +367,14 @@ private fun YearChrome(
                 imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                 contentDescription = stringResource(if (muted) R.string.replay_year_unmute else R.string.replay_year_mute),
                 tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onMute).padding(4.dp),
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape).clickable(onClick = onMute).padding(6.dp),
             )
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.close_replay),
                 tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onClose).padding(4.dp),
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape).clickable(onClick = onClose).padding(6.dp),
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -410,8 +415,18 @@ private fun YearChrome(
 
 /** The same backdrop as the ordinary Replay story, card for card. */
 @Composable
-private fun YearBackdrop(slide: YearSlide, palette: com.lilybloom.music.ui.player.MeshPalette) {
-    MeshGradientBackground(palette = palette, trackKey = slide.name, animated = false)
+private fun YearBackdrop(
+    slide: YearSlide,
+    palette: com.lilybloom.music.ui.player.MeshPalette,
+    reduceMotion: Boolean,
+) {
+    MeshGradientBackground(
+        palette = palette,
+        trackKey = slide.name,
+        animated = !reduceMotion,
+        continuous = !reduceMotion,
+    )
+    StoryDecor(index = slide.ordinal, accent = storyAccent(palette), reduceMotion = reduceMotion)
     Box(
         Modifier
             .fillMaxSize()
@@ -438,7 +453,7 @@ internal fun YearCardStill(year: ReplayYear, slide: YearSlide, modifier: Modifie
     val palette = paletteFor(year, slide)
     val clock = remember { SlideClock({ PAGE_MS }, reduceMotion = false) }
     Box(modifier.background(Color(0xFF17171A))) {
-        YearBackdrop(slide, palette)
+        YearBackdrop(slide, palette, reduceMotion = false)
         androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
             YearSlideContent(slide, year, palette)
         }

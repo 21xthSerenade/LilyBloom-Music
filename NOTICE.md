@@ -46,3 +46,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Liquid glass lens optics (SDF refraction, dispersion, specular, adaptive
+tint, material variants, liquid merge and press) are ported from
+Liquid-Glass-Android by QWEA0 (pandadog):
+https://github.com/QWEA0/Liquid-Glass-Android
+
+Copyright (c) 2025-2026 pandadog. Used under the MIT License; the MIT terms
+above apply to that work as well.

@@ -123,9 +123,9 @@ class BucketMathTest {
     fun mergeKey_foldsTheSameLocalFileFromTwoPhones_butNotStreamedTracks() {
         val phoneFile = TrackEntry(id = "content://media/external/audio/media/12", title = "Song", artist = "Band")
         val tabletFile = TrackEntry(id = "content://media/external/audio/media/98", title = "song", artist = "band")
-        val streamed = TrackEntry(id = "dQw4w9WgXcQ", title = "Song", artist = "Band")
+        val streamed = TrackEntry(id = "videoId1234", title = "Song", artist = "Band")
 
         assertEquals(ListeningStats.mergeKey(phoneFile), ListeningStats.mergeKey(tabletFile))
-        assertEquals("dQw4w9WgXcQ", ListeningStats.mergeKey(streamed))
+        assertEquals("videoId1234", ListeningStats.mergeKey(streamed))
     }
 }

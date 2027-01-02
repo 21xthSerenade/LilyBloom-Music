@@ -7,10 +7,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import com.google.android.gms.cast.MediaInfo
-import com.google.android.gms.cast.MediaLoadRequestData
-import com.google.android.gms.cast.MediaMetadata
-import com.google.android.gms.cast.MediaQueueData
 import com.google.android.gms.cast.MediaQueueItem
 import com.google.android.gms.cast.MediaSeekOptions
 import com.google.android.gms.cast.MediaStatus
@@ -18,15 +14,12 @@ import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.api.PendingResult
 import com.google.android.gms.common.api.Result
-import com.google.android.gms.common.images.WebImage
 import com.lilybloom.music.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
@@ -47,10 +40,10 @@ interface CastSink {
 
 /** What plays on the receiver while a Cast session is up. */
 class CastPlayback(
-    private val scope: CoroutineScope,
-    private val localPlayer: () -> ExoPlayer?,
-    private val resolve: suspend (MediaItem) -> CastStream?,
-    private val say: (Int) -> Unit,
+    internal val scope: CoroutineScope,
+    internal val localPlayer: () -> ExoPlayer?,
+    internal val resolve: suspend (MediaItem) -> CastStream?,
+    internal val say: (Int) -> Unit,
 ) : RemoteSpeaker {
     override var sink: CastSink? = null
 
@@ -68,30 +61,30 @@ class CastPlayback(
     var resumeHereOnEnd = false
 
     private var session: CastSession? = null
-    private var client: RemoteMediaClient? = null
+    internal var client: RemoteMediaClient? = null
 
     /** The listener wants sound; what [playWhenReady] reports. */
-    private var wantsPlay = false
+    internal var wantsPlay = false
 
     /** A track is on its way to the receiver and nothing has come back yet. */
-    private var loading = false
+    internal var loading = false
 
     /** The receiver ran out of queue. */
-    private var finished = false
+    internal var finished = false
 
     /** Where a load or a seek asked the receiver to be, until it says where it is. */
-    private var requestedPositionMs = 0L
-    private var requestedAt = 0L
+    internal var requestedPositionMs = 0L
+    internal var requestedAt = 0L
 
-    private var loadGeneration = 0
+    internal var loadGeneration = 0
     /** Queue-only loads must not let an old receiver frame seek the phone back. */
-    private var queueRestoreExpectedMediaId: String? = null
-    private var queueRestoreLoadAccepted = false
-    private var loadJob: Job? = null
-    private var reconcileJob: Job? = null
-    private var reconcileAgain = false
+    internal var queueRestoreExpectedMediaId: String? = null
+    internal var queueRestoreLoadAccepted = false
+    internal var loadJob: Job? = null
+    internal var reconcileJob: Job? = null
+    internal var reconcileAgain = false
 
-    private var lastItemId = MediaQueueItem.INVALID_ITEM_ID
+    internal var lastItemId = MediaQueueItem.INVALID_ITEM_ID
 
     /** What the receiver was doing when its session started to end. */
     private var endPositionMs = 0L
@@ -308,7 +301,7 @@ class CastPlayback(
         play()
     }
 
-    private fun onStatus() {
+    internal fun onStatus() {
         val remote = client ?: return
         val status = remote.mediaStatus ?: return
         val state = status.playerState
@@ -378,159 +371,13 @@ class CastPlayback(
     }
 
     /** Puts [item] on the receiver, replacing its queue. */
-    private fun load(item: MediaItem?, positionMs: Long, play: Boolean) {
-        val remote = client ?: return
-        loadJob?.cancel()
-        val generation = ++loadGeneration
-        wantsPlay = play
-        loading = true
-        finished = false
-        requestedPositionMs = positionMs
-        requestedAt = SystemClock.elapsedRealtime()
-        sink?.onRemotePlaybackChanged()
+    private fun load(item: MediaItem?, positionMs: Long, play: Boolean) = loadImpl(item, positionMs, play)
 
-        loadJob = scope.launch {
-            try {
-                loadNow(item, positionMs, play, generation, remote)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                Log.e(TAG, "load threw", t)
-                loading = false
-                wantsPlay = false
-                say(R.string.cast_connect_failed)
-                sink?.onRemotePlaybackChanged()
-            }
-        }
-    }
+    private fun scheduleReconcile() = scheduleReconcileImpl()
 
-    private suspend fun loadNow(item: MediaItem?, positionMs: Long, play: Boolean, generation: Int, remote: RemoteMediaClient) {
-        run {
-            val queueItem = item?.let { buildQueueItem(it, play) }
-            if (generation != loadGeneration || !active) return@run
-            if (queueItem == null) {
-                loading = false
-                wantsPlay = false
-                if (item != null) say(R.string.cast_track_unsupported)
-                sink?.onRemotePlaybackChanged()
-                return@run
-            }
-            val repeat = receiverRepeat(localPlayer()?.repeatMode ?: Player.REPEAT_MODE_OFF)
-            val request = MediaLoadRequestData.Builder()
-                .setQueueData(
-                    MediaQueueData.Builder()
-                        .setItems(listOf(queueItem))
-                        .setStartIndex(0)
-                        .setRepeatMode(repeat)
-                        .setStartTime(positionMs)
-                        .build(),
-                )
-                .setAutoplay(play)
-                .setCurrentTime(positionMs)
-                .build()
-            val result = remote.load(request).awaitResult()
-            if (generation != loadGeneration || !active) return@run
-            if (!result.status.isSuccess) {
-                Log.w(TAG, "load failed: ${result.status.statusCode}")
-                loading = false
-                wantsPlay = false
-                say(R.string.cast_track_unsupported)
-                sink?.onRemotePlaybackChanged()
-                return@run
-            }
-            lastItemId = remote.mediaStatus?.currentItemId ?: lastItemId
-            if (queueRestoreExpectedMediaId == item?.mediaId) queueRestoreLoadAccepted = true
-            loading = false
-            sink?.onRemotePlaybackChanged()
-            if (queueRestoreExpectedMediaId != null) onStatus()
-            scheduleReconcile()
-        }
-    }
+    internal fun MediaQueueItem.mediaId(): String? = media?.customData?.optString(KEY_MEDIA_ID)?.ifEmpty { null }
 
-    private fun scheduleReconcile() {
-        if (!active) return
-        if (queueRestoreExpectedMediaId != null) return
-        if (reconcileJob?.isActive == true) {
-            reconcileAgain = true
-            return
-        }
-        reconcileJob = scope.launch {
-            do {
-                reconcileAgain = false
-                delay(RECONCILE_DELAY_MS)
-                if (active && !loading) {
-                    try {
-                        reconcileOnce()
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "reconcile threw", t)
-                    }
-                }
-            } while (reconcileAgain && active)
-        }
-    }
-
-    /** Makes what the receiver has queued after the playing track match what the phone's queue. */
-    private suspend fun reconcileOnce() {
-        val remote = client ?: return
-        val player = localPlayer() ?: return
-        val status = remote.mediaStatus ?: return
-        val queue = status.queueItems
-        val here = queue.indexOfFirst { it.itemId == status.currentItemId }
-        if (here < 0) return
-        val remoteAhead = queue.drop(here + 1)
-
-        val current = player.currentMediaItemIndex
-        if (current == C.INDEX_UNSET) return
-        val wanted = ((current + 1)..minOf(current + AHEAD, player.mediaItemCount - 1))
-            .map { player.getMediaItemAt(it) }
-
-        var kept = 0
-        while (kept < remoteAhead.size && kept < wanted.size && remoteAhead[kept].mediaId() == wanted[kept].mediaId) {
-            kept++
-        }
-        if (kept == remoteAhead.size && kept == wanted.size) return
-
-        if (kept < remoteAhead.size) {
-            remote.queueRemoveItems(remoteAhead.drop(kept).map { it.itemId }.toIntArray(), null).awaitResult()
-        }
-        for (next in wanted.drop(kept)) {
-            val queueItem = buildQueueItem(next, autoplay = true) ?: break
-            if (!active) return
-            remote.queueInsertItems(arrayOf(queueItem), MediaQueueItem.INVALID_ITEM_ID, null).awaitResult()
-        }
-    }
-
-    private suspend fun buildQueueItem(item: MediaItem, autoplay: Boolean): MediaQueueItem? {
-        val stream = try {
-            resolve(item)
-        } catch (e: Exception) {
-            Log.w(TAG, "could not resolve ${item.mediaId} for casting", e)
-            null
-        } ?: return null
-
-        val metadata = item.mediaMetadata
-        val music = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
-            metadata.title?.let { putString(MediaMetadata.KEY_TITLE, it.toString()) }
-            metadata.artist?.let { putString(MediaMetadata.KEY_ARTIST, it.toString()) }
-            metadata.albumTitle?.let { putString(MediaMetadata.KEY_ALBUM_TITLE, it.toString()) }
-            metadata.artworkUri?.takeIf { it.scheme == "http" || it.scheme == "https" }
-                ?.let { addImage(WebImage(it)) }
-        }
-        val info = MediaInfo.Builder(stream.url)
-            .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
-            .setContentType(stream.mimeType)
-            .setMetadata(music)
-            .setCustomData(JSONObject().put(KEY_MEDIA_ID, item.mediaId))
-            .apply { metadata.durationMs?.takeIf { it > 0 }?.let(::setStreamDuration) }
-            .build()
-        return MediaQueueItem.Builder(info).setAutoplay(autoplay).build()
-    }
-
-    private fun MediaQueueItem.mediaId(): String? = media?.customData?.optString(KEY_MEDIA_ID)?.ifEmpty { null }
-
-    private fun remoteMediaId(): String? {
+    internal fun remoteMediaId(): String? {
         val status = client?.mediaStatus ?: return null
         return status.getQueueItemById(status.currentItemId)?.mediaId()
     }
@@ -544,7 +391,7 @@ class CastPlayback(
             .minByOrNull { kotlin.math.abs(it - at) }
     }
 
-    private fun receiverRepeat(repeatMode: Int): Int =
+    internal fun receiverRepeat(repeatMode: Int): Int =
         if (repeatMode == Player.REPEAT_MODE_ONE) {
             MediaStatus.REPEAT_MODE_REPEAT_SINGLE
         } else {
@@ -552,19 +399,19 @@ class CastPlayback(
         }
 
     /** Not named `await`: [PendingResult] has a blocking member of that name. */
-    private suspend fun <R : Result> PendingResult<R>.awaitResult(): R =
+    internal suspend fun <R : Result> PendingResult<R>.awaitResult(): R =
         suspendCancellableCoroutine { continuation ->
             setResultCallback { continuation.resume(it) }
             continuation.invokeOnCancellation { cancel() }
         }
 
     companion object {
-        private const val TAG = "LilyBloomCast"
-        private const val KEY_MEDIA_ID = "mediaId"
+        internal const val TAG = "LilyBloomCast"
+        internal const val KEY_MEDIA_ID = "mediaId"
 
         /** Tracks kept queued on the receiver after the playing one. */
-        private const val AHEAD = 3
-        private const val RECONCILE_DELAY_MS = 300L
+        internal const val AHEAD = 3
+        internal const val RECONCILE_DELAY_MS = 300L
         private const val SEEK_GRACE_MS = 1_500L
 
         /** What a stream is, for a receiver that is told rather than left to guess. googlevideo. */

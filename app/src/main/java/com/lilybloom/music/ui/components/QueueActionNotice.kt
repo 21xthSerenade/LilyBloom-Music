@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.components
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -53,8 +54,8 @@ fun QueueActionNoticeHost(
             if (reduceAnimation) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (fadeIn() + slideInVertically { height -> height / 2 }) togetherWith
-                    (fadeOut() + slideOutVertically { height -> height / 2 })
+                (fadeIn() + slideInVertically(LilyMotion.sheet()) { height -> height / 2 }) togetherWith
+                    (fadeOut() + slideOutVertically(LilyMotion.smooth()) { height -> height / 2 })
             }
         },
         contentKey = { it?.id },

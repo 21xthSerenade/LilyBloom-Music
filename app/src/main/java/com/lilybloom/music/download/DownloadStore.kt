@@ -10,6 +10,8 @@ import android.os.StatFs
 import android.provider.MediaStore
 import com.lilybloom.music.data.DebugLog as Log
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.settings.DownloadLocation
+import android.provider.DocumentsContract
 import androidx.annotation.RequiresApi
 import com.lilybloom.music.data.model.Song
 import java.io.File
@@ -75,7 +77,12 @@ object DownloadStore {
     }
 
     /** Free space on the volume downloads are currently being written to. */
-    fun availableBytes(context: Context): Long = StatFs(freeSpacePath(context)).availableBytes
+    fun availableBytes(context: Context): Long =
+        if (AppSettings.downloadLocation.value == DownloadLocation.CUSTOM_FOLDER) {
+            DownloadStoreSaf.availableBytes(context)
+        } else {
+            StatFs(freeSpacePath(context)).availableBytes
+        }
 
     /** Fail a transfer that cannot finish, before it writes the bytes it would have to throw. */
     fun requireTransferSpace(context: Context, remainingBytes: Long?) {
@@ -142,24 +149,29 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
     }
 
     /** The uri of a file already saved under this name, or null. */
-    fun existing(context: Context, name: String): Uri? =
-        if (!AppSettings.exportDownloads.value) {
+    fun existing(context: Context, name: String): Uri? = when (AppSettings.downloadLocation.value) {
+        DownloadLocation.PRIVATE ->
             privateFile(context, name).takeIf { it.exists() }?.let(Uri::fromFile)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        DownloadLocation.CUSTOM_FOLDER -> DownloadStoreSaf.existing(context, name)
+        DownloadLocation.MUSIC -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             mediaStoreEntry(context, name)
         } else {
             legacyFile(name).takeIf { it.exists() }?.let(Uri::fromFile)
         }
+    }
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun mediaStoreEntry(context: Context, name: String): Uri? = runCatching {
+        // Exactly this folder on internal storage.
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-            arrayOf(name, "%$FOLDER%"),
-            null,
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? COLLATE NOCASE AND " +
+                "(${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?) AND " +
+                "${MediaStore.MediaColumns.VOLUME_NAME} = ?",
+            arrayOf(name, "$relativePath/", relativePath, MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            "${MediaStore.MediaColumns._ID} ASC",
         )?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.buildUpon()
@@ -182,6 +194,8 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
                     file.parentFile?.deleteRecursively() == true
                 } else file.delete()
             } == true
+        } else if (DocumentsContract.isDocumentUri(context, uri)) {
+            DocumentsContract.deleteDocument(context.contentResolver, uri)
         } else {
             context.contentResolver.delete(uri, null, null) > 0
         }
@@ -196,6 +210,9 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         private val part: File?,
         /** Set on the legacy path only: what [part] is renamed to. */
         private val target: File?,
+        private val safPartUri: Uri? = null,
+        private val safParentUri: Uri? = null,
+        private val safMimeType: String? = null,
     ) {
         internal var releaseReservation: (() -> Unit)? = null
         private var reservationReleased = false
@@ -207,11 +224,11 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
             releaseReservation = null
         }
         /** The bytes being built, whether this is a MediaStore row or a legacy `.part` file. */
-        val tagUri: Uri get() = part?.let(Uri::fromFile) ?: uri
+        val tagUri: Uri get() = safPartUri ?: part?.let(Uri::fromFile) ?: uri
 
         fun openStream(): OutputStream =
             part?.outputStream()
-                ?: context.contentResolver.openOutputStream(uri)
+                ?: context.contentResolver.openOutputStream(safPartUri ?: uri, "wt")
                 ?: error("Could not open $name for writing")
 
         /** @return the uri the finished file can be reached at. */
@@ -224,6 +241,9 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         }
 
         private fun commitNow(): Uri {
+            if (safPartUri != null && safParentUri != null && safMimeType != null) {
+                return DownloadStoreSaf.commit(context, safParentUri, safPartUri, name, safMimeType)
+            }
             if (part != null && target != null) {
                 if (!part.renameTo(target)) error("Could not finish writing $name")
                 MediaScannerConnection.scanFile(
@@ -245,8 +265,11 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
 
         fun abort() {
             try {
+                safPartUri?.let { DownloadStoreSaf.abort(context, it) }
                 part?.delete()
-                if (part == null) runCatching { context.contentResolver.delete(uri, null, null) }
+                if (part == null && safPartUri == null) {
+                    runCatching { context.contentResolver.delete(uri, null, null) }
+                }
             } finally {
                 releaseOnce()
             }
@@ -255,8 +278,11 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
 
     /** Reserve [name] and return somewhere to write it. */
     fun begin(context: Context, name: String, mimeType: String): Pending {
-        requireFreeSpace(StatFs(freeSpacePath(context)).availableBytes, MIN_FREE_BYTES)
-        if (!AppSettings.exportDownloads.value) {
+        requireFreeSpace(availableBytes(context), MIN_FREE_BYTES)
+        if (AppSettings.downloadLocation.value == DownloadLocation.CUSTOM_FOLDER) {
+            return DownloadStoreSaf.begin(context, name, mimeType)
+        }
+        if (AppSettings.downloadLocation.value == DownloadLocation.PRIVATE) {
             val target = privateFile(context, name)
             val folder = target.parentFile ?: error("No download folder")
             if (!folder.exists() && !folder.mkdirs()) error("Could not create ${folder.path}")
@@ -334,7 +360,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
     }
 
     private fun freeSpacePath(context: Context): String =
-        if (AppSettings.exportDownloads.value) {
+        if (AppSettings.downloadLocation.value == DownloadLocation.MUSIC) {
             @Suppress("DEPRECATION")
             Environment.getExternalStorageDirectory().path
         } else {

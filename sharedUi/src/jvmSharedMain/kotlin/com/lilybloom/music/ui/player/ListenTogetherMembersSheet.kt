@@ -97,7 +97,7 @@ private fun MemberDrawerRow(member: PartyMember, isYou: Boolean) {
                 )
             } else {
                 Text(
-                    text = member.displayName.take(1).uppercase(),
+                    text = member.displayName.take(1).uppercase(java.util.Locale.getDefault()),
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White.copy(alpha = 0.85f),
                 )

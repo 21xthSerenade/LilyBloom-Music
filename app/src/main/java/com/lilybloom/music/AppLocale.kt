@@ -19,7 +19,15 @@ object AppLocale {
     }
 
     fun wrap(base: Context): Context {
-        val tag = storedTag(base) ?: return base
+        val stored = storedTag(base) ?: return base
+        val tag = if (stored == com.lilybloom.music.data.LocaleTags.FOLLOW_SYSTEM) {
+            val locales = base.resources.configuration.locales
+            com.lilybloom.music.data.LocaleTags.resolveSystemTag(
+                (0 until locales.size()).map { locales.get(it).toLanguageTag() },
+            )
+        } else {
+            com.lilybloom.music.data.LocaleTags.supportedAppTag(stored) ?: "en"
+        }
         val locale = Locale.forLanguageTag(tag)
         Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration)

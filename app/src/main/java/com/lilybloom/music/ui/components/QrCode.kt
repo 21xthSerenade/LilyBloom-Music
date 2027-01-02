@@ -100,17 +100,13 @@ private fun renderQr(
     val side = sidePx.toFloat()
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(side, side)) {
         val cell = side / modules
-        val dot = cell * 0.86f
-        val radius = CornerRadius(dot * 0.3f, dot * 0.3f)
-        val inset = (cell - dot) / 2f
         for (y in 0 until modules) {
             for (x in 0 until modules) {
                 if (!matrix.get(x, y)) continue
-                drawRoundRect(
+                drawRect(
                     color = foreground,
-                    topLeft = Offset(x * cell + inset, y * cell + inset),
-                    size = Size(dot, dot),
-                    cornerRadius = radius,
+                    topLeft = Offset(x * cell, y * cell),
+                    size = Size(cell + 0.5f, cell + 0.5f),
                 )
             }
         }

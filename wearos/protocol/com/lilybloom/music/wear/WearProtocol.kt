@@ -14,6 +14,9 @@ object WearProtocol {
     const val PATH_COMMAND = "/lilybloom/command"
     const val PATH_OUTPUTS = "/lilybloom/outputs"
 
+    /** Listen Together room + the sung lyric line; small strings only, no assets. */
+    const val PATH_PARTY = "/lilybloom/party"
+
     /** Phone → watch messages driving the watch as the speaker. */
     const val PATH_SPEAKER = "/lilybloom/speaker"
 
@@ -84,6 +87,15 @@ object WearProtocol {
 
     /** Make the watch the speaker. */
     const val CMD_SPEAKER_WATCH = "speaker_watch"
+
+    /** Leave the Listen Together room. */
+    const val CMD_PARTY_LEAVE = "party_leave"
+
+    /** Vote to skip the party's current track. */
+    const val CMD_PARTY_VOTE_SKIP = "party_vote_skip"
+
+    /** Payload: one preset reaction emoji, sent as a short chat message. */
+    const val CMD_PARTY_REACT = "party_react"
 
     /** Watch → phone, payload a DataMap: the watch speaker's player state ([KEY_STATE] and. */
     const val CMD_SPEAKER_STATUS = "speaker_status"
@@ -159,6 +171,25 @@ object WearProtocol {
 
     /** Status: Player.STATE_*. */
     const val KEY_STATE = "state"
+
+    // ---- PATH_PARTY keys ----
+
+    /** Room code; absent or blank when the phone is in no party. */
+    const val KEY_PARTY_CODE = "party_code"
+    const val KEY_PARTY_MEMBERS = "party_members"
+
+    /** Zero means the room has no member limit. */
+    const val KEY_PARTY_MAX_MEMBERS = "party_max_members"
+    const val KEY_PARTY_IS_HOST = "party_is_host"
+    const val KEY_PARTY_IS_COHOST = "party_is_cohost"
+
+    /** Only the host and co-host may drive the music. */
+    const val KEY_PARTY_HOST_ONLY = "party_host_only"
+    const val KEY_PARTY_SKIP_VOTES = "party_skip_votes"
+
+    /** The lyric line being sung, and the next one; either may be blank. */
+    const val KEY_LYRIC_LINE = "lyric_line"
+    const val KEY_LYRIC_NEXT = "lyric_next"
 
     // ---- PATH_QUEUE keys ----
 

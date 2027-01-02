@@ -1,0 +1,348 @@
+package com.lilybloom.music.ui.player
+
+import com.lilybloom.music.sharedui.resources.*
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import org.jetbrains.compose.resources.vectorResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lilybloom.music.ui.components.LilyMotion
+import com.lilybloom.music.ui.components.iosPressScale
+import com.lilybloom.music.ui.haptics.Haptic
+import com.lilybloom.music.ui.haptics.rememberHaptics
+import com.lilybloom.music.ui.icons.LilyBloomIcons
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+internal val BOTTOM_ACTION_SIZE = 44.dp
+
+/** What the lyrics and queue glyphs are drawn at inside [BOTTOM_ACTION_SIZE]. */
+internal val BOTTOM_ICON_SIZE = 26.dp
+
+/** The lit lyrics/queue disc: the glyph fills about three quarters of it. */
+internal val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
+internal const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
+
+/** One half of the output capsule — wider than it is tall. */
+private val PILL_SEGMENT_WIDTH = 64.dp
+
+/** Optical sizes, not equal ones. */
+private val PILL_OUTPUT_SIZE = 23.dp
+private val PILL_PARTY_SIZE = 22.dp
+
+/** Cast and Tv run 92% of their box wide; at 23dp they read bigger than the rest. */
+private val PILL_OUTPUT_WIDE_SIZE = 21.dp
+
+/** AirPlay fills its whole box, where the Material glyphs either side leave a margin in. */
+private val PILL_OUTPUT_AIRPLAY_SIZE = 19.5.dp
+
+/** Watch is drawn the full height of its box. */
+private val PILL_OUTPUT_TALL_SIZE = 17.dp
+
+/** The earphones are half again as wide as they are tall. */
+private val PILL_OUTPUT_BUDS_SIZE = 29.dp
+
+/** What a segment's glyph is drawn at when it has no optical quirk to correct. */
+private val PILL_ICON_SIZE = 24.dp
+
+/** How wide a capsule of [segments] comes out, dividers included. */
+internal fun pillWidth(segments: Int): Dp =
+    PILL_SEGMENT_WIDTH * segments + 1.dp * (segments - 1)
+
+/** A row of controls joined into one capsule. */
+@Composable
+private fun Pill(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .height(BOTTOM_ACTION_SIZE)
+            .playerGlassSurface(fallbackColor = Color.White.copy(alpha = 0.12f))
+            .animateContentSize(
+                animationSpec = LilyMotion.sheet(),
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun PillDivider() {
+    Box(
+        Modifier
+            .width(1.dp)
+            .fillMaxHeight()
+            .background(Color.White.copy(alpha = 0.20f)),
+    )
+}
+
+/** The two ends of "where is this playing": the output capsule. */
+@Composable
+internal fun OutputPartyPill(
+    onOutput: () -> Unit,
+    onParty: () -> Unit,
+    /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
+    onOpenMembers: () -> Unit,
+) {
+    val badge = rememberPartyBadge()
+    val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
+    val output = rememberOutputGlyph()
+    if (!shown && !badge.inParty) {
+        BottomGlyph(
+            icon = output.icon,
+            iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+            contentDescription = stringResource(Res.string.audio_output),
+            onClick = onOutput,
+            vibrant = true,
+        )
+        return
+    }
+    Pill {
+        PillSegment(
+            icon = output.icon,
+            iconSize = output.size,
+            contentDescription = stringResource(Res.string.audio_output),
+            onClick = onOutput,
+            vibrant = true,
+        )
+        PillDivider()
+        PillSegment(
+            icon = Icons.Rounded.Person,
+            iconSize = PILL_PARTY_SIZE,
+            contentDescription = if (badge.inParty) {
+                stringResource(Res.string.listen_together_open_count, badge.members)
+            } else {
+                stringResource(Res.string.listen_together_open)
+            },
+            onClick = if (badge.inParty) onOpenMembers else onParty,
+            highlighted = badge.inParty,
+            vibrant = true,
+            trailingLabel = when {
+                !badge.inParty -> null
+                badge.unreadChatCount > 0 -> badge.unreadChatCount.toString()
+                else -> badge.members.toString()
+            },
+        )
+    }
+}
+
+/** What the output segment shows: the thing the music is coming out of. */
+@Composable
+private fun rememberOutputGlyph(): OutputGlyph {
+    val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
+    val watch by PlayerPlatform.host.watchOutput.collectAsStateWithLifecycle()
+    val active = rememberAudioOutputs().firstOrNull { it.isActive }
+    return when {
+        cast.connectedName != null -> OutputGlyph(Icons.Rounded.CastConnected, PILL_OUTPUT_WIDE_SIZE)
+        watch.active -> OutputGlyph(Icons.Rounded.Watch, PILL_OUTPUT_TALL_SIZE)
+        else -> when (active?.kind) {
+            null, AudioOutputKind.PHONE -> OutputGlyph(LilyBloomIcons.AirPlay, PILL_OUTPUT_AIRPLAY_SIZE)
+            AudioOutputKind.BLUETOOTH -> when (active.form) {
+                BluetoothForm.BUDS -> OutputGlyph(vectorResource(Res.drawable.ic_output_buds), PILL_OUTPUT_BUDS_SIZE)
+                BluetoothForm.SPEAKER -> OutputGlyph(vectorResource(Res.drawable.ic_output_speaker))
+                BluetoothForm.CAR -> OutputGlyph(Icons.Rounded.DirectionsCar)
+                BluetoothForm.HEADPHONES, BluetoothForm.UNKNOWN -> OutputGlyph(Icons.Rounded.Headphones)
+            }
+            AudioOutputKind.WIRED, AudioOutputKind.USB -> OutputGlyph(Icons.Rounded.Headphones)
+            AudioOutputKind.HDMI -> OutputGlyph(Icons.Rounded.Tv, PILL_OUTPUT_WIDE_SIZE)
+            AudioOutputKind.OTHER -> OutputGlyph(vectorResource(Res.drawable.ic_output_speaker))
+        }
+    }
+}
+
+/** An output glyph and the size that makes it match the others — see [PILL_OUTPUT_SIZE]. */
+private data class OutputGlyph(val icon: ImageVector, val size: Dp = PILL_OUTPUT_SIZE)
+
+/** One control inside a [Pill] — [BottomGlyph]'s twin, squared off. */
+@Composable
+private fun PillSegment(
+    contentDescription: String,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    iconSize: Dp = PILL_ICON_SIZE,
+    label: String? = null,
+    trailingLabel: String? = null,
+    highlighted: Boolean = false,
+    haptic: Haptic = Haptic.Tap,
+    loading: Boolean = false,
+    /** See [BottomGlyph], where the same window means the same thing. */
+    tapWindowMs: Long = 0L,
+    /** Per-segment override — see [OutputPartyPill]'s three-up capsule. */
+    width: Dp = PILL_SEGMENT_WIDTH,
+    /** See [BottomGlyph], where the same flag means the same thing. */
+    vibrant: Boolean = false,
+) {
+    val haptics = rememberHaptics()
+    val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
+    val chrome = LocalPlayerChrome.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(BOTTOM_ACTION_SIZE)
+            .additiveChrome(chrome && !vibrant)
+            .background(
+                Color.White.copy(
+                    alpha = when {
+                        pressed -> 0.18f
+                        highlighted -> 0.14f
+                        else -> 0f
+                    },
+                ),
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = !loading,
+            ) {
+                val now = uptimeMillis()
+                if (now - lastTap.longValue >= tapWindowMs) {
+                    lastTap.longValue = now
+                    haptics.play(haptic)
+                    onClick()
+                }
+            }
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        val tint = when {
+            vibrant && chrome -> brightRowInk()
+            !highlighted -> chromeWhite(0.75f)
+            chrome -> Color.White.copy(alpha = CHROME_FULL_ALPHA)
+            else -> Color.White
+        }
+        Crossfade(
+            targetState = loading,
+            modifier = Modifier.vibrantChrome(chrome && vibrant).iosPressScale(interaction, 0.92f, reduceAnimation),
+            animationSpec = tween(durationMillis = 200),
+            label = "pillSegmentLoading",
+        ) { isLoading ->
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(17.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                )
+            } else if (icon != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Crossfade(
+                        targetState = icon to iconSize,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "pillSegmentIcon",
+                    ) { (currentIcon, currentSize) ->
+                        Icon(
+                            imageVector = currentIcon,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(currentSize),
+                        )
+                    }
+                    if (trailingLabel != null) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = trailingLabel,
+                            color = tint,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            } else if (label != null) {
+                Text(
+                    text = label,
+                    color = tint,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+/** The line under the transport: normally the output. */
+@Composable
+internal fun OutputCaption(
+    accountName: String?,
+    onOpenOutput: () -> Unit,
+    /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
+    onOpenMembers: () -> Unit,
+) {
+    val badge = rememberPartyBadge()
+    val outputName = rememberAudioOutputName(accountName)
+    val outputFormat by PlayerPlatform.host.outputFormat.collectAsStateWithLifecycle()
+    val jamName = badge.hostFirstName
+        ?.let { stringResource(Res.string.listen_together_jam, it) }
+        ?: stringResource(Res.string.listen_together_jam_unnamed)
+    val captionModifier = Modifier
+        .fillMaxWidth(0.65f)
+        .additiveChrome(LocalPlayerChrome.current)
+        .clickable { if (badge.inParty) onOpenMembers() else onOpenOutput() }
+    if (!badge.inParty && (outputFormat.bitPerfect || outputFormat.dacLimited)) {
+        ShimmerText(
+            text = outputName,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            ),
+            modifier = captionModifier,
+        )
+    } else {
+        Text(
+            text = if (badge.inParty) jamName else outputName,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            color = chromeWhite(0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = captionModifier,
+        )
+    }
+}

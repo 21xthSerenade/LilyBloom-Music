@@ -15,6 +15,7 @@ data class PartyTrack(
     val durationMs: Long? = null,
     /** Preserves the queue's shared manual/AutoPlay section boundary. */
     val fromAutoplay: Boolean = false,
+    val addedBy: String? = null,
 )
 
 /** One signed-in device in the party, as every other device sees it. */
@@ -25,10 +26,12 @@ data class PartyMember(
     val displayName: String = "",
     val avatarUrl: String? = null,
     val isHost: Boolean = false,
+    val isCoHost: Boolean = false,
     /** Whether they are currently holding a socket — not whether they are still in. */
     val connected: Boolean = false,
     val joinedAtMs: Long = 0,
     val lastSeenMs: Long = 0,
+    val chatMuted: Boolean = false,
 )
 
 /** Where the party is, as of a server timestamp. */
@@ -53,6 +56,11 @@ data class PartyPlayback(
     val startedByName: String? = null,
     /** Party-wide setting so a connected listener can refill AutoPlay on host loss. */
     val autoplayEnabled: Boolean = false,
+    val repeatMode: String = "off",
+    val skipVotes: Int = 0,
+    val skipVoters: List<String> = emptyList(),
+    val skipVoteEndsAtMs: Long = 0,
+    val shuffleEnabled: Boolean = false,
     val updatedAtMs: Long = 0,
 )
 
@@ -68,13 +76,24 @@ data class PartyQueue(
 data class PartySnapshot(
     val code: String = "",
     val createdAtMs: Long = 0,
-    val maxMembers: Int = 5,
+    /** Zero means the room has no member limit. */
+    val maxMembers: Int = 0,
     /** Whether only the host may drive the music here. */
     val hostOnlyControl: Boolean = false,
     val members: List<PartyMember> = emptyList(),
+    val bannedMembers: List<PartyBannedMember> = emptyList(),
     val playback: PartyPlayback = PartyPlayback(),
     val queue: PartyQueue = PartyQueue(),
+    val chatMessages: List<PartyChatMessage> = emptyList(),
+    val pinnedMessageId: String? = null,
     val serverMs: Long = 0,
+)
+
+@Serializable
+data class PartyBannedMember(
+    val memberId: String,
+    val displayName: String = "",
+    val avatarUrl: String? = null,
 )
 
 /** Who is in a party, to somebody who has not joined it. */
@@ -83,7 +102,8 @@ data class PartyPreview(
     val code: String = "",
     val hostName: String = "",
     val memberCount: Int = 0,
-    val maxMembers: Int = 5,
+    /** Zero means the room has no member limit. */
+    val maxMembers: Int = 0,
     val isFull: Boolean = false,
     val members: List<PartyPreviewMember> = emptyList(),
 )
@@ -105,6 +125,22 @@ data class PartyMembership(
     val serverMs: Long = 0,
 )
 
+/** One message in the party room chat. */
+@Serializable
+data class PartyChatMessage(
+    val id: String,
+    val clientId: String = "",
+    val memberId: String = "",
+    val displayName: String = "",
+    val avatarUrl: String? = null,
+    val text: String = "",
+    val atMs: Long = 0,
+    val replyToId: String? = null,
+    val deleted: Boolean = false,
+    val reactions: Map<String, List<String>> = emptyMap(),
+    val image: String? = null,
+)
+
 /** A compact local-only record of a live party action. */
 @Serializable
 data class PartyActivity(
@@ -120,8 +156,18 @@ data class JoinRequest(
     val deviceId: String,
     val displayName: String,
     val avatarUrl: String? = null,
+    /** Compressed custom profile picture; [avatarUrl] stays as older-server fallback. */
+    val avatarDataUrl: String? = null,
     val maxMembers: Int? = null,
     val autoplayEnabled: Boolean? = null,
+)
+
+/** Current custom name and picture, sent on reconnect or profile change. */
+@Serializable
+data class PartyProfileRequest(
+    val displayName: String,
+    val avatarUrl: String? = null,
+    val avatarDataUrl: String? = null,
 )
 
 @Serializable

@@ -15,6 +15,7 @@ import android.os.Build
 import android.util.Log
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.BitPerfectMode
+import com.lilybloom.music.playback.bitPerfectPausedBySoundEffects
 import com.lilybloom.music.playback.audio.bitperfect.usb.UsbDirectDevices
 import com.lilybloom.music.playback.audio.bitperfect.usb.UsbDirectTransport
 import com.lilybloom.music.playback.audio.bitperfect.usb.UsbVolume
@@ -116,6 +117,7 @@ internal object BitPerfectOutput {
     /** Re-derived whenever any of its inputs moves. */
     private fun recomputeReady() {
         _ready.value = AppSettings.bitPerfectMode.value != BitPerfectMode.OFF &&
+            !bitPerfectPausedBySoundEffects() &&
             (attached || _status.value.active)
     }
 
@@ -178,6 +180,9 @@ internal object BitPerfectOutput {
     @Synchronized
     fun canOpen(context: Context, sampleRate: Int, channels: Int, sourceBits: Int, requester: Any): Boolean {
         if (owner != null && owner !== requester) return false
+        // Sheet sound effects route around the exclusive output while
+        // they are on; the setting itself is left exactly as chosen.
+        if (bitPerfectPausedBySoundEffects()) return false
         val mode = AppSettings.bitPerfectMode.value
         if (mode == BitPerfectMode.OFF) return false
         val manager = context.getSystemService(AudioManager::class.java) ?: return false

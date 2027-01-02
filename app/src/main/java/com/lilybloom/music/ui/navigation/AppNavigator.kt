@@ -2,60 +2,6 @@ package com.lilybloom.music.ui.navigation
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
-import com.lilybloom.music.data.model.HomeShelf
-import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.ui.screens.SettingsCategory
-import com.lilybloom.music.ui.screens.SettingsChoiceKind
-
-/** A page pushed over the tabs: Settings and every page under it. */
-sealed interface AppRoute {
-    data object Settings : AppRoute
-    data object AccountScrobbling : AppRoute
-    data object Sources : AppRoute
-    data object ListenTogether : AppRoute
-
-    data object WearOs : AppRoute
-    data object Equalizer : AppRoute
-    data object Replay : AppRoute
-
-    /** The song poster editor, seeded with the playing song when opened from the player. */
-    data class Poster(val seed: Song? = null, val seeds: List<Song> = emptyList()) : AppRoute
-
-    /** The lyric video studio for one song, opened as its own full-screen page like the poster. */
-    data class LyricVideo(
-        val song: Song,
-        val durationMs: Long,
-        val positionMs: Long,
-    ) : AppRoute
-    data object History : AppRoute
-    data object Discord : AppRoute
-    data object Spotify : AppRoute
-    data object Downloads : AppRoute
-
-    /** Settings → Backup and Restore → Google Drive backup. */
-    data object DriveBackup : AppRoute
-
-    /** Google Drive backup → which device this phone backs up or restores as. */
-    data object DriveDevices : AppRoute
-
-    /** A Library shelf's "Show all" — its own cards laid out again as a grid. */
-    data class LibraryShowAll(val shelf: HomeShelf) : AppRoute
-
-    /** An artist page's "Show all" for one shelf. */
-    data class ArtistShelf(val browseId: String, val shelf: HomeShelf) : AppRoute
-
-    /** Find Your Mood's Show all: every mood and activity, as a grid. */
-    data object Moods : AppRoute
-
-    /** One category of Settings, opened from its row on the main Settings page. */
-    data class SettingsSection(val category: SettingsCategory) : AppRoute
-
-    /** A Settings choice with more options than its row can show, as a page. */
-    data class SettingsChoice(val choice: SettingsChoiceKind) : AppRoute
-
-    /** The Equalizer's list of preset curves. */
-    data object EqualizerPresets : AppRoute
-}
 
 /** One route on the stack. */
 data class RouteEntry(val id: Long, val route: AppRoute, val detailDepth: Int)
@@ -66,6 +12,7 @@ class AppNavigator(
     private val detailDepth: () -> Int,
     private val popDetail: () -> Boolean,
     private val clearDetails: () -> Unit,
+    private val onStackChanged: (List<AppRoute>) -> Unit = {},
 ) {
     private val stack = mutableStateListOf<RouteEntry>()
 
@@ -88,6 +35,17 @@ class AppNavigator(
         val depth = detailDepth()
         if (visibleRoute(depth) == route) return
         stack += RouteEntry(nextId++, route, depth)
+        notifyStackChanged()
+    }
+
+    /** Restore saved routes once, at detail depth zero. */
+    fun restore(routes: List<AppRoute>) {
+        if (stack.isNotEmpty() || routes.isEmpty()) return
+        routes.forEach { stack += RouteEntry(nextId++, it, 0) }
+    }
+
+    private fun notifyStackChanged() {
+        onStackChanged(stack.map { it.route })
     }
 
     /** Opens a path of routes, each over the one before. */
@@ -102,6 +60,7 @@ class AppNavigator(
         if (detailDepth() > (top?.detailDepth ?: 0)) return popDetail()
         if (top == null) return false
         stack.removeAt(stack.lastIndex)
+        notifyStackChanged()
         return true
     }
 
@@ -109,6 +68,7 @@ class AppNavigator(
     fun clear() {
         stack.clear()
         clearDetails()
+        notifyStackChanged()
     }
 
     /** Clears everything, then opens [routes] from the bare tab. */

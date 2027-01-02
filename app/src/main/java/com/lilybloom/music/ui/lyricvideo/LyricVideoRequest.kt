@@ -6,6 +6,8 @@ import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.player.LyricsShareLine
@@ -76,7 +78,7 @@ internal suspend fun loadLyricVideo(
 
     val request = LyricsShareRequest(
         song = staged,
-        artworkUrl = staged.thumbnailUrl,
+        artworkUrl = staged.audioArtworkAt(COVER_PX) ?: staged.artworkAt(COVER_PX),
         lines = lines,
     )
     return LyricVideoLoad.Loaded(request, selected)

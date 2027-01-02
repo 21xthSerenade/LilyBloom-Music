@@ -80,6 +80,19 @@ class VideoThumbnailShapeTest {
         assertTrue(songs[1].isVideo)
     }
 
+    @Test
+    fun indonesianDottedDurationIsNormalized() {
+        val songs = parse(
+            row(
+                "omv", "MUSIC_VIDEO_TYPE_OMV", width = 400, height = 225,
+                subtitleRuns = """{ "text": "TWICE" }, { "text": " • " }, { "text": "3.44" }""",
+            ),
+        )
+
+        assertEquals("3:44", songs.single().durationText)
+        assertEquals("TWICE", songs.single().artist)
+    }
+
     /** YouTube stamps some ordinary music uploads on a non-music audio track page as. */
     @Test
     fun podcastTypeOnAMusicUploadIsStillAVideo() {

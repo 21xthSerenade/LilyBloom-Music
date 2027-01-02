@@ -1,0 +1,34 @@
+name: Greetings
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  greet:
+    name: Greet first-time contributors
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post a welcome message
+        uses: actions/first-interaction@v3
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: >-
+            Welcome, and thank you for opening your first issue in LilyBloom Music.
+            A maintainer will take a look as soon as possible.
+            If this is a bug report, please make sure it includes your app version,
+            your Android version, your device model, and clear steps to reproduce the problem.
+            Screenshots or a short screen recording are very helpful when the problem is visual.
+          pr_message: >-
+            Welcome, and thank you for opening your first pull request in LilyBloom Music.
+            A maintainer will review it as soon as possible.
+            Please make sure the description explains what changed and why,
+            and mention how you tested the change.
+            If the pull request changes the user interface, screenshots or a short
+            screen recording help the review a lot.

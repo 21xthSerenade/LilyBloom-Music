@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -15,7 +14,11 @@ val betaSuffix = rootProject.extra["lilybloomBetaSuffix"] as String
 
 android {
     namespace = "com.lilybloom.music.wear"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.lilybloom.music"
@@ -26,7 +29,7 @@ android {
     }
 
     sourceSets {
-        getByName("main") { java.srcDir("protocol") }
+        getByName("main") { kotlin.srcDir("protocol") }
     }
 
     flavorDimensions += "env"
@@ -108,11 +111,11 @@ kotlin {
 base.archivesName.set("LilyBloomWear")
 
 dependencies {
-    implementation("androidx.wear.compose:compose-material3:1.6.2")
-    implementation("androidx.wear.compose:compose-foundation:1.6.2")
-    implementation("androidx.wear.compose:compose-navigation:1.6.2")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    implementation("androidx.wear.compose:compose-material3:1.7.2")
+    implementation("androidx.wear.compose:compose-foundation:1.7.2")
+    implementation("androidx.wear.compose:compose-navigation:1.7.2")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.wear:wear:1.4.0")
     implementation("androidx.wear:wear-ongoing:1.1.0")
 

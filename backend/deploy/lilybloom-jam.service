@@ -13,7 +13,6 @@ RestartSec=2
 # closed to the internet (only 80/443 are opened by setup.sh).
 Environment=PORT=8000
 Environment=JAM_TRUST_PROXY=true
-Environment=JAM_MAX_MEMBERS=5
 Environment=JAM_STATE_HEARTBEAT_MS=5000
 Environment=JAM_MAX_UPCOMING_QUEUE=25
 Environment=JAM_MAX_PARTIES=200
